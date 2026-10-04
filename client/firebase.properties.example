@@ -1,0 +1,7 @@
+# Copy to firebase.properties and fill in (Firebase console > Project settings > Your apps).
+firebase.projectId=
+firebase.web.apiKey=
+firebase.web.appId=
+firebase.android.apiKey=
+firebase.android.appId=
+api.baseUrl=http://127.0.0.1:8077

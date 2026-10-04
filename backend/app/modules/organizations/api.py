@@ -1,0 +1,123 @@
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, EmailStr, Field
+
+from app.core.security import CurrentPrincipal, Principal, Role, ensure_same_tenant, require_roles
+from app.modules.organizations.service import OrganizationError, OrganizationService
+
+router = APIRouter(prefix="/v1", tags=["organizations"])
+
+_service: OrganizationService | None = None
+
+
+def set_organization_service(service: OrganizationService) -> None:
+    global _service
+    _service = service
+
+
+def get_service() -> OrganizationService:
+    if _service is None:
+        raise RuntimeError("OrganizationService not configured")
+    return _service
+
+
+Service = Annotated[OrganizationService, Depends(get_service)]
+
+_STATUS = {"conflict": 409, "forbidden": 403, "not_found": 404}
+
+
+def _raise(err: OrganizationError) -> None:
+    raise HTTPException(_STATUS.get(err.code, 400), str(err)) from err
+
+
+class CreateOrganizationRequest(BaseModel):
+    name: str = Field(min_length=2, max_length=120)
+    sector: str = Field(min_length=2, max_length=80)
+    team_size: str = Field(pattern=r"^(1-20|21-100|101-500|500\+)$")
+    time_zone: str = Field(min_length=3, max_length=64)
+    admin_name: str = Field(min_length=2, max_length=120)
+
+
+class CreateOrganizationResponse(BaseModel):
+    organization_id: str
+
+
+@router.post("/organizations", status_code=status.HTTP_201_CREATED, response_model=CreateOrganizationResponse)
+def create_organization(body: CreateOrganizationRequest, principal: CurrentPrincipal, service: Service):
+    """Self-service sign-up: the caller becomes the company admin of a new organization."""
+    try:
+        org = service.create_organization(principal, **body.model_dump())
+    except OrganizationError as e:
+        _raise(e)
+    return CreateOrganizationResponse(organization_id=org.id)
+
+
+class CreateInviteRequest(BaseModel):
+    email: EmailStr
+    role: Role
+    team_name: str | None = Field(default=None, max_length=80)
+
+
+class CreateInviteResponse(BaseModel):
+    code: str
+    expires_at: str
+
+
+InviterPrincipal = Annotated[Principal, Depends(require_roles(Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER))]
+
+
+@router.post(
+    "/organizations/{organization_id}/invites",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CreateInviteResponse,
+)
+def create_invite(
+    organization_id: str, body: CreateInviteRequest, principal: InviterPrincipal, service: Service
+):
+    ensure_same_tenant(principal, organization_id)
+    try:
+        invite = service.create_invite(
+            principal, organization_id, email=body.email, role=body.role, team_name=body.team_name
+        )
+    except OrganizationError as e:
+        _raise(e)
+    return CreateInviteResponse(code=invite.code, expires_at=invite.expires_at.isoformat())
+
+
+class InvitePreviewResponse(BaseModel):
+    organization_name: str
+    team_name: str | None
+    invited_by: str
+    role: Role
+    email: str
+
+
+@router.get("/invites/{code}", response_model=InvitePreviewResponse)
+def preview_invite(code: str, service: Service):
+    """Public: shown before the invitee has an account. Codes are random (~45 bits) and expire in 7 days."""
+    try:
+        invite = service.get_valid_invite(code)
+    except OrganizationError as e:
+        _raise(e)
+    return InvitePreviewResponse(
+        organization_name=invite.organization_name,
+        team_name=invite.team_name,
+        invited_by=invite.invited_by_name,
+        role=Role(invite.role),
+        email=invite.email,
+    )
+
+
+class AcceptInviteRequest(BaseModel):
+    display_name: str | None = Field(default=None, max_length=120)
+
+
+@router.post("/invites/{code}/accept", status_code=status.HTTP_204_NO_CONTENT)
+def accept_invite(
+    code: str, principal: CurrentPrincipal, service: Service, body: AcceptInviteRequest | None = None
+):
+    try:
+        service.accept_invite(principal, code, body.display_name if body else None)
+    except OrganizationError as e:
+        _raise(e)

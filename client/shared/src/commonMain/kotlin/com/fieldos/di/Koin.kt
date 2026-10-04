@@ -1,0 +1,38 @@
+package com.fieldos.di
+
+import com.fieldos.core.config.ClientConfig
+import com.fieldos.core.network.ApiClient
+import com.fieldos.core.session.SessionManager
+import com.fieldos.feature.auth.AuthFlowViewModel
+import com.fieldos.feature.auth.AuthScreen
+import com.fieldos.feature.auth.HttpOnboardingApi
+import com.fieldos.feature.auth.OnboardingApi
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.SupervisorJob
+import org.koin.core.context.startKoin
+import org.koin.core.module.Module
+import org.koin.core.module.dsl.viewModel
+import org.koin.dsl.KoinAppDeclaration
+import org.koin.dsl.module
+import kotlin.time.Clock
+import kotlin.time.ExperimentalTime
+
+/** Bindings that differ per platform (auth adapter, HTTP engine, session storage). */
+expect fun platformModule(): Module
+
+@OptIn(ExperimentalTime::class)
+val coreModule = module {
+    single<() -> Long> { { Clock.System.now().toEpochMilliseconds() } }
+    single { ApiClient(ClientConfig.API_BASE_URL, get(), get()) }
+    single { SessionManager(get(), get(), CoroutineScope(SupervisorJob())) }
+    single<OnboardingApi> { HttpOnboardingApi(get()) }
+    viewModel { (initial: AuthScreen) -> AuthFlowViewModel(get(), get(), get(), initial) }
+}
+
+/** Starts DI once per process. Platform entry points pass their own extras (e.g. Android context). */
+fun initKoin(appDeclaration: KoinAppDeclaration = {}) {
+    startKoin {
+        appDeclaration()
+        modules(coreModule, platformModule())
+    }
+}

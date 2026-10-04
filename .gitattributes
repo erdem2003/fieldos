@@ -1,0 +1,9 @@
+# Normalize line endings in the repository (LF); Windows scripts keep CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+gradlew text eol=lf
+*.png binary
+*.jpg binary
+*.ttf binary
+*.jar binary

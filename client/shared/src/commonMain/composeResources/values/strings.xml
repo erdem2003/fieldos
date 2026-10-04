@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FieldOS</string>
+
+    <!-- Web navigation -->
+    <string name="nav_group_operations">Operasyon</string>
+    <string name="nav_group_resources">Kaynaklar</string>
+    <string name="nav_group_intelligence">Zeka</string>
+    <string name="nav_dashboard">Dashboard</string>
+    <string name="nav_operations_map">Operasyon Haritası</string>
+    <string name="nav_work_orders">İş Emirleri</string>
+    <string name="nav_approvals">Onay Bekleyenler</string>
+    <string name="nav_messages">Mesajlar</string>
+    <string name="nav_teams">Ekipler</string>
+    <string name="nav_employees">Çalışanlar</string>
+    <string name="nav_assets">Ekipman</string>
+    <string name="nav_vehicles">Araçlar</string>
+    <string name="nav_ai_assistant">AI Asistan</string>
+    <string name="nav_reports">Raporlar</string>
+    <string name="nav_settings">Ayarlar</string>
+    <string name="nav_components">Bileşenler</string>
+
+    <!-- Mobile navigation -->
+    <string name="tab_today">Bugün</string>
+    <string name="tab_tasks">Görevler</string>
+    <string name="tab_scan">Tara</string>
+    <string name="tab_map">Harita</string>
+    <string name="tab_profile">Profil</string>
+
+    <!-- Common actions -->
+    <string name="action_new_work_order">Yeni iş emri</string>
+    <string name="action_call">Ara</string>
+    <string name="action_message">Mesaj</string>
+    <string name="action_retry">Tekrar dene</string>
+    <string name="action_clear_filters">Filtreleri temizle</string>
+    <string name="notifications">Bildirimler</string>
+    <string name="search_placeholder">İş emri, ekipman, çalışan ara</string>
+
+    <!-- Priority -->
+    <string name="priority_critical">Kritik</string>
+    <string name="priority_high">Yüksek</string>
+    <string name="priority_medium">Orta</string>
+    <string name="priority_low">Düşük</string>
+
+    <!-- Work order status -->
+    <string name="status_created">Oluşturuldu</string>
+    <string name="status_assigned">Atandı</string>
+    <string name="status_accepted">Kabul edildi</string>
+    <string name="status_on_the_way">Yolda</string>
+    <string name="status_in_progress">Çalışılıyor</string>
+    <string name="status_pending_review">Onay bekliyor</string>
+    <string name="status_completed">Tamamlandı</string>
+    <string name="status_cancelled">İptal edildi</string>
+    <string name="status_rejected">Reddedildi</string>
+    <string name="status_blocked">Engellendi</string>
+
+    <!-- States -->
+    <string name="state_empty_title">Bu filtrede iş emri yok</string>
+    <string name="state_empty_body">Filtreleri temizleyin veya yeni bir iş emri oluşturun.</string>
+    <string name="state_error_title">İş emirleri yüklenemedi</string>
+    <string name="state_error_body">Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="state_offline_title">Çevrimdışısınız</string>
+    <string name="state_offline_body">Değişiklikleriniz kaydediliyor ve bağlantı gelince gönderilecek.</string>
+    <string name="screen_coming_soon">Bu ekran tasarım onayından sonra geliştirilecek.</string>
+
+    <!-- Auth -->
+    <string name="auth_brand_headline">Saha operasyonlarınız\ntek ekranda.</string>
+    <string name="auth_brand_point_1">İş emirleri, ekipler ve ekipman tek yerde</string>
+    <string name="auth_brand_point_2">Sahadan anlık durum ve SLA takibi</string>
+    <string name="auth_brand_point_3">Her şirketin verisi ayrı ve izole</string>
+    <string name="auth_copyright">© 2026 FieldOS</string>
+    <string name="auth_login_title">Giriş yap</string>
+    <string name="auth_login_subtitle_web">Şirket hesabınızla devam edin.</string>
+    <string name="auth_login_subtitle_mobile">Şirketinizin size verdiği hesapla devam edin.</string>
+    <string name="auth_email">E-posta</string>
+    <string name="auth_work_email">İş e-postası</string>
+    <string name="auth_email_placeholder">ornek@sirket.com</string>
+    <string name="auth_password">Şifre</string>
+    <string name="auth_password_hint">En az 8 karakter ve bir rakam.</string>
+    <string name="auth_forgot_password">Şifremi unuttum</string>
+    <string name="auth_sign_in">Giriş yap</string>
+    <string name="auth_no_account">Hesabınız yok mu?</string>
+    <string name="auth_create_company_account">Şirket hesabı oluştur</string>
+    <string name="auth_or">veya</string>
+    <string name="auth_join_with_code">Davet koduyla katıl</string>
+    <string name="auth_back_to_login">Girişe dön</string>
+    <string name="auth_back">Geri</string>
+    <string name="auth_reset_title">Şifrenizi sıfırlayın</string>
+    <string name="auth_reset_subtitle">Hesabınızın e-posta adresini girin; sıfırlama bağlantısı gönderelim.</string>
+    <string name="auth_reset_send">Sıfırlama bağlantısı gönder</string>
+    <string name="auth_reset_sent">Bu adres kayıtlıysa birkaç dakika içinde bir bağlantı alacaksınız.</string>
+    <string name="auth_step_account">ADIM 1 / 2 · HESAP</string>
+    <string name="auth_step_company">ADIM 2 / 2 · ŞİRKET</string>
+    <string name="auth_register_title">Şirket hesabı oluşturun</string>
+    <string name="auth_register_subtitle">Şirketinizin yöneticisi olarak başlayın; ekibinizi sonra davet edersiniz.</string>
+    <string name="auth_full_name">Ad soyad</string>
+    <string name="auth_terms">Kullanım koşullarını ve KVKK aydınlatma metnini okudum.</string>
+    <string name="auth_continue">Devam et</string>
+    <string name="auth_have_account">Zaten hesabınız var mı?</string>
+    <string name="auth_company_title">Şirketinizi tanımlayın</string>
+    <string name="auth_company_subtitle">Bu bilgiler çalışma alanınızı ve varsayılan ayarları belirler.</string>
+    <string name="auth_company_name">Şirket adı</string>
+    <string name="auth_sector">Sektör</string>
+    <string name="auth_team_size">Saha ekibi büyüklüğü</string>
+    <string name="auth_time_zone">Saat dilimi</string>
+    <string name="auth_create_company">Şirketi oluştur</string>
+    <string name="auth_plan_later">Plan seçimi sonraki adımda; istediğiniz zaman değiştirebilirsiniz.</string>
+    <string name="auth_join_title">Ekibinize katılın</string>
+    <string name="auth_join_subtitle">Yöneticinizin gönderdiği davet kodunu girin.</string>
+    <string name="auth_invite_code">Davet kodu</string>
+    <string name="auth_invite_sent_to">Davet bu adrese gönderildi.</string>
+    <string name="auth_set_password">Şifre belirleyin</string>
+    <string name="auth_join_submit">Hesabı oluştur ve katıl</string>
+    <string name="auth_invited_by">%1$s ekibi · Davet eden: %2$s</string>
+    <string name="auth_role">Rol: %1$s</string>
+    <string name="auth_check_code">Kodu kontrol et</string>
+    <string name="error_invalid_credentials">E-posta veya şifre hatalı.</string>
+    <string name="error_email_in_use">Bu e-posta ile zaten bir hesap var. Giriş yapmayı deneyin.</string>
+    <string name="error_weak_password">Şifre en az 8 karakter olmalı ve bir rakam içermeli.</string>
+    <string name="error_invalid_email">Geçerli bir e-posta adresi girin.</string>
+    <string name="error_user_disabled">Bu hesap devre dışı. Şirket yöneticinize başvurun.</string>
+    <string name="error_too_many_requests">Çok fazla deneme yapıldı. Birkaç dakika sonra tekrar deneyin.</string>
+    <string name="error_network">Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin.</string>
+    <string name="error_unknown">Bir şeyler ters gitti. Tekrar deneyin.</string>
+    <string name="error_required">Bu alan zorunlu.</string>
+    <string name="error_terms_required">Devam etmek için koşulları onaylayın.</string>
+    <string name="error_invite_invalid">Davet kodu geçersiz veya süresi dolmuş.</string>
+    <string name="role_super_admin">Platform yöneticisi</string>
+    <string name="role_company_admin">Şirket yöneticisi</string>
+    <string name="role_operations_manager">Operasyon yöneticisi</string>
+    <string name="role_team_leader">Ekip lideri</string>
+    <string name="role_field_technician">Saha teknisyeni</string>
+    <string name="role_customer">Müşteri</string>
+    <string name="session_unavailable_title">Sunucuya ulaşılamıyor</string>
+    <string name="session_unavailable_body">Hesabınız doğrulandı ancak FieldOS sunucusuna bağlanılamadı.</string>
+    <string name="action_sign_out">Çıkış yap</string>
+</resources>

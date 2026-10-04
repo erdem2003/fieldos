@@ -1,0 +1,79 @@
+# FieldOS — Current State
+
+Last updated: 2026-10-04
+
+## Done
+- Product discovery, MVP scope frozen → `FEATURES.md`
+- KMP project generated with the official JetBrains wizard (kmp.jetbrains.com) into `client/`
+  - Targets: Android, iOS (Compose UI), Web (Compose, wasmJs + js)
+  - Verified: `:androidApp:assembleDebug` and `:webApp:wasmJsBrowserDistribution` build successfully; web build renders in Chrome
+- Firebase project created: `fieldos-saha` (display name FieldOS)
+  - Apps registered: Android `com.fieldos`, iOS `com.fieldos.FieldOS`, Web `FieldOS Web`
+  - Not yet enabled: Auth providers, Firestore, Storage, FCM config
+
+## Version matrix (verified compatible)
+
+| Component | Version | Note |
+|---|---|---|
+| Android Studio | 2026.1.3 (Quail 3) | supports AGP 7.1–9.3 |
+| AGP | 9.1.1 | wizard default; ≤ 9.3 required by IDE |
+| Gradle | 9.5.1 | wrapper |
+| Kotlin | 2.4.20 | KMP supports AGP 8.5.2–9.3.1, Gradle 7.6.3–9.7.0 |
+| Compose Multiplatform | 1.12.1 | material3 1.12.0-alpha03 |
+| Lifecycle (JB) | 2.11.0 | |
+| JDK | 21 (Gradle daemon toolchain, Azul) | build with Android Studio JBR |
+| compileSdk / targetSdk / minSdk | 37 / 37 / 24 | |
+
+Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
+
+## Local build notes (Windows)
+- Project path contains non-ASCII characters (`AkıllıSahaOperasyon`), so `client/gradle.properties` sets `android.overridePathCheck=true`.
+- `client/local.properties` must use forward slashes: `sdk.dir=C:/Users/<user>/AppData/Local/Android/Sdk`.
+- Build: `JAVA_HOME="<Android Studio>/jbr" ./gradlew :androidApp:assembleDebug :webApp:wasmJsBrowserDistribution`
+
+- User journeys → `docs/USER_JOURNEYS.md`, information architecture → `docs/INFORMATION_ARCHITECTURE.md`
+- Figma file `0ifiUA7brytwFxCAlsKjIo` (was empty): cover + 5 concept pages, each with mobile home, mobile task detail, web dashboard, web operations map (1440×900, 390×844)
+  - 01 Premium Enterprise · 02 Operations Command Center · 03 Data Intelligence · 04 Modern SaaS · 05 Human-Centered Field
+
+- Direction chosen: **01 Premium Enterprise** + elements from 05 (team cards with Call/Message, "Senden bekleyenler", plain-language summary, team card on map) + new feature F18 two-way messaging
+- v2 screens on page "01 · Premium Enterprise" (y=1320 row): mobile home v2, mobile team chat, web dashboard v2, web Messages, web map with team card
+
+- v2 screens approved by user (2026-10-04)
+- Design system built in Figma → see `DESIGN_SYSTEM.md` (3 variable collections / 101 variables with Light+Dark, 16 text styles, 2 effect styles, 42 icons, 32 component sets)
+
+- Design system approved by user (2026-10-04)
+- Compose foundation in `client/shared`:
+  - `designsystem/theme`: `FosTheme` (Light/Dark `FosColors`, `FosTypography` with bundled IBM Plex, `FosSpace`, `FosRadius`, `FosStroke`) — names mirror Figma variables
+  - `designsystem/icon`: 42 icons as vector drawables (generated from the Figma SVG set)
+  - `designsystem/component`: Button, IconButton, Badge/StatusBadge, Priority, Avatar(+Stack), CountBadge, TextField, SearchField, Checkbox, SegmentedControl, Toggle, Card, Divider, KpiCell, StateBlock, SkeletonList, Banner, NavItem, MobileTabBar
+  - `app`: adaptive shell (≥1280 sidebar, 840–1279 icon rail, <840 bottom tabs), navigation-compose 2.10.0-beta01
+  - `core/model`: `Priority`, `WorkOrderStatus` state machine (+ tests, passing on Android host, JS, Wasm)
+  - i18n: `values/strings.xml` (TR, default) + `values-en`
+  - Component catalog screen (web: sidebar → Bileşenler; mobile: Profil tab) for Figma comparison
+- Visual check: real-time headless Chrome via DevTools protocol at 1440/1024/390 — all three layouts render correctly
+
+## Library decisions
+- Added: navigation-compose 2.10.0-beta01 (recommended for CMP 1.12)
+- Declared in catalog, added when first used: Koin 4.2.2, kotlinx-coroutines 1.11.0, serialization 1.11.0, datetime 0.8.0
+- Firebase on Wasm: GitLive SDK supports wasmJs only in 3.0.0-alpha02 → decide in auth phase (options: abstraction with Firebase Auth REST on web, or GitLive alpha)
+
+## Phase 5 — Authentication (in progress)
+- Decision (user): `AuthService` abstraction with stable SDKs — Android: official Firebase SDK; web + interim iOS: Firebase Auth REST API
+- Firebase: email/password provider enabled and deployed (`firebase.json`, `.firebaserc` → fieldos-saha). Firestore not created yet (location decision pending, irreversible)
+- Client (`client/shared`): `core/auth` (AuthService, FirebaseRestAuthService + tests, session store), `FirebaseAndroidAuthService`, Koin DI (`di/initKoin`, per-platform `platformModule`), generated `ClientConfig` from untracked `client/firebase.properties`
+- Backend (`backend/`): FastAPI modular monolith — config, JSON logging + request id, Firebase ID token verification, `Principal`/`Role`, `require_roles`, `ensure_same_tenant`, `/healthz`, `/v1/me`, work order state machine; 16 tests, ruff clean; Dockerfile for Cloud Run/Render
+- Figma page **Auth** approved (2026-10-04). DS: Text Field gained `State=Filled`
+- Firestore created in `europe-west3` (Frankfurt) — no Turkey region; lowest latency from Turkey. Rules locked (deny all; API-only access)
+- Backend `modules/organizations`: create organization (caller → company_admin + custom claims), invites (create / public preview / accept, single use, 7-day expiry, email must match), audit log entries, Firestore repository behind a protocol. 27 tests; real-Firebase E2E script `backend/scripts/e2e_onboarding.py` passed 9/9 and cleans up after itself
+- Client: `ApiClient` (bearer + 401 retry with forced refresh), `SessionManager` (Loading / SignedOut / NeedsOrganization / Ready / Unavailable), `AuthFlowViewModel` + `AuthFlowScreen` (login, reset, register 2 steps, join by invite) from the approved Figma; TR/EN strings; App gates on session. Verified visually at 1440/1024/390
+- Docs: `SECURITY.md`, `API.md`
+
+## Not done yet
+- Invite emails are not sent (code returned by the API only)
+- Web TR/EN language switcher (needs runtime locale switching)
+- Interactive UI sign-in not exercised end-to-end in a browser (API path covered by the E2E script)
+- Restrict Firebase API keys in Google Cloud Console (web referrer, Android package + SHA-1)
+
+## Next
+1. Phase 7: Work orders — Firestore model, API (CRUD + state transitions + audit), then web list/detail and mobile task screens (designs: v2 page)
+2. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border
