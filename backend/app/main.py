@@ -8,6 +8,9 @@ from fastapi.responses import JSONResponse
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_var
 from app.core.security import FirebaseTokenVerifier, TokenVerifier, set_token_verifier
+from app.modules.dashboard.api import router as dashboard_router
+from app.modules.dashboard.api import set_dashboard_service
+from app.modules.dashboard.service import DashboardService
 from app.modules.identity.api import router as identity_router
 from app.modules.organizations.api import router as organizations_router
 from app.modules.organizations.api import set_organization_service
@@ -28,6 +31,7 @@ def create_app(
     organization_service: OrganizationService | None = None,
     work_order_service: WorkOrderService | None = None,
     workforce_service: WorkforceService | None = None,
+    dashboard_service: DashboardService | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
@@ -57,12 +61,22 @@ def create_app(
             FirestoreWorkforceRepository(firestore_client(settings.firebase_project_id))
         )
     set_workforce_service(workforce_service)
+    if dashboard_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.dashboard.service import FirestoreDashboardRepository
+        from app.modules.workforce.service import FirestoreWorkforceRepository
+
+        db = firestore_client(settings.firebase_project_id)
+        dashboard_service = DashboardService(
+            FirestoreDashboardRepository(db), FirestoreWorkforceRepository(db)
+        )
+    set_dashboard_service(dashboard_service)
 
     app = FastAPI(title="FieldOS API", version="0.1.0")
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
-        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
     )
 
@@ -92,4 +106,5 @@ def create_app(
     app.include_router(organizations_router)
     app.include_router(work_orders_router)
     app.include_router(workforce_router)
+    app.include_router(dashboard_router)
     return app

@@ -183,6 +183,10 @@ class WorkOrderService:
         now = self.now()
         wo.status = to
         wo.updated_at = now
+        if to == S.ACCEPTED and wo.accepted_at is None:
+            wo.accepted_at = now
+        if to == S.COMPLETED:
+            wo.completed_at = now
         wo.version = expected_version + 1
         try:
             self.repo.update(

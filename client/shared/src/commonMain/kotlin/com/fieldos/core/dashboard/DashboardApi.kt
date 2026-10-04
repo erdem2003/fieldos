@@ -1,0 +1,105 @@
+package com.fieldos.core.dashboard
+
+import com.fieldos.core.model.Priority
+import com.fieldos.core.model.WorkOrderStatus
+import com.fieldos.core.network.ApiClient
+import io.ktor.client.call.body
+import io.ktor.client.request.parameter
+import io.ktor.client.request.url
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+import kotlin.time.ExperimentalTime
+import kotlin.time.Instant
+
+@Serializable
+enum class DashboardPeriod {
+    @SerialName("today") Today,
+    @SerialName("7d") Week,
+    @SerialName("30d") Month,
+}
+
+@OptIn(ExperimentalTime::class)
+@Serializable
+data class WorkRef(
+    val id: String,
+    val number: String,
+    val title: String,
+    val status: WorkOrderStatus,
+    val priority: Priority,
+    val region: String? = null,
+    val address: String = "",
+    @SerialName("sla_due_at") val slaDueAtIso: String,
+    val version: Int = 1,
+) {
+    val slaDueAt: Instant get() = Instant.parse(slaDueAtIso)
+}
+
+@Serializable
+data class TeamRef(
+    val id: String,
+    val name: String,
+    val region: String? = null,
+    @SerialName("member_uids") val memberUids: List<String> = emptyList(),
+    @SerialName("active_work_orders") val activeWorkOrders: Int = 0,
+)
+
+@Serializable
+enum class TeamState {
+    @SerialName("available") Available,
+    @SerialName("assigned") Assigned,
+    @SerialName("on_the_way") OnTheWay,
+    @SerialName("in_progress") InProgress,
+    @SerialName("blocked") Blocked,
+}
+
+@Serializable
+data class TeamCard(
+    val team: TeamRef,
+    val state: TeamState,
+    val current: WorkRef? = null,
+    @SerialName("done_today") val doneToday: Int = 0,
+    @SerialName("planned_today") val plannedToday: Int = 0,
+)
+
+@Serializable
+enum class PendingKind {
+    @SerialName("unassigned") Unassigned,
+    @SerialName("blocked") Blocked,
+    @SerialName("review") Review,
+}
+
+@Serializable
+data class PendingItem(
+    val kind: PendingKind,
+    @SerialName("work_order") val workOrder: WorkRef,
+    val reason: String? = null,
+    @SerialName("suggested_team") val suggestedTeam: TeamRef? = null,
+)
+
+@Serializable
+data class Dashboard(
+    @SerialName("user_name") val userName: String = "",
+    val period: DashboardPeriod,
+    val open: Int,
+    @SerialName("sla_risk") val slaRisk: Int,
+    @SerialName("sla_risk_critical") val slaRiskCritical: Int,
+    val completed: Int,
+    @SerialName("completed_today") val completedToday: Int = 0,
+    @SerialName("avg_response_minutes") val avgResponseMinutes: Int? = null,
+    @SerialName("teams_in_field") val teamsInField: Int,
+    @SerialName("teams_total") val teamsTotal: Int,
+    @SerialName("teams_available") val teamsAvailable: Int,
+    val teams: List<TeamCard> = emptyList(),
+    val pending: List<PendingItem> = emptyList(),
+)
+
+interface DashboardApi {
+    suspend fun dashboard(period: DashboardPeriod): Dashboard
+}
+
+class HttpDashboardApi(private val api: ApiClient) : DashboardApi {
+    override suspend fun dashboard(period: DashboardPeriod): Dashboard = api.send {
+        url("v1/dashboard")
+        parameter("period", when (period) { DashboardPeriod.Today -> "today"; DashboardPeriod.Week -> "7d"; DashboardPeriod.Month -> "30d" })
+    }.body()
+}

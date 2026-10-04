@@ -88,16 +88,21 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Client (web): Teams (cards with load, next SLA, filters), team detail, Employees (presence tabs, filters, pending invites), employee detail (availability, weekly hours editor, skills); team editor, skills, invite and leave dialogs. Join by invite asks for the full name
 - Demo data: `backend/scripts/seed_demo.py create|delete` (electric distribution: 13 users, 4 teams, 17 work orders; sign-in details in git-ignored `backend/.demo-credentials.json`)
 
+## Dashboard (branch `feature/work-orders`)
+- Backend `modules/dashboard`: KPIs per period, team cards, “waiting for you” decisions with a suggested team; work orders record `acceptedAt` / `completedAt`. CORS now allows `PUT`. 66 backend tests
+- Web: Dashboard is the start page (greeting sentence, period switch, KPI row, team cards, pending decisions with one-click assignment); refreshes every 60 s and after in-app changes
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
 - Completion sends a note only; checklist and photos come with the inspection module
 - List search filters the loaded page only (server-side search later)
 - No push notifications yet (FCM); lists refresh on in-app changes and manual refresh
+- Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
 - Workforce: “Call” / “Message” actions from the design wait for phone numbers and messaging (F18); team deletion not offered
 - Presence uses the organization time zone on the server; the client shows times in fixed UTC+3
 - Team leaders are not yet restricted to their own team (needs teams)
 
 ## Next
-1. Operations map (MapLibre) and dashboard
+1. Live location (mobile sharing during shift, privacy) + operations map (MapLibre) — designs for consent/settings first (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

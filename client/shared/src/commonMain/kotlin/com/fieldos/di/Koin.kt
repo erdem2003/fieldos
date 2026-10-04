@@ -17,6 +17,9 @@ import com.fieldos.feature.workorders.WorkOrderDetailViewModel
 import com.fieldos.feature.workorders.WorkOrderListViewModel
 import com.fieldos.feature.workorders.WorkforceDirectory
 import com.fieldos.core.workforce.HttpWorkforceApi
+import com.fieldos.core.dashboard.DashboardApi
+import com.fieldos.core.dashboard.HttpDashboardApi
+import com.fieldos.feature.dashboard.DashboardViewModel
 import com.fieldos.core.workforce.WorkforceApi
 import com.fieldos.feature.workforce.EmployeeDetailViewModel
 import com.fieldos.feature.workforce.EmployeesViewModel
@@ -53,6 +56,8 @@ val coreModule = module {
     viewModel { (id: String) -> TaskDetailViewModel(id, get(), get()) }
 
     single<WorkforceApi> { HttpWorkforceApi(get()) }
+    single<DashboardApi> { HttpDashboardApi(get()) }
+    viewModel { DashboardViewModel(get(), get(), get(), get()) }
     viewModel { TeamsViewModel(get(), get(), get(), get()) }
     viewModel { (id: String) -> TeamDetailViewModel(id, get(), get(), get(), get()) }
     viewModel { EmployeesViewModel(get(), get(), get()) }

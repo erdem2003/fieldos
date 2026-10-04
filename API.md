@@ -25,6 +25,13 @@ All endpoints except `/healthz` require `Authorization: Bearer <Firebase ID toke
 | POST | `/v1/work-orders/{id}/assign` | supervisors | `{team_id?, assignee_ids[], expected_version}`; assignees must be organization members; 409 on version mismatch |
 | POST | `/v1/work-orders/{id}/transitions` | technician (own work: ACCEPTED, REJECTED, ON_THE_WAY, IN_PROGRESS, PENDING_REVIEW, BLOCKED) or supervisor | `{to, expected_status?, reason?}`; reason required for REJECTED / BLOCKED / CANCELLED; 409 `invalid_transition` or `conflict` (stale `expected_status` from an offline client) |
 
+### Dashboard
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/dashboard?period=today\|7d\|30d` | `company_admin`, `operations_manager`, `team_leader` | `user_name`; KPIs `open`, `sla_risk` (+`sla_risk_critical`, due within 2 h), `completed` (period) and `completed_today`, `avg_response_minutes` (created → first accepted), `teams_in_field` / `teams_total` / `teams_available`; `teams` cards (least loaded first: `state`, `current` job, `done_today` / `planned_today`); `pending` decisions (`unassigned` with `suggested_team` — least loaded staffed team in the same region —, `blocked` with the team's reason, `review` with the completion note), most urgent first, max 6 |
+
+Work orders store `acceptedAt` (first acceptance) and `completedAt` for these metrics.
+
 ### Workforce
 | Method | Path | Auth | Description |
 |---|---|---|---|

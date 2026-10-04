@@ -3,11 +3,13 @@ from fastapi.testclient import TestClient
 
 from app.core.config import Settings
 from app.main import create_app
+from app.modules.dashboard.service import DashboardService
 from app.modules.organizations.service import OrganizationService
 from app.modules.workforce.service import MemberView, WorkforceService
 from app.modules.workorders.service import WorkOrderService
 from tests.fakes import (
     FakeClaims,
+    InMemoryDashboardRepository,
     InMemoryOrganizationRepository,
     InMemoryWorkforceRepository,
     InMemoryWorkOrderRepository,
@@ -92,6 +94,7 @@ def app(repo, claims, wo_repo, wf_repo):
         organization_service=OrganizationService(repo, claims),
         work_order_service=WorkOrderService(wo_repo),
         workforce_service=WorkforceService(wf_repo),
+        dashboard_service=DashboardService(InMemoryDashboardRepository(wo_repo), wf_repo),
     )
 
 

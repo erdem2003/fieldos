@@ -56,6 +56,8 @@ import com.fieldos.feature.workorders.WorkOrderDetailScreen
 import com.fieldos.feature.workorders.WorkOrderDetailViewModel
 import com.fieldos.feature.workorders.WorkOrderListScreen
 import com.fieldos.feature.workorders.WorkOrderListViewModel
+import com.fieldos.feature.dashboard.DashboardScreen
+import com.fieldos.feature.dashboard.DashboardViewModel
 import com.fieldos.feature.workforce.EmployeeDetailScreen
 import com.fieldos.feature.workforce.EmployeeDetailViewModel
 import com.fieldos.feature.workforce.EmployeesScreen
@@ -109,12 +111,18 @@ private fun WebShell(compactSidebar: Boolean) {
         Box(Modifier.width(1.dp).fillMaxHeight().background(FosTheme.colors.borderDefault))
         Column(Modifier.weight(1f).fillMaxHeight()) {
             Topbar(onNewWorkOrder = { wizardOpen = true })
-            NavHost(nav, startDestination = WebDestination.WorkOrders.name, modifier = Modifier.weight(1f)) {
+            NavHost(nav, startDestination = WebDestination.Dashboard.name, modifier = Modifier.weight(1f)) {
                 WebDestination.entries.forEach { dest ->
                     composable(dest.name) {
                         when (dest) {
                             WebDestination.Components -> ComponentGalleryScreen()
                             WebDestination.WorkOrders -> WorkOrderListScreen(koinViewModel<WorkOrderListViewModel>()) { id -> nav.navigate("workorders/$id") }
+                            WebDestination.Dashboard -> DashboardScreen(
+                                koinViewModel<DashboardViewModel>(),
+                                onOpenWorkOrder = { nav.navigate("workorders/$it") },
+                                onOpenTeam = { nav.navigate("teams/$it") },
+                                onAllTeams = { nav.navigateSingleTop(WebDestination.Teams.name) },
+                            )
                             WebDestination.Teams -> TeamsScreen(koinViewModel<TeamsViewModel>()) { id -> nav.navigate("teams/$id") }
                             WebDestination.Employees -> EmployeesScreen(koinViewModel<EmployeesViewModel>()) { id -> nav.navigate("employees/$id") }
                             else -> PlaceholderScreen(stringResource(dest.label))

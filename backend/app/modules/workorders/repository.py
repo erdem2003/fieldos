@@ -76,6 +76,8 @@ def _to_doc(wo: WorkOrder) -> dict:
         "teamId": wo.team_id,
         "assigneeIds": wo.assignee_ids,
         "version": wo.version,
+        "acceptedAt": wo.accepted_at,
+        "completedAt": wo.completed_at,
     }
 
 
@@ -100,6 +102,8 @@ def _from_doc(wo_id: str, d: dict) -> WorkOrder:
         team_id=d.get("teamId"),
         assignee_ids=list(d.get("assigneeIds") or []),
         version=d.get("version", 1),
+        accepted_at=d.get("acceptedAt"),
+        completed_at=d.get("completedAt"),
     )
 
 

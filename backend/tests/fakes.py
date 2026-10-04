@@ -180,3 +180,28 @@ class InMemoryWorkforceRepository:
 
     def time_zone(self, org_id):
         return self.tz
+
+
+class InMemoryDashboardRepository:
+    """Reads the work order fake so dashboard tests use the same data the API wrote."""
+
+    def __init__(self, work_orders) -> None:
+        self.wo = work_orders
+
+    def _all(self, org_id):
+        return [w for (o, _), w in self.wo.items.items() if o == org_id]
+
+    def open_work(self, org_id, limit):
+        from app.modules.dashboard.service import OPEN_STATUSES
+
+        return [w for w in self._all(org_id) if w.status in OPEN_STATUSES][:limit]
+
+    def completed_since(self, org_id, since):
+        return [w for w in self._all(org_id) if w.completed_at and w.completed_at >= since]
+
+    def accepted_since(self, org_id, since):
+        return [w for w in self._all(org_id) if w.accepted_at and w.accepted_at >= since]
+
+    def last_reason(self, org_id, wo_id):
+        events = self.wo.history.get(wo_id, [])
+        return events[-1].reason if events else None

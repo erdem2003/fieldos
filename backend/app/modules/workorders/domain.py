@@ -99,6 +99,9 @@ class WorkOrder:
     team_id: str | None = None
     assignee_ids: list[str] = field(default_factory=list)
     version: int = 1
+    # First acceptance and completion times, for response-time and throughput metrics.
+    accepted_at: datetime | None = None
+    completed_at: datetime | None = None
 
 
 @dataclass
