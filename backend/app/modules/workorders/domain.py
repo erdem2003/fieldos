@@ -1,6 +1,10 @@
 """Work order lifecycle. Server-side source of truth; mirrors client `WorkOrderStatus`."""
 
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from enum import StrEnum
+
+from app.core.security import Role
 
 
 class WorkOrderStatus(StrEnum):
@@ -14,6 +18,13 @@ class WorkOrderStatus(StrEnum):
     CANCELLED = "CANCELLED"
     REJECTED = "REJECTED"
     BLOCKED = "BLOCKED"
+
+
+class Priority(StrEnum):
+    CRITICAL = "CRITICAL"
+    HIGH = "HIGH"
+    MEDIUM = "MEDIUM"
+    LOW = "LOW"
 
 
 S = WorkOrderStatus
@@ -31,6 +42,22 @@ ALLOWED_TRANSITIONS: dict[WorkOrderStatus, frozenset[WorkOrderStatus]] = {
     S.CANCELLED: frozenset(),
 }
 
+# Transitions a field technician may perform on a work order assigned to them.
+TECHNICIAN_TARGETS = frozenset(
+    {S.ACCEPTED, S.REJECTED, S.ON_THE_WAY, S.IN_PROGRESS, S.PENDING_REVIEW, S.BLOCKED}
+)
+# Transitions reserved for supervisors (review, cancellation). Assignment goes through `assign`.
+SUPERVISOR_ROLES = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER, Role.TEAM_LEADER})
+REASON_REQUIRED = frozenset({S.REJECTED, S.BLOCKED, S.CANCELLED})
+
+# Default SLA when none is given, by priority.
+DEFAULT_SLA: dict[Priority, timedelta] = {
+    Priority.CRITICAL: timedelta(hours=4),
+    Priority.HIGH: timedelta(hours=8),
+    Priority.MEDIUM: timedelta(hours=24),
+    Priority.LOW: timedelta(hours=72),
+}
+
 
 class InvalidTransitionError(ValueError):
     def __init__(self, current: WorkOrderStatus, target: WorkOrderStatus) -> None:
@@ -42,3 +69,48 @@ class InvalidTransitionError(ValueError):
 def ensure_transition(current: WorkOrderStatus, target: WorkOrderStatus) -> None:
     if target not in ALLOWED_TRANSITIONS[current]:
         raise InvalidTransitionError(current, target)
+
+
+@dataclass
+class Location:
+    address: str
+    region: str | None = None
+    lat: float | None = None
+    lng: float | None = None
+
+
+@dataclass
+class WorkOrder:
+    id: str
+    organization_id: str
+    number: str
+    title: str
+    description: str
+    category: str
+    priority: Priority
+    status: WorkOrderStatus
+    location: Location
+    sla_due_at: datetime
+    created_at: datetime
+    created_by: str
+    updated_at: datetime
+    source: str = "operations"
+    asset_id: str | None = None
+    team_id: str | None = None
+    assignee_ids: list[str] = field(default_factory=list)
+    version: int = 1
+
+
+@dataclass
+class WorkOrderEvent:
+    """Immutable history entry (audit log) for one work order."""
+
+    work_order_id: str
+    organization_id: str
+    type: str  # created | status_changed | assigned
+    actor_uid: str
+    at: datetime
+    from_status: WorkOrderStatus | None = None
+    to_status: WorkOrderStatus | None = None
+    reason: str | None = None
+    data: dict = field(default_factory=dict)

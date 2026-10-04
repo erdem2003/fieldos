@@ -1,0 +1,199 @@
+from __future__ import annotations
+
+import uuid
+from collections.abc import Callable
+from datetime import UTC, datetime
+
+from app.core.security import Principal, Role
+from app.modules.workorders.domain import (
+    DEFAULT_SLA,
+    REASON_REQUIRED,
+    SUPERVISOR_ROLES,
+    TECHNICIAN_TARGETS,
+    InvalidTransitionError,
+    Location,
+    Priority,
+    WorkOrder,
+    WorkOrderEvent,
+    WorkOrderStatus,
+    ensure_transition,
+)
+from app.modules.workorders.repository import (
+    ConcurrentModificationError,
+    WorkOrderQuery,
+    WorkOrderRepository,
+)
+
+S = WorkOrderStatus
+CREATOR_ROLES = SUPERVISOR_ROLES
+
+
+class WorkOrderError(Exception):
+    """Business rule violation; `code` maps to an HTTP status in the API layer."""
+
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class WorkOrderService:
+    def __init__(
+        self, repo: WorkOrderRepository, now: Callable[[], datetime] = lambda: datetime.now(UTC)
+    ) -> None:
+        self.repo = repo
+        self.now = now
+
+    # ---- queries
+
+    def get(self, principal: Principal, wo_id: str) -> WorkOrder:
+        org_id = principal.require_organization()
+        wo = self.repo.get(org_id, wo_id)
+        if wo is None or not self._can_view(principal, wo):
+            raise WorkOrderError("not_found", "Work order not found")
+        return wo
+
+    def list(self, principal: Principal, query: WorkOrderQuery) -> tuple[list[WorkOrder], str | None]:
+        org_id = principal.require_organization()
+        if principal.role == Role.FIELD_TECHNICIAN:
+            # Technicians only ever see work assigned to them.
+            query.assignee_id = principal.uid
+        elif principal.role not in SUPERVISOR_ROLES:
+            raise WorkOrderError("forbidden", "Role cannot list work orders")
+        return self.repo.list(org_id, query)
+
+    def history(self, principal: Principal, wo_id: str) -> list[WorkOrderEvent]:
+        wo = self.get(principal, wo_id)
+        return self.repo.events(wo.organization_id, wo.id)
+
+    # ---- commands
+
+    def create(
+        self,
+        principal: Principal,
+        *,
+        title: str,
+        description: str,
+        category: str,
+        priority: Priority,
+        location: Location,
+        sla_due_at: datetime | None = None,
+        asset_id: str | None = None,
+        team_id: str | None = None,
+        assignee_ids: list[str] | None = None,
+    ) -> WorkOrder:
+        org_id = principal.require_organization()
+        if principal.role not in CREATOR_ROLES:
+            raise WorkOrderError("forbidden", "Role cannot create work orders")
+        assignees = self._validated_assignees(org_id, assignee_ids or [])
+        now = self.now()
+        status = S.ASSIGNED if (team_id or assignees) else S.CREATED
+        wo = WorkOrder(
+            id=uuid.uuid4().hex,
+            organization_id=org_id,
+            number=self.repo.next_number(org_id),
+            title=title,
+            description=description,
+            category=category,
+            priority=priority,
+            status=status,
+            location=location,
+            sla_due_at=sla_due_at or now + DEFAULT_SLA[priority],
+            created_at=now,
+            created_by=principal.uid,
+            updated_at=now,
+            asset_id=asset_id,
+            team_id=team_id,
+            assignee_ids=assignees,
+        )
+        self.repo.create(
+            wo,
+            WorkOrderEvent(
+                wo.id, org_id, "created", principal.uid, now, None, status, data={"number": wo.number}
+            ),
+        )
+        return wo
+
+    def assign(
+        self,
+        principal: Principal,
+        wo_id: str,
+        *,
+        team_id: str | None,
+        assignee_ids: list[str],
+        expected_version: int,
+    ) -> WorkOrder:
+        if principal.role not in SUPERVISOR_ROLES:
+            raise WorkOrderError("forbidden", "Role cannot assign work orders")
+        wo = self.get(principal, wo_id)
+        if not team_id and not assignee_ids:
+            raise WorkOrderError("invalid", "Assign a team or at least one person")
+        self._check_transition(wo.status, S.ASSIGNED)
+        before = wo.status
+        wo.team_id = team_id
+        wo.assignee_ids = self._validated_assignees(wo.organization_id, assignee_ids)
+        return self._save(
+            principal, wo, S.ASSIGNED, expected_version, "assigned", before, None, {"teamId": team_id}
+        )
+
+    def transition(
+        self,
+        principal: Principal,
+        wo_id: str,
+        *,
+        to: WorkOrderStatus,
+        expected_status: WorkOrderStatus | None,
+        reason: str | None,
+    ) -> WorkOrder:
+        wo = self.get(principal, wo_id)
+        if expected_status is not None and wo.status != expected_status:
+            # Offline client acted on stale state: the server is authoritative.
+            raise WorkOrderError("conflict", f"Work order is {wo.status}, expected {expected_status}")
+        if to == S.ASSIGNED:
+            raise WorkOrderError("invalid", "Use the assign endpoint")
+        if principal.role == Role.FIELD_TECHNICIAN:
+            if principal.uid not in wo.assignee_ids or to not in TECHNICIAN_TARGETS:
+                raise WorkOrderError("forbidden", "Not allowed to make this change")
+        elif principal.role not in SUPERVISOR_ROLES:
+            raise WorkOrderError("forbidden", "Not allowed to make this change")
+        if to in REASON_REQUIRED and not (reason and reason.strip()):
+            raise WorkOrderError("invalid", "A reason is required")
+        self._check_transition(wo.status, to)
+        return self._save(principal, wo, to, wo.version, "status_changed", wo.status, reason)
+
+    # ---- helpers
+
+    def _save(self, principal, wo, to, expected_version, event_type, before, reason, data=None) -> WorkOrder:
+        now = self.now()
+        wo.status = to
+        wo.updated_at = now
+        wo.version = expected_version + 1
+        try:
+            self.repo.update(
+                wo,
+                expected_version,
+                WorkOrderEvent(
+                    wo.id, wo.organization_id, event_type, principal.uid, now, before, to, reason, data or {}
+                ),
+            )
+        except ConcurrentModificationError as e:
+            raise WorkOrderError("conflict", "Work order was changed by someone else") from e
+        return wo
+
+    @staticmethod
+    def _check_transition(current: WorkOrderStatus, to: WorkOrderStatus) -> None:
+        try:
+            ensure_transition(current, to)
+        except InvalidTransitionError as e:
+            raise WorkOrderError("invalid_transition", str(e)) from e
+
+    def _validated_assignees(self, org_id: str, uids: list[str]) -> list[str]:
+        unique = list(dict.fromkeys(uids))
+        if unique and self.repo.member_ids(org_id, unique) != set(unique):
+            raise WorkOrderError("invalid", "Assignees must be members of the organization")
+        return unique
+
+    @staticmethod
+    def _can_view(principal: Principal, wo: WorkOrder) -> bool:
+        if principal.role in SUPERVISOR_ROLES:
+            return True
+        return principal.role == Role.FIELD_TECHNICIAN and principal.uid in wo.assignee_ids

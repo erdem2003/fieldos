@@ -48,3 +48,62 @@ class FakeClaims:
 
     def set_claims(self, uid: str, organization_id: str, role: Role) -> None:
         self.claims[uid] = {"org": organization_id, "role": role.value}
+
+
+class InMemoryWorkOrderRepository:
+    def __init__(self, members: dict[str, set[str]] | None = None) -> None:
+        self.items: dict[tuple[str, str], object] = {}
+        self.history: dict[str, list] = {}
+        self.counters: dict[str, int] = {}
+        self.members = members or {}
+
+    def next_number(self, org_id):
+        n = self.counters.get(org_id, 1)
+        self.counters[org_id] = n + 1
+        return f"WO-{n:04d}"
+
+    def create(self, wo, event):
+        import copy
+
+        self.items[(wo.organization_id, wo.id)] = copy.deepcopy(wo)
+        self.history.setdefault(wo.id, []).append(event)
+
+    def get(self, org_id, wo_id):
+        import copy
+
+        wo = self.items.get((org_id, wo_id))
+        return copy.deepcopy(wo) if wo else None
+
+    def list(self, org_id, q):
+        rows = [w for (o, _), w in self.items.items() if o == org_id]
+        if q.statuses:
+            rows = [w for w in rows if w.status in q.statuses]
+        if q.priority:
+            rows = [w for w in rows if w.priority == q.priority]
+        if q.team_id:
+            rows = [w for w in rows if w.team_id == q.team_id]
+        if q.assignee_id:
+            rows = [w for w in rows if q.assignee_id in w.assignee_ids]
+        rows.sort(key=lambda w: w.sla_due_at)
+        if q.cursor:
+            ids = [w.id for w in rows]
+            rows = rows[ids.index(q.cursor) + 1 :] if q.cursor in ids else rows
+        page = rows[: q.limit]
+        return page, (page[-1].id if len(rows) > q.limit else None)
+
+    def update(self, wo, expected_version, event):
+        import copy
+
+        from app.modules.workorders.repository import ConcurrentModificationError
+
+        current = self.items.get((wo.organization_id, wo.id))
+        if current is None or current.version != expected_version:
+            raise ConcurrentModificationError(wo.id)
+        self.items[(wo.organization_id, wo.id)] = copy.deepcopy(wo)
+        self.history.setdefault(wo.id, []).append(event)
+
+    def events(self, org_id, wo_id):
+        return list(self.history.get(wo_id, []))
+
+    def member_ids(self, org_id, uids):
+        return {u for u in uids if u in self.members.get(org_id, set())}

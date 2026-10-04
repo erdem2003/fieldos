@@ -4,7 +4,8 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import create_app
 from app.modules.organizations.service import OrganizationService
-from tests.fakes import FakeClaims, InMemoryOrganizationRepository
+from app.modules.workorders.service import WorkOrderService
+from tests.fakes import FakeClaims, InMemoryOrganizationRepository, InMemoryWorkOrderRepository
 
 # token -> decoded claims, as firebase-admin would return them
 TOKENS = {
@@ -26,6 +27,19 @@ TOKENS = {
         "org": "org-b",
         "role": "company_admin",
     },
+    "tech-a2": {
+        "uid": "u-tech-a2",
+        "email": "can@bogazici-elektrik.com.tr",
+        "org": "org-a",
+        "role": "field_technician",
+    },
+    "ops-a": {
+        "uid": "u-ops-a",
+        "email": "selin@bogazici-elektrik.com.tr",
+        "org": "org-a",
+        "role": "operations_manager",
+    },
+    "customer-a": {"uid": "u-cust-a", "email": "musteri@abone.com.tr", "org": "org-a", "role": "customer"},
     "no-org": {"uid": "u-new", "email": "new@yeni-sirket.com.tr"},
     "invitee": {"uid": "u-invitee", "email": "elif.demir@bogazici-elektrik.com.tr"},
     "forged-role": {"uid": "u-x", "email": "x@yeni-sirket.com.tr", "org": "org-a", "role": "god_mode"},
@@ -50,11 +64,17 @@ def claims():
 
 
 @pytest.fixture
-def app(repo, claims):
+def wo_repo():
+    return InMemoryWorkOrderRepository(members={"org-a": {"u-tech-a", "u-tech-a2", "u-admin-a"}})
+
+
+@pytest.fixture
+def app(repo, claims, wo_repo):
     return create_app(
         Settings(environment="test"),
         verifier=FakeVerifier(),
         organization_service=OrganizationService(repo, claims),
+        work_order_service=WorkOrderService(wo_repo),
     )
 
 

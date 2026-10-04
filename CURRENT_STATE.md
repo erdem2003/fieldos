@@ -74,6 +74,17 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Interactive UI sign-in not exercised end-to-end in a browser (API path covered by the E2E script)
 - Restrict Firebase API keys in Google Cloud Console (web referrer, Android package + SHA-1)
 
+## Phase 7 — Work orders (branch `feature/work-orders`)
+- Backend `modules/workorders`: domain (statuses, priorities, transitions, role rules, default SLA), Firestore repository (per-org `WO-NNNN` counter in a transaction, events subcollection, optimistic `version`), service, API (list/create/get/history/assign/transitions). 43 backend tests; real-Firestore E2E `scripts/e2e_work_orders.py` 12/12
+- Firestore composite indexes for work order filters deployed (`firestore.indexes.json`)
+- API returns JSON 500 with request id for unhandled errors
+- Figma page **Work Orders** (awaiting approval): web list, web detail, 7-step create wizard (dialog), mobile task list (offline banner), task detail with status-driven primary action, block/reject reason sheet, completion (checklist, photos, notes, send for review)
+
+## Known gaps
+- Team ranking in wizard step 4 needs the Workforce module (teams, locations, load) — not built yet
+- Team leaders are not yet restricted to their own team (needs teams)
+
 ## Next
-1. Phase 7: Work orders — Firestore model, API (CRUD + state transitions + audit), then web list/detail and mobile task screens (designs: v2 page)
-2. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border
+1. User approves Work Orders designs → Compose implementation (web list/detail/wizard, mobile tasks)
+2. Workforce module (teams, members) to back assignment
+3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

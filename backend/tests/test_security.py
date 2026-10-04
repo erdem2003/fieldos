@@ -68,3 +68,19 @@ def test_member_without_org_is_rejected():
     with pytest.raises(HTTPException) as exc:
         Principal("u", None, None, Role.FIELD_TECHNICIAN).require_organization()
     assert exc.value.status_code == 403
+
+
+def test_unhandled_error_returns_json_with_request_id(app):
+    from fastapi.testclient import TestClient
+
+    @app.get("/test/boom")
+    def boom():
+        raise RuntimeError("secret internal detail")
+
+    r = TestClient(app, raise_server_exceptions=False).get("/test/boom", headers={"X-Request-ID": "rid-1"})
+    assert r.status_code == 500
+    assert r.json() == {
+        "detail": {"code": "internal_error", "message": "Unexpected error"},
+        "request_id": "rid-1",
+    }
+    assert "secret" not in r.text

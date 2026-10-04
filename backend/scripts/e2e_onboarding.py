@@ -19,7 +19,10 @@ IDT = "https://identitytoolkit.googleapis.com/v1"
 
 
 def sign_up(email: str, password: str) -> dict:
-    r = httpx.post(f"{IDT}/accounts:signUp?key={KEY}", json={"email": email, "password": password, "returnSecureToken": True})
+    r = httpx.post(
+        f"{IDT}/accounts:signUp?key={KEY}",
+        json={"email": email, "password": password, "returnSecureToken": True},
+    )
     r.raise_for_status()
     return r.json()
 
@@ -93,12 +96,21 @@ try:
     r = api("POST", f"/v1/invites/{code}/accept", tech["idToken"])
     step("accept invite", r.status_code == 204, r.text)
     me = api("GET", "/v1/me", refresh(tech["refreshToken"])).json()
-    step("invitee joined with role", me["organization_id"] == org_id and me["role"] == "field_technician", str(me))
+    step(
+        "invitee joined with role",
+        me["organization_id"] == org_id and me["role"] == "field_technician",
+        str(me),
+    )
 
     r = api("GET", f"/v1/invites/{code}")
     step("invite is single use", r.status_code == 404)
 
-    other = api("POST", f"/v1/organizations/{org_id}/invites", tech["idToken"], json={"email": "x@example.com", "role": "field_technician"})
+    other = api(
+        "POST",
+        f"/v1/organizations/{org_id}/invites",
+        tech["idToken"],
+        json={"email": "x@example.com", "role": "field_technician"},
+    )
     step("technician cannot invite", other.status_code in (401, 403), str(other.status_code))
 finally:
     from firebase_admin import auth

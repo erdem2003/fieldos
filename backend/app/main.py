@@ -3,6 +3,7 @@ import uuid
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_var
@@ -11,6 +12,9 @@ from app.modules.identity.api import router as identity_router
 from app.modules.organizations.api import router as organizations_router
 from app.modules.organizations.api import set_organization_service
 from app.modules.organizations.service import FirebaseClaimsWriter, OrganizationService
+from app.modules.workorders.api import router as work_orders_router
+from app.modules.workorders.api import set_work_order_service
+from app.modules.workorders.service import WorkOrderService
 
 logger = logging.getLogger("fieldos")
 
@@ -19,6 +23,7 @@ def create_app(
     settings: Settings | None = None,
     verifier: TokenVerifier | None = None,
     organization_service: OrganizationService | None = None,
+    work_order_service: WorkOrderService | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
@@ -32,6 +37,14 @@ def create_app(
             FirebaseClaimsWriter(),
         )
     set_organization_service(organization_service)
+    if work_order_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.workorders.repository import FirestoreWorkOrderRepository
+
+        work_order_service = WorkOrderService(
+            FirestoreWorkOrderRepository(firestore_client(settings.firebase_project_id))
+        )
+    set_work_order_service(work_order_service)
 
     app = FastAPI(title="FieldOS API", version="0.1.0")
     app.add_middleware(
@@ -47,6 +60,13 @@ def create_app(
         token = request_id_var.set(rid)
         try:
             response = await call_next(request)
+        except Exception:
+            # Never leak internals; the request id links the client report to the log entry.
+            logger.exception("Unhandled error on %s %s", request.method, request.url.path)
+            response = JSONResponse(
+                {"detail": {"code": "internal_error", "message": "Unexpected error"}, "request_id": rid},
+                status_code=500,
+            )
         finally:
             request_id_var.reset(token)
         response.headers["X-Request-ID"] = rid
@@ -58,4 +78,5 @@ def create_app(
 
     app.include_router(identity_router)
     app.include_router(organizations_router)
+    app.include_router(work_orders_router)
     return app
