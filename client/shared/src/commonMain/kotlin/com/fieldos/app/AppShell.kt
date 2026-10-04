@@ -56,6 +56,14 @@ import com.fieldos.feature.workorders.WorkOrderDetailScreen
 import com.fieldos.feature.workorders.WorkOrderDetailViewModel
 import com.fieldos.feature.workorders.WorkOrderListScreen
 import com.fieldos.feature.workorders.WorkOrderListViewModel
+import com.fieldos.feature.workforce.EmployeeDetailScreen
+import com.fieldos.feature.workforce.EmployeeDetailViewModel
+import com.fieldos.feature.workforce.EmployeesScreen
+import com.fieldos.feature.workforce.EmployeesViewModel
+import com.fieldos.feature.workforce.TeamDetailScreen
+import com.fieldos.feature.workforce.TeamDetailViewModel
+import com.fieldos.feature.workforce.TeamsScreen
+import com.fieldos.feature.workforce.TeamsViewModel
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import fieldos.shared.generated.resources.*
@@ -81,13 +89,20 @@ fun AppShell() {
 }
 
 private const val WorkOrderDetailRoute = "workorders/{id}"
+private const val TeamDetailRoute = "teams/{id}"
+private const val EmployeeDetailRoute = "employees/{id}"
 
 @Composable
 private fun WebShell(compactSidebar: Boolean) {
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     // Detail pages keep their parent section highlighted in the sidebar.
-    val current = if (route == WorkOrderDetailRoute) WebDestination.WorkOrders.name else route
+    val current = when (route) {
+        WorkOrderDetailRoute -> WebDestination.WorkOrders.name
+        TeamDetailRoute -> WebDestination.Teams.name
+        EmployeeDetailRoute -> WebDestination.Employees.name
+        else -> route
+    }
     var wizardOpen by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize()) {
         Sidebar(current, compactSidebar) { dest -> nav.navigateSingleTop(dest.name) }
@@ -100,6 +115,8 @@ private fun WebShell(compactSidebar: Boolean) {
                         when (dest) {
                             WebDestination.Components -> ComponentGalleryScreen()
                             WebDestination.WorkOrders -> WorkOrderListScreen(koinViewModel<WorkOrderListViewModel>()) { id -> nav.navigate("workorders/$id") }
+                            WebDestination.Teams -> TeamsScreen(koinViewModel<TeamsViewModel>()) { id -> nav.navigate("teams/$id") }
+                            WebDestination.Employees -> EmployeesScreen(koinViewModel<EmployeesViewModel>()) { id -> nav.navigate("employees/$id") }
                             else -> PlaceholderScreen(stringResource(dest.label))
                         }
                     }
@@ -107,6 +124,20 @@ private fun WebShell(compactSidebar: Boolean) {
                 composable(WorkOrderDetailRoute) { entry ->
                     val id = entry.savedStateHandle.get<String>("id").orEmpty()
                     WorkOrderDetailScreen(koinViewModel<WorkOrderDetailViewModel> { parametersOf(id) }, onBack = { nav.popBackStack() })
+                }
+                composable(TeamDetailRoute) { entry ->
+                    val id = entry.savedStateHandle.get<String>("id").orEmpty()
+                    TeamDetailScreen(
+                        koinViewModel<TeamDetailViewModel> { parametersOf(id) }, onBack = { nav.popBackStack() },
+                        onOpenWorkOrder = { nav.navigate("workorders/$it") }, onOpenMember = { nav.navigate("employees/$it") },
+                    )
+                }
+                composable(EmployeeDetailRoute) { entry ->
+                    val id = entry.savedStateHandle.get<String>("id").orEmpty()
+                    EmployeeDetailScreen(
+                        koinViewModel<EmployeeDetailViewModel> { parametersOf(id) }, onBack = { nav.popBackStack() },
+                        onOpenWorkOrder = { nav.navigate("workorders/$it") },
+                    )
                 }
             }
         }

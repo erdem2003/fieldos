@@ -16,6 +16,12 @@ import com.fieldos.feature.workorders.WorkOrderChanges
 import com.fieldos.feature.workorders.WorkOrderDetailViewModel
 import com.fieldos.feature.workorders.WorkOrderListViewModel
 import com.fieldos.feature.workorders.WorkforceDirectory
+import com.fieldos.core.workforce.HttpWorkforceApi
+import com.fieldos.core.workforce.WorkforceApi
+import com.fieldos.feature.workforce.EmployeeDetailViewModel
+import com.fieldos.feature.workforce.EmployeesViewModel
+import com.fieldos.feature.workforce.TeamDetailViewModel
+import com.fieldos.feature.workforce.TeamsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import org.koin.core.context.startKoin
@@ -45,6 +51,12 @@ val coreModule = module {
     viewModel { CreateWorkOrderViewModel(get(), get(), get()) }
     viewModel { TaskListViewModel(get(), get()) }
     viewModel { (id: String) -> TaskDetailViewModel(id, get(), get()) }
+
+    single<WorkforceApi> { HttpWorkforceApi(get()) }
+    viewModel { TeamsViewModel(get(), get(), get(), get()) }
+    viewModel { (id: String) -> TeamDetailViewModel(id, get(), get(), get(), get()) }
+    viewModel { EmployeesViewModel(get(), get(), get()) }
+    viewModel { (uid: String) -> EmployeeDetailViewModel(uid, get(), get(), get()) }
 }
 
 /** Starts DI once per process. Platform entry points pass their own extras (e.g. Android context). */

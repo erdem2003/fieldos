@@ -308,7 +308,7 @@ private fun BrandPanel(modifier: Modifier) {
     }
 }
 
-private val com.fieldos.core.session.Role.label: StringResource get() = when (this) {
+val com.fieldos.core.session.Role.label: StringResource get() = when (this) {
     com.fieldos.core.session.Role.SuperAdmin -> Res.string.role_super_admin
     com.fieldos.core.session.Role.CompanyAdmin -> Res.string.role_company_admin
     com.fieldos.core.session.Role.OperationsManager -> Res.string.role_operations_manager

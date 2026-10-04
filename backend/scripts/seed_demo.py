@@ -1,0 +1,355 @@
+"""Electric-distribution demo organization (teams, people, skills, schedules, work orders).
+
+Usage (from backend/):
+    PYTHONPATH=. uv run python scripts/seed_demo.py create   # writes .demo-credentials.json
+    PYTHONPATH=. uv run python scripts/seed_demo.py delete   # removes everything the last `create` made
+
+Users are created with the Firebase Admin SDK and go through the same services as the API, so
+custom claims, audit logs and work order events look exactly like real usage. Sign-in details are
+written to backend/.demo-credentials.json (git-ignored), never printed.
+"""
+
+from __future__ import annotations
+
+import json
+import secrets
+import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
+from firebase_admin import auth
+
+from app.core.firebase import ensure_firebase_app, firestore_client
+from app.core.security import Principal, Role
+from app.modules.organizations.repository import FirestoreOrganizationRepository
+from app.modules.organizations.service import FirebaseClaimsWriter, OrganizationService
+from app.modules.workforce.service import (
+    AvailabilityMode,
+    FirestoreWorkforceRepository,
+    Shift,
+    WorkforceService,
+)
+from app.modules.workorders.domain import Location, Priority, WorkOrderStatus
+from app.modules.workorders.repository import FirestoreWorkOrderRepository
+from app.modules.workorders.service import WorkOrderService
+
+PROJECT = "fieldos-saha"
+STATE = Path(__file__).resolve().parents[1] / ".demo-credentials.json"
+DOMAIN = "bogazici-demo.com.tr"
+
+SKILLS = ["AG şebeke", "Aydınlatma", "Kablo", "Kesici", "OG şebeke", "Sayaç", "Trafo"]
+DAY = Shift("08:00", "17:00")
+WEEK = [DAY] * 5 + [Shift("09:00", "13:00"), None]
+EVENING = [Shift("16:00", "24:00")] * 5 + [None, None]
+
+# (key, name, role, skills, schedule)
+PEOPLE = [
+    ("emre", "Emre Demir", Role.TEAM_LEADER, ["Trafo", "OG şebeke"], WEEK),
+    ("onur", "Onur Koç", Role.FIELD_TECHNICIAN, ["Trafo"], WEEK),
+    ("hakan", "Hakan Şahin", Role.FIELD_TECHNICIAN, ["Kesici"], WEEK),
+    ("fatma", "Fatma Yıldız", Role.FIELD_TECHNICIAN, ["OG şebeke", "Kesici"], WEEK),
+    ("zeynep", "Zeynep Arslan", Role.TEAM_LEADER, ["OG şebeke", "Kablo"], WEEK),
+    ("burak", "Burak Kılınç", Role.FIELD_TECHNICIAN, ["Kablo"], WEEK),
+    ("cem", "Cem Toprak", Role.FIELD_TECHNICIAN, ["Kablo"], WEEK),
+    ("murat", "Murat Kaya", Role.TEAM_LEADER, ["AG şebeke", "Aydınlatma"], WEEK),
+    ("ayse", "Ayşe Yalçın", Role.FIELD_TECHNICIAN, ["Aydınlatma"], WEEK),
+    ("gokhan", "Gökhan Tekin", Role.FIELD_TECHNICIAN, ["Sayaç"], EVENING),
+    ("nur", "Nur Bayram", Role.FIELD_TECHNICIAN, ["Sayaç"], WEEK),
+    ("mert", "Mert Aksoy", Role.OPERATIONS_MANAGER, [], WEEK),
+]
+
+# (name, region, leader, members, skills)
+TEAMS = [
+    ("Kadıköy Arıza Ekibi", "Kadıköy", "emre", ["onur", "hakan", "fatma"], ["Trafo", "OG şebeke", "Kesici"]),
+    ("Üsküdar Arıza Ekibi", "Üsküdar", "zeynep", ["burak", "cem"], ["OG şebeke", "Kablo"]),
+    ("Kadıköy Bakım Ekibi", "Kadıköy", "murat", ["ayse"], ["AG şebeke", "Aydınlatma"]),
+    ("Ataşehir Sayaç Ekibi", "Ataşehir", None, ["gokhan", "nur"], ["Sayaç"]),
+]
+
+S = WorkOrderStatus
+# (title, category, priority, region, address, team index or None, assignee keys, path of statuses)
+WORK = [
+    (
+        "Trafo arızası — TM-14 Moda",
+        "Trafo",
+        Priority.CRITICAL,
+        "Kadıköy",
+        "Caferağa Mah. Moda Cd. 112",
+        0,
+        ["onur"],
+        [S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS],
+    ),
+    (
+        "Kesici bakımı — Fikirtepe",
+        "Kesici",
+        Priority.HIGH,
+        "Kadıköy",
+        "Fikirtepe Mah. Mandıra Cd. 4",
+        0,
+        ["hakan"],
+        [S.ACCEPTED, S.ON_THE_WAY],
+    ),
+    (
+        "OG hat kontrolü — Göztepe",
+        "OG şebeke",
+        Priority.MEDIUM,
+        "Kadıköy",
+        "Göztepe Mah. Fahrettin Kerim Gökay Cd. 210",
+        0,
+        ["emre"],
+        [],
+    ),
+    (
+        "Pano değişimi — Bostancı",
+        "OG şebeke",
+        Priority.MEDIUM,
+        "Kadıköy",
+        "Bostancı Mah. Emin Ali Paşa Cd. 87",
+        0,
+        ["onur"],
+        [S.ACCEPTED],
+    ),
+    (
+        "Kablo ek arızası — Moda",
+        "Kablo",
+        Priority.LOW,
+        "Kadıköy",
+        "Moda Mah. Şair Nefi Sk. 9",
+        0,
+        ["hakan"],
+        [S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS, S.PENDING_REVIEW],
+    ),
+    (
+        "Kablo arızası — Acıbadem",
+        "Kablo",
+        Priority.HIGH,
+        "Üsküdar",
+        "Acıbadem Cd. 190",
+        1,
+        ["burak"],
+        [S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS],
+    ),
+    (
+        "OG kesinti — Altunizade",
+        "OG şebeke",
+        Priority.CRITICAL,
+        "Üsküdar",
+        "Altunizade Mah. Kısıklı Cd. 41",
+        1,
+        ["zeynep", "cem"],
+        [S.ACCEPTED, S.ON_THE_WAY],
+    ),
+    (
+        "Yer altı kablo kontrolü — Kuzguncuk",
+        "Kablo",
+        Priority.LOW,
+        "Üsküdar",
+        "Kuzguncuk Mah. İcadiye Cd. 18",
+        1,
+        ["cem"],
+        [],
+    ),
+    (
+        "Sokak aydınlatması çalışmıyor — Bahariye",
+        "Aydınlatma",
+        Priority.MEDIUM,
+        "Kadıköy",
+        "Bahariye Cd. 45",
+        2,
+        ["ayse"],
+        [],
+    ),
+    (
+        "Sayaç değişimi — Ataşehir Bulvarı",
+        "Sayaç",
+        Priority.LOW,
+        "Ataşehir",
+        "Atatürk Mah. Ataşehir Blv. 32",
+        3,
+        ["nur"],
+        [S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS],
+    ),
+    (
+        "Sayaç mühürleme — İçerenköy",
+        "Sayaç",
+        Priority.MEDIUM,
+        "Ataşehir",
+        "İçerenköy Mah. Değirmen Yolu Cd. 7",
+        3,
+        ["nur"],
+        [S.ACCEPTED],
+    ),
+    (
+        "Kaçak kullanım kontrolü — Kayışdağı",
+        "Sayaç",
+        Priority.HIGH,
+        "Ataşehir",
+        "Kayışdağı Cd. 160",
+        3,
+        ["gokhan"],
+        [],
+    ),
+    (
+        "Trafo bakım kontrolü — Feneryolu",
+        "Trafo",
+        Priority.MEDIUM,
+        "Kadıköy",
+        "Feneryolu Mah. Bağdat Cd. 120",
+        0,
+        ["onur"],
+        [S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS, S.PENDING_REVIEW, S.COMPLETED],
+    ),
+    (
+        "Hat gerilim ölçümü — Suadiye",
+        "OG şebeke",
+        Priority.LOW,
+        "Kadıköy",
+        "Suadiye Mah. Bağdat Cd. 400",
+        0,
+        ["fatma"],
+        [S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS, S.PENDING_REVIEW, S.COMPLETED],
+    ),
+    (
+        "Aydınlatma direği hasarlı — Kalamış",
+        "Aydınlatma",
+        Priority.HIGH,
+        "Kadıköy",
+        "Fenerbahçe Mah. Kalamış Cd. 8",
+        None,
+        [],
+        [],
+    ),
+    (
+        "Elektrik kesintisi bildirimi — Çengelköy",
+        "AG şebeke",
+        Priority.CRITICAL,
+        "Üsküdar",
+        "Çengelköy Mah. Çengelköy Cd. 55",
+        None,
+        [],
+        [],
+    ),
+    (
+        "Pano kapağı açık — Kozyatağı",
+        "AG şebeke",
+        Priority.MEDIUM,
+        "Ataşehir",
+        "Kozyatağı Mah. Değirmen Sk. 12",
+        None,
+        [],
+        [],
+    ),
+]
+
+
+def principal(uid: str, org_id: str | None, role: Role | None, email: str) -> Principal:
+    return Principal(uid=uid, email=email, organization_id=org_id, role=role)
+
+
+def create() -> None:
+    if STATE.exists():
+        sys.exit(f"{STATE.name} exists: run `delete` first")
+    ensure_firebase_app(PROJECT)
+    db = firestore_client(PROJECT)
+    orgs = OrganizationService(FirestoreOrganizationRepository(db), FirebaseClaimsWriter())
+    wf = WorkforceService(FirestoreWorkforceRepository(db))
+    wo = WorkOrderService(FirestoreWorkOrderRepository(db))
+    state: dict = {"users": {}, "org_id": None, "invites": []}
+    password = secrets.token_urlsafe(12) + "1"
+    state["password"] = password
+    try:
+        admin_email = f"selin.aydin@{DOMAIN}"
+        admin = auth.create_user(email=admin_email, password=password, display_name="Selin Aydın")
+        state["users"]["selin"] = {"uid": admin.uid, "email": admin_email}
+        org = orgs.create_organization(
+            principal(admin.uid, None, None, admin_email),
+            name="Boğaziçi Elektrik Dağıtım (demo)",
+            sector="Elektrik dağıtım",
+            team_size="21-100",
+            time_zone="Europe/Istanbul",
+            admin_name="Selin Aydın",
+        )
+        state["org_id"] = org.id
+        boss = principal(admin.uid, org.id, Role.COMPANY_ADMIN, admin_email)
+
+        uid: dict[str, str] = {}
+        for key, name, role, _, _ in PEOPLE:
+            email = f"{key}@{DOMAIN}"
+            invite = orgs.create_invite(boss, org.id, email=email, role=role)
+            state["invites"].append(invite.code)
+            user = auth.create_user(email=email, password=password, display_name=name)
+            uid[key] = user.uid
+            state["users"][key] = {"uid": user.uid, "email": email}
+            orgs.accept_invite(principal(user.uid, None, None, email), invite.code, name)
+
+        wf.set_skills(boss, SKILLS)
+        for key, _, _, skills, schedule in PEOPLE:
+            wf.update_member(boss, uid[key], skills=skills, schedule=schedule)
+        wf.update_member(
+            boss,
+            uid["fatma"],
+            availability=AvailabilityMode.LEAVE,
+            availability_until=datetime.now(UTC) + timedelta(days=3),
+        )
+
+        team_ids = []
+        for name, region, leader, members, skills in TEAMS:
+            team = wf.create_team(
+                boss,
+                name=name,
+                region=region,
+                skills=skills,
+                leader_uid=uid[leader] if leader else None,
+                member_uids=[uid[m] for m in members],
+            )
+            team_ids.append(team.id)
+
+        for title, category, priority, region, address, team, people, path in WORK:
+            order = wo.create(
+                boss,
+                title=title,
+                description="Müşteri bildirimi üzerine oluşturuldu (demo).",
+                category=category,
+                priority=priority,
+                location=Location(address=address, region=region),
+                team_id=team_ids[team] if team is not None else None,
+                assignee_ids=[uid[p] for p in people],
+            )
+            roles = {key: role for key, _, role, _, _ in PEOPLE}
+            for to in path:
+                # The assignee moves the work along; the admin approves completion.
+                lead = people[0]
+                actor = (
+                    boss
+                    if to == S.COMPLETED
+                    else principal(uid[lead], org.id, roles[lead], f"{lead}@{DOMAIN}")
+                )
+                order = wo.transition(actor, order.id, to=to, expected_status=order.status, reason=None)
+    finally:
+        STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Demo organization ready ({len(PEOPLE) + 1} users, {len(TEAMS)} teams, {len(WORK)} work orders).")
+    print(f"Sign-in details: {STATE}")
+
+
+def delete() -> None:
+    if not STATE.exists():
+        sys.exit("Nothing to delete")
+    state = json.loads(STATE.read_text(encoding="utf-8"))
+    ensure_firebase_app(PROJECT)
+    db = firestore_client(PROJECT)
+    for u in state["users"].values():
+        try:
+            auth.delete_user(u["uid"])
+        except auth.UserNotFoundError:
+            pass
+        db.collection("users").document(u["uid"]).delete()
+    for code in state["invites"]:
+        db.collection("invites").document(code).delete()
+    if state["org_id"]:
+        db.recursive_delete(db.collection("organizations").document(state["org_id"]))
+    STATE.unlink()
+    print("Demo organization deleted.")
+
+
+if __name__ == "__main__":
+    {"create": create, "delete": delete}[sys.argv[1] if len(sys.argv) > 1 else "create"]()

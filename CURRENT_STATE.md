@@ -82,15 +82,22 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Figma page **Work Orders** approved (2026-10-04): web list, web detail, 7-step create wizard (dialog), mobile task list (offline banner), task detail with status-driven primary action, block/reject reason sheet, completion (checklist, photos, notes, send for review)
 - Client (`feature/workorders`): web list (tabs with counts, search, priority filter, paging), detail (stepper, assignment, history, cancel/approve/send back with reasons), 6-step create wizard + success state; mobile task list (in progress / next / awaiting review) and task detail (accept/reject, start route → Google Maps, arrived, complete with note, report block, resume). Koin bindings, web routes `WorkOrders` + `workorders/{id}`, mobile Tasks tab. ViewModel tests in `commonTest`
 
+## Workforce (branch `feature/work-orders`)
+- Figma page **Workforce** approved (2026-10-04): teams, team detail, employees, employee detail, team/invite/skills dialogs, join with full name. Unused concept pages removed from Figma
+- Backend: skill list, member skills/schedule/leave with computed presence, member detail (week stats, history), team update with one-team-per-person moves, invites with team + pending list. 63 tests
+- Client (web): Teams (cards with load, next SLA, filters), team detail, Employees (presence tabs, filters, pending invites), employee detail (availability, weekly hours editor, skills); team editor, skills, invite and leave dialogs. Join by invite asks for the full name
+- Demo data: `backend/scripts/seed_demo.py create|delete` (electric distribution: 13 users, 4 teams, 17 work orders; sign-in details in git-ignored `backend/.demo-credentials.json`)
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
 - Completion sends a note only; checklist and photos come with the inspection module
 - List search filters the loaded page only (server-side search later)
 - No push notifications yet (FCM); lists refresh on in-app changes and manual refresh
+- Workforce: “Call” / “Message” actions from the design wait for phone numbers and messaging (F18); team deletion not offered
+- Presence uses the organization time zone on the server; the client shows times in fixed UTC+3
 - Team leaders are not yet restricted to their own team (needs teams)
 
 ## Next
-1. Teams/employees screens (Workforce UI) and seed demo data (electric distribution)
-2. Operations map (MapLibre) and dashboard
+1. Operations map (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border
