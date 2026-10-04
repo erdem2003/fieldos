@@ -9,6 +9,7 @@ dependencies = [
     "pydantic-settings>=2.4",
     "email-validator>=2.2",
     "firebase-admin>=6.5",
+    "tzdata>=2026.5",
 ]
 
 [dependency-groups]

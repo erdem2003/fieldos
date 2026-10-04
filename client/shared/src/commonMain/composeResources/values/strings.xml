@@ -108,7 +108,8 @@
     <string name="auth_join_title">Ekibinize katılın</string>
     <string name="auth_join_subtitle">Yöneticinizin gönderdiği davet kodunu girin.</string>
     <string name="auth_invite_code">Davet kodu</string>
-    <string name="auth_invite_sent_to">Davet bu adrese gönderildi.</string>
+    <string name="auth_invite_sent_to">Davet bu e-posta adresi için oluşturuldu.</string>
+    <string name="auth_full_name_hint">Ekibiniz ve yöneticiniz sizi bu adla görür.</string>
     <string name="auth_set_password">Şifre belirleyin</string>
     <string name="auth_join_submit">Hesabı oluştur ve katıl</string>
     <string name="auth_invited_by">%1$s ekibi · Davet eden: %2$s</string>

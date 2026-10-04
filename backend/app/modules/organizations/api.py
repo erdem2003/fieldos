@@ -24,7 +24,7 @@ def get_service() -> OrganizationService:
 
 Service = Annotated[OrganizationService, Depends(get_service)]
 
-_STATUS = {"conflict": 409, "forbidden": 403, "not_found": 404}
+_STATUS = {"conflict": 409, "forbidden": 403, "not_found": 404, "invalid": 422}
 
 
 def _raise(err: OrganizationError) -> None:
@@ -57,6 +57,7 @@ class CreateInviteRequest(BaseModel):
     email: EmailStr
     role: Role
     team_name: str | None = Field(default=None, max_length=80)
+    team_id: str | None = Field(default=None, max_length=64)
 
 
 class CreateInviteResponse(BaseModel):
@@ -78,11 +79,43 @@ def create_invite(
     ensure_same_tenant(principal, organization_id)
     try:
         invite = service.create_invite(
-            principal, organization_id, email=body.email, role=body.role, team_name=body.team_name
+            principal,
+            organization_id,
+            email=body.email,
+            role=body.role,
+            team_name=body.team_name,
+            team_id=body.team_id,
         )
     except OrganizationError as e:
         _raise(e)
     return CreateInviteResponse(code=invite.code, expires_at=invite.expires_at.isoformat())
+
+
+class PendingInviteResponse(BaseModel):
+    code: str
+    email: str
+    role: Role
+    team_name: str | None
+    expires_at: str
+
+
+@router.get("/organizations/{organization_id}/invites", response_model=list[PendingInviteResponse])
+def list_invites(organization_id: str, principal: InviterPrincipal, service: Service):
+    ensure_same_tenant(principal, organization_id)
+    try:
+        invites = service.pending_invites(principal, organization_id)
+    except OrganizationError as e:
+        _raise(e)
+    return [
+        PendingInviteResponse(
+            code=i.code,
+            email=i.email,
+            role=Role(i.role),
+            team_name=i.team_name,
+            expires_at=i.expires_at.isoformat(),
+        )
+        for i in invites
+    ]
 
 
 class InvitePreviewResponse(BaseModel):

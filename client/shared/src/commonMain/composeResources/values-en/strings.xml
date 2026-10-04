@@ -102,7 +102,8 @@
     <string name="auth_join_title">Join your team</string>
     <string name="auth_join_subtitle">Enter the invite code from your manager.</string>
     <string name="auth_invite_code">Invite code</string>
-    <string name="auth_invite_sent_to">The invite was sent to this address.</string>
+    <string name="auth_invite_sent_to">The invite was created for this email address.</string>
+    <string name="auth_full_name_hint">Your team and manager will see you by this name.</string>
     <string name="auth_set_password">Set a password</string>
     <string name="auth_join_submit">Create account and join</string>
     <string name="auth_invited_by">%1$s team · Invited by %2$s</string>

@@ -88,7 +88,14 @@ class OrganizationService:
         return org
 
     def create_invite(
-        self, principal: Principal, organization_id: str, *, email: str, role: Role, team_name: str | None
+        self,
+        principal: Principal,
+        organization_id: str,
+        *,
+        email: str,
+        role: Role,
+        team_name: str | None = None,
+        team_id: str | None = None,
     ) -> Invite:
         if role not in INVITABLE_ROLES.get(principal.role, set()):
             raise OrganizationError("forbidden", "Role cannot be invited by this user")
@@ -96,6 +103,10 @@ class OrganizationService:
         inviter = self.repo.get_member(organization_id, principal.uid)
         if org is None or inviter is None:
             raise OrganizationError("not_found", "Organization not found")
+        if team_id:
+            team_name = self.repo.team_name(organization_id, team_id)
+            if team_name is None:
+                raise OrganizationError("invalid", "Team not found")
         now = self.now()
         invite = Invite(
             code=generate_invite_code(),
@@ -108,6 +119,7 @@ class OrganizationService:
             created_at=now,
             expires_at=now + INVITE_TTL,
             team_name=team_name,
+            team_id=team_id,
         )
         self.repo.save_invite(
             invite,
@@ -120,6 +132,14 @@ class OrganizationService:
             ),
         )
         return invite
+
+    def pending_invites(self, principal: Principal, organization_id: str) -> list[Invite]:
+        """Unexpired, unused invites (newest first) so admins can resend a code."""
+        if principal.role not in INVITABLE_ROLES:
+            raise OrganizationError("forbidden", "Role cannot view invites")
+        now = self.now()
+        invites = [i for i in self.repo.pending_invites(organization_id) if i.expires_at > now]
+        return sorted(invites, key=lambda i: i.created_at, reverse=True)
 
     def get_valid_invite(self, code: str) -> Invite:
         invite = self.repo.get_invite(code.strip().upper())

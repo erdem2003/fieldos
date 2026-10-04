@@ -49,6 +49,7 @@ class Invite:
     expires_at: datetime
     team_name: str | None = None
     status: str = "pending"
+    team_id: str | None = None
     accepted_by: str | None = None
 
 
@@ -69,6 +70,8 @@ class OrganizationRepository(Protocol):
     def save_invite(self, invite: Invite, audit: AuditEntry) -> None: ...
     def get_invite(self, code: str) -> Invite | None: ...
     def accept_invite(self, invite: Invite, member: Member, audit: AuditEntry) -> None: ...
+    def pending_invites(self, org_id: str) -> list[Invite]: ...
+    def team_name(self, org_id: str, team_id: str) -> str | None: ...
 
 
 class FirestoreOrganizationRepository:
@@ -140,21 +143,23 @@ class FirestoreOrganizationRepository:
         snap = self.db.collection("invites").document(code).get()
         if not snap.exists:
             return None
-        d = snap.to_dict()
-        return Invite(
-            code=code,
-            organization_id=d["organizationId"],
-            organization_name=d["organizationName"],
-            email=d["email"],
-            role=d["role"],
-            invited_by_uid=d["invitedByUid"],
-            invited_by_name=d["invitedByName"],
-            created_at=d["createdAt"],
-            expires_at=d["expiresAt"],
-            team_name=d.get("teamName"),
-            status=d.get("status", "pending"),
-            accepted_by=d.get("acceptedBy"),
+        return _invite(code, snap.to_dict())
+
+    def pending_invites(self, org_id: str) -> list[Invite]:
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        query = (
+            self.db.collection("invites")
+            .where(filter=FieldFilter("organizationId", "==", org_id))
+            .where(filter=FieldFilter("status", "==", "pending"))
         )
+        return [_invite(d.id, d.to_dict()) for d in query.stream()]
+
+    def team_name(self, org_id: str, team_id: str) -> str | None:
+        snap = (
+            self.db.collection("organizations").document(org_id).collection("teams").document(team_id).get()
+        )
+        return snap.to_dict()["name"] if snap.exists else None
 
     def accept_invite(self, invite: Invite, member: Member, audit: AuditEntry) -> None:
         batch = self.db.batch()
@@ -163,6 +168,17 @@ class FirestoreOrganizationRepository:
             {"status": "accepted", "acceptedBy": member.uid, "acceptedAt": member.created_at},
         )
         self._write_member(batch, member)
+        if invite.team_id:
+            from google.cloud import firestore
+
+            team = (
+                self.db.collection("organizations")
+                .document(invite.organization_id)
+                .collection("teams")
+                .document(invite.team_id)
+            )
+            if team.get().exists:  # the team may have been deleted since the invite was sent
+                batch.update(team, {"memberUids": firestore.ArrayUnion([member.uid])})
         self._write_audit(batch, audit)
         batch.commit()
 
@@ -207,3 +223,21 @@ def _camel(d: dict) -> dict:
         return head + "".join(p.title() for p in rest)
 
     return {conv(k): v for k, v in d.items()}
+
+
+def _invite(code: str, d: dict) -> Invite:
+    return Invite(
+        code=code,
+        organization_id=d["organizationId"],
+        organization_name=d["organizationName"],
+        email=d["email"],
+        role=d["role"],
+        invited_by_uid=d["invitedByUid"],
+        invited_by_name=d["invitedByName"],
+        created_at=d["createdAt"],
+        expires_at=d["expiresAt"],
+        team_name=d.get("teamName"),
+        status=d.get("status", "pending"),
+        team_id=d.get("teamId"),
+        accepted_by=d.get("acceptedBy"),
+    )

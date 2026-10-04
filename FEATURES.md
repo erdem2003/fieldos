@@ -7,7 +7,7 @@
 
 | Konu | Karar |
 |---|---|
-| Frontend | Kotlin Multiplatform + Compose Multiplatform (Android, iOS, Web/Wasm) |
+| Frontend | Mobil: Kotlin Multiplatform + Compose Multiplatform (Android, iOS). Web paneli: React + TypeScript (2026-10-04 kullanıcı kararı; API tipleri `openapi.json`'dan üretilir, tasarım token'ları Figma'dan iki tarafa aktarılır). Compose Wasm web, React sürümü giriş + iş emirlerine ulaşınca kaldırılır |
 | iOS | `iosMain` kodu yazılır; MVP Android + Web üzerinde test edilir, iOS build sonra (Mac / GitHub macOS runner) |
 | Backend | Python + FastAPI, modüler monolith (domain sınırları net) |
 | Veri | Firebase (Auth, Firestore, Storage, FCM, App Check, Crashlytics, Analytics) |

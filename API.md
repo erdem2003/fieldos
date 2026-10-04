@@ -9,9 +9,10 @@ All endpoints except `/healthz` require `Authorization: Bearer <Firebase ID toke
 | GET | `/healthz` | public | Liveness probe |
 | GET | `/v1/me` | any signed-in user | Identity as seen by the backend: `uid`, `email`, `organization_id`, `role` |
 | POST | `/v1/organizations` | signed-in user without organization | Self-service sign-up: creates the organization, makes the caller `company_admin`, sets custom claims. Body: `name`, `sector`, `team_size` (`1-20`, `21-100`, `101-500`, `500+`), `time_zone`, `admin_name`. 409 if already a member |
-| POST | `/v1/organizations/{id}/invites` | `company_admin`, `operations_manager` of that org | Creates a single-use invite code (`XXX-XXX-XXX`, 7 days). Body: `email`, `role`, `team_name?`. Operations managers cannot invite admins; nobody can invite `super_admin` |
+| POST | `/v1/organizations/{id}/invites` | `company_admin`, `operations_manager` of that org | Creates a single-use invite code (`XXX-XXX-XXX`, 7 days). Body: `email`, `role`, `team_id?` (the member joins that team on accept) or `team_name?`. Operations managers cannot invite admins; nobody can invite `super_admin` |
 | GET | `/v1/invites/{code}` | public | Invite preview before sign-up: `organization_name`, `team_name`, `invited_by`, `role`, `email`. 404 if unknown, used or expired |
-| POST | `/v1/invites/{code}/accept` | signed-in user whose email matches the invite | Joins the organization with the invited role and sets custom claims. 404 for a wrong email (does not confirm the code exists) |
+| GET | `/v1/organizations/{id}/invites` | `company_admin`, `operations_manager` of that org | Pending, unexpired invites: `code`, `email`, `role`, `team_name`, `expires_at` |
+| POST | `/v1/invites/{code}/accept` | signed-in user whose email matches the invite | Body `{display_name}`. Joins the organization with the invited role (and team) and sets custom claims. 404 for a wrong email (does not confirm the code exists) |
 
 ### Work orders
 | Method | Path | Auth | Description |
@@ -27,9 +28,14 @@ All endpoints except `/healthz` require `Authorization: Bearer <Firebase ID toke
 ### Workforce
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/v1/members` | any organization member | Members for name display: `uid`, `display_name`, `email`, `role` |
+| GET | `/v1/members` | any organization member | Members with `skills`, `schedule` (7 days, Monday first, `{start,end}` or null; empty = always on shift), `availability` (`schedule`/`leave`/`sick`) + `availability_until`, `team_id`, `active_work_orders` and computed `presence` (`in_field`, `available`, `off_shift`, `on_leave`, `sick`) in the organization's time zone |
+| GET | `/v1/members/{uid}` | any organization member | `{member, week: {completed, active, avg_completion_minutes, sla_met_ratio}, history: [10 latest work orders]}` |
+| PATCH | `/v1/members/{uid}` | `company_admin`, `operations_manager` | Any of `skills` (from the organization list), `schedule`, `availability`, `availability_until` |
+| GET | `/v1/skills` | any organization member | Organization skill list |
+| PUT | `/v1/skills` | `company_admin`, `operations_manager` | Replaces the list (trimmed, de-duplicated, sorted; ≤50) |
 | GET | `/v1/teams` | any organization member | Teams sorted by active work order load (least busy first): `id`, `name`, `region`, `skills`, `leader_uid`, `member_uids`, `active_work_orders` |
-| POST | `/v1/teams` | `company_admin`, `operations_manager` | Creates a team; members must belong to the organization |
+| POST | `/v1/teams` | `company_admin`, `operations_manager` | Creates a team; members must belong to the organization, skills must be in the list. A person is in one team: selecting them moves them from their previous team |
+| PUT | `/v1/teams/{id}` | `company_admin`, `operations_manager` | Replaces a team (same rules) |
 
 Errors carry `{"detail": {"code": "...", "message": "..."}}`; unhandled errors return 500 with `request_id`.
 

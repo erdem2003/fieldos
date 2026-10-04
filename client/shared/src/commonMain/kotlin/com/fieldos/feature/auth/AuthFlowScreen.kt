@@ -190,6 +190,8 @@ private fun ColumnScope.JoinInvite(state: AuthUiState, vm: AuthFlowViewModel) {
             FosBadge(stringResource(Res.string.auth_role, stringResource(invite.role.label)), FosBadgeTone.Brand)
         }
     }
+    FosTextField(state.fullName, { v -> vm.update { it.copy(fullName = v) } }, stringResource(Res.string.auth_full_name), Modifier.fillMaxWidth(),
+        helper = stringResource(Res.string.auth_full_name_hint), error = requiredError(AuthField.FullName in state.invalid))
     FosTextField(invite.email, {}, stringResource(Res.string.auth_email), Modifier.fillMaxWidth(), enabled = false, helper = stringResource(Res.string.auth_invite_sent_to))
     FosTextField(
         state.password, { v -> vm.update { it.copy(password = v) } }, stringResource(Res.string.auth_set_password), Modifier.fillMaxWidth(),

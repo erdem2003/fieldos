@@ -33,7 +33,7 @@ data class InvitePreview(
 interface OnboardingApi {
     suspend fun createOrganization(request: CreateOrganizationRequest): CreateOrganizationResponse
     suspend fun previewInvite(code: String): InvitePreview
-    suspend fun acceptInvite(code: String)
+    suspend fun acceptInvite(code: String, displayName: String)
 }
 
 class HttpOnboardingApi(private val api: ApiClient) : OnboardingApi {
@@ -43,7 +43,14 @@ class HttpOnboardingApi(private val api: ApiClient) : OnboardingApi {
     override suspend fun previewInvite(code: String): InvitePreview =
         api.send { url("v1/invites/${code.trim().uppercase()}") }.body()
 
-    override suspend fun acceptInvite(code: String) {
-        api.send { method = HttpMethod.Post; url("v1/invites/${code.trim().uppercase()}/accept") }
+    override suspend fun acceptInvite(code: String, displayName: String) {
+        api.send {
+            method = HttpMethod.Post
+            url("v1/invites/${code.trim().uppercase()}/accept")
+            setBody(AcceptInviteRequest(displayName.trim()))
+        }
     }
 }
+
+@Serializable
+private data class AcceptInviteRequest(@SerialName("display_name") val displayName: String)

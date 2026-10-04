@@ -124,10 +124,14 @@ class AuthFlowViewModel(
     fun joinWithInvite() {
         val s = state.value
         val invite = s.invite ?: return checkInvite()
-        if (reject(if (AuthValidation.isStrongPassword(s.password)) emptySet() else setOf(AuthField.Password))) return
+        val invalid = buildSet {
+            if (s.fullName.isBlank()) add(AuthField.FullName)
+            if (!AuthValidation.isStrongPassword(s.password)) add(AuthField.Password)
+        }
+        if (reject(invalid)) return
         run {
             auth.register(invite.email, s.password)
-            onboarding.acceptInvite(s.inviteCode)
+            onboarding.acceptInvite(s.inviteCode, s.fullName)
             session.refresh()
         }
     }

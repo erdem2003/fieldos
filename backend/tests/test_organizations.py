@@ -139,3 +139,30 @@ def test_expired_invite_is_not_found(client, repo):
 
 def test_unknown_invite_is_not_found(client):
     assert client.get("/v1/invites/AAA-BBB-CCC").status_code == 404
+
+
+def test_invite_to_team_lists_pending_and_joins_team(client, repo):
+    seed_org_a(repo)
+    repo.teams["org-a"] = {"t1": "Üsküdar Arıza"}
+    body = {"email": "elif.demir@bogazici-elektrik.com.tr", "role": "field_technician", "team_id": "t1"}
+    code = client.post("/v1/organizations/org-a/invites", json=body, headers=auth("admin-a")).json()["code"]
+    pending = client.get("/v1/organizations/org-a/invites", headers=auth("admin-a")).json()
+    assert [(p["code"], p["team_name"]) for p in pending] == [(code, "Üsküdar Arıza")]
+    assert client.get("/v1/organizations/org-a/invites", headers=auth("tech-a")).status_code == 403
+    assert client.get("/v1/organizations/org-a/invites", headers=auth("admin-b")).status_code == 404
+
+    r = client.post(
+        f"/v1/invites/{code}/accept", json={"display_name": "Elif Demir"}, headers=auth("invitee")
+    )
+    assert r.status_code == 204
+    assert repo.members[("org-a", "u-invitee")].display_name == "Elif Demir"
+    assert repo.team_members["t1"] == ["u-invitee"]
+    assert client.get("/v1/organizations/org-a/invites", headers=auth("admin-a")).json() == []
+
+
+def test_invite_to_unknown_team_is_rejected(client, repo):
+    seed_org_a(repo)
+    body = {"email": "elif.demir@bogazici-elektrik.com.tr", "role": "field_technician", "team_id": "nope"}
+    assert (
+        client.post("/v1/organizations/org-a/invites", json=body, headers=auth("admin-a")).status_code == 422
+    )

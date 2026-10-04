@@ -9,6 +9,8 @@ class InMemoryOrganizationRepository:
         self.users: dict[str, tuple[str, str]] = {}
         self.invites: dict[str, Invite] = {}
         self.audit: list[AuditEntry] = []
+        self.teams: dict[str, dict[str, str]] = {}  # org -> {team_id: name}
+        self.team_members: dict[str, list[str]] = {}
 
     def find_membership(self, uid):
         return self.users.get(uid)
@@ -35,7 +37,15 @@ class InMemoryOrganizationRepository:
         invite.status = "accepted"
         invite.accepted_by = member.uid
         self._member(member)
+        if invite.team_id in self.teams.get(invite.organization_id, {}):
+            self.team_members.setdefault(invite.team_id, []).append(member.uid)
         self.audit.append(audit)
+
+    def pending_invites(self, org_id):
+        return [i for i in self.invites.values() if i.organization_id == org_id and i.status == "pending"]
+
+    def team_name(self, org_id, team_id):
+        return self.teams.get(org_id, {}).get(team_id)
 
     def _member(self, m):
         self.members[(m.organization_id, m.uid)] = m
@@ -120,21 +130,53 @@ class InMemoryWorkOrderRepository:
 
 
 class InMemoryWorkforceRepository:
-    def __init__(self, members=None, load=None) -> None:
+    def __init__(self, members=None) -> None:
         self._members = members or {}
         self._teams: dict[str, list] = {}
-        self.load = load or {}
+        self._skills: dict[str, list[str]] = {}
+        self.work: dict[str, list] = {}  # org -> [ActiveWork]
+        self.history: dict[tuple[str, str], list] = {}  # (org, uid) -> [WorkSummary], newest first
+        self.tz = "Europe/Istanbul"
 
     def members(self, org_id):
-        return list(self._members.get(org_id, []))
+        import copy
+
+        return copy.deepcopy(self._members.get(org_id, []))
+
+    def update_member(self, org_id, member, at):
+        import copy
+
+        items = self._members[org_id]
+        items[[m.uid for m in items].index(member.uid)] = copy.deepcopy(member)
 
     def teams(self, org_id):
         import copy
 
         return copy.deepcopy(self._teams.get(org_id, []))
 
-    def create_team(self, team):
-        self._teams.setdefault(team.organization_id, []).append(team)
+    def save_teams(self, teams, create=None):
+        import copy
 
-    def active_load(self, org_id):
-        return dict(self.load.get(org_id, {}))
+        for t in teams:
+            items = self._teams.setdefault(t.organization_id, [])
+            ids = [x.id for x in items]
+            if t.id in ids:
+                items[ids.index(t.id)] = copy.deepcopy(t)
+            else:
+                items.append(copy.deepcopy(t))
+
+    def active_work(self, org_id):
+        return list(self.work.get(org_id, []))
+
+    def assignee_work(self, org_id, uid, since, limit):
+        items = self.history.get((org_id, uid), [])
+        return [w for w in items if since is None or w.updated_at >= since][:limit]
+
+    def skills(self, org_id):
+        return list(self._skills.get(org_id, []))
+
+    def set_skills(self, org_id, skills):
+        self._skills[org_id] = list(skills)
+
+    def time_zone(self, org_id):
+        return self.tz
