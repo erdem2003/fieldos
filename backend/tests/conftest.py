@@ -4,8 +4,14 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import create_app
 from app.modules.organizations.service import OrganizationService
+from app.modules.workforce.service import MemberView, WorkforceService
 from app.modules.workorders.service import WorkOrderService
-from tests.fakes import FakeClaims, InMemoryOrganizationRepository, InMemoryWorkOrderRepository
+from tests.fakes import (
+    FakeClaims,
+    InMemoryOrganizationRepository,
+    InMemoryWorkforceRepository,
+    InMemoryWorkOrderRepository,
+)
 
 # token -> decoded claims, as firebase-admin would return them
 TOKENS = {
@@ -69,12 +75,23 @@ def wo_repo():
 
 
 @pytest.fixture
-def app(repo, claims, wo_repo):
+def wf_repo():
+    members = [
+        MemberView("u-admin-a", "Selin Kaya", "admin@bogazici-elektrik.com.tr", "company_admin"),
+        MemberView("u-tech-a", "Elif Demir", "elif@bogazici-elektrik.com.tr", "field_technician"),
+        MemberView("u-tech-a2", "Can Şahin", "can@bogazici-elektrik.com.tr", "field_technician"),
+    ]
+    return InMemoryWorkforceRepository(members={"org-a": members})
+
+
+@pytest.fixture
+def app(repo, claims, wo_repo, wf_repo):
     return create_app(
         Settings(environment="test"),
         verifier=FakeVerifier(),
         organization_service=OrganizationService(repo, claims),
         work_order_service=WorkOrderService(wo_repo),
+        workforce_service=WorkforceService(wf_repo),
     )
 
 

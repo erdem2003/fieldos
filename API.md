@@ -18,10 +18,18 @@ All endpoints except `/healthz` require `Authorization: Bearer <Firebase ID toke
 |---|---|---|---|
 | GET | `/v1/work-orders` | supervisors; technicians see only their own | Paged list ordered by SLA due time. Query: `status` (repeatable), `priority`, `team_id`, `limit` (≤100), `cursor` → `{items, next_cursor}` |
 | POST | `/v1/work-orders` | `company_admin`, `operations_manager`, `team_leader` | Creates `WO-NNNN` (per-organization counter). Starts `ASSIGNED` when a team/assignee is given, else `CREATED`. SLA defaults by priority: CRITICAL 4h, HIGH 8h, MEDIUM 24h, LOW 72h |
+| GET | `/v1/work-orders/summary` | as above | Tab counts: `open`, `sla_risk` (open and due within 2 h or overdue), `unassigned`, `pending_review` (technicians: own work only) |
 | GET | `/v1/work-orders/{id}` | as above | Single work order (404 if not visible) |
 | GET | `/v1/work-orders/{id}/history` | as above | Status / assignment events (audit trail) |
 | POST | `/v1/work-orders/{id}/assign` | supervisors | `{team_id?, assignee_ids[], expected_version}`; assignees must be organization members; 409 on version mismatch |
 | POST | `/v1/work-orders/{id}/transitions` | technician (own work: ACCEPTED, REJECTED, ON_THE_WAY, IN_PROGRESS, PENDING_REVIEW, BLOCKED) or supervisor | `{to, expected_status?, reason?}`; reason required for REJECTED / BLOCKED / CANCELLED; 409 `invalid_transition` or `conflict` (stale `expected_status` from an offline client) |
+
+### Workforce
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/members` | any organization member | Members for name display: `uid`, `display_name`, `email`, `role` |
+| GET | `/v1/teams` | any organization member | Teams sorted by active work order load (least busy first): `id`, `name`, `region`, `skills`, `leader_uid`, `member_uids`, `active_work_orders` |
+| POST | `/v1/teams` | `company_admin`, `operations_manager` | Creates a team; members must belong to the organization |
 
 Errors carry `{"detail": {"code": "...", "message": "..."}}`; unhandled errors return 500 with `request_id`.
 

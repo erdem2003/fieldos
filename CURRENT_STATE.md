@@ -78,13 +78,19 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Backend `modules/workorders`: domain (statuses, priorities, transitions, role rules, default SLA), Firestore repository (per-org `WO-NNNN` counter in a transaction, events subcollection, optimistic `version`), service, API (list/create/get/history/assign/transitions). 43 backend tests; real-Firestore E2E `scripts/e2e_work_orders.py` 12/12
 - Firestore composite indexes for work order filters deployed (`firestore.indexes.json`)
 - API returns JSON 500 with request id for unhandled errors
-- Figma page **Work Orders** (awaiting approval): web list, web detail, 7-step create wizard (dialog), mobile task list (offline banner), task detail with status-driven primary action, block/reject reason sheet, completion (checklist, photos, notes, send for review)
+- Backend `modules/workforce`: members and teams (list sorted by load, create); work order `summary` counts. 49 backend tests
+- Figma page **Work Orders** approved (2026-10-04): web list, web detail, 7-step create wizard (dialog), mobile task list (offline banner), task detail with status-driven primary action, block/reject reason sheet, completion (checklist, photos, notes, send for review)
+- Client (`feature/workorders`): web list (tabs with counts, search, priority filter, paging), detail (stepper, assignment, history, cancel/approve/send back with reasons), 6-step create wizard + success state; mobile task list (in progress / next / awaiting review) and task detail (accept/reject, start route → Google Maps, arrived, complete with note, report block, resume). Koin bindings, web routes `WorkOrders` + `workorders/{id}`, mobile Tasks tab. ViewModel tests in `commonTest`
 
 ## Known gaps
-- Team ranking in wizard step 4 needs the Workforce module (teams, locations, load) — not built yet
+- Wizard team ranking uses active load only (no distance; team locations not modeled yet)
+- Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
+- Completion sends a note only; checklist and photos come with the inspection module
+- List search filters the loaded page only (server-side search later)
+- No push notifications yet (FCM); lists refresh on in-app changes and manual refresh
 - Team leaders are not yet restricted to their own team (needs teams)
 
 ## Next
-1. User approves Work Orders designs → Compose implementation (web list/detail/wizard, mobile tasks)
-2. Workforce module (teams, members) to back assignment
+1. Teams/employees screens (Workforce UI) and seed demo data (electric distribution)
+2. Operations map (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

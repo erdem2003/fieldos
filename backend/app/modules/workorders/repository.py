@@ -9,6 +9,7 @@ Firestore layout:
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Protocol
 
 from app.modules.workorders.domain import (
@@ -42,6 +43,13 @@ class WorkOrderRepository(Protocol):
     def update(self, wo: WorkOrder, expected_version: int, event: WorkOrderEvent) -> None: ...
     def events(self, org_id: str, wo_id: str) -> list[WorkOrderEvent]: ...
     def member_ids(self, org_id: str, uids: list[str]) -> set[str]: ...
+    def count(
+        self,
+        org_id: str,
+        statuses: list[WorkOrderStatus],
+        due_before: datetime | None = None,
+        assignee_id: str | None = None,
+    ) -> int: ...
 
 
 def _to_doc(wo: WorkOrder) -> dict:
@@ -197,6 +205,16 @@ class FirestoreWorkOrderRepository:
                 )
             )
         return out
+
+    def count(self, org_id, statuses, due_before=None, assignee_id=None) -> int:
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        query = self._col(org_id).where(filter=FieldFilter("status", "in", [s.value for s in statuses]))
+        if due_before is not None:
+            query = query.where(filter=FieldFilter("slaDueAt", "<", due_before))
+        if assignee_id:
+            query = query.where(filter=FieldFilter("assigneeIds", "array_contains", assignee_id))
+        return int(query.count().get()[0][0].value)
 
     def member_ids(self, org_id: str, uids: list[str]) -> set[str]:
         members = self.db.collection("organizations").document(org_id).collection("members")

@@ -46,6 +46,18 @@ import com.fieldos.designsystem.icon.FosIcons
 import com.fieldos.designsystem.theme.FosTheme
 import com.fieldos.feature.gallery.ComponentGalleryScreen
 import com.fieldos.feature.placeholder.PlaceholderScreen
+import com.fieldos.feature.workorders.CreateWorkOrderViewModel
+import com.fieldos.feature.workorders.CreateWorkOrderWizard
+import com.fieldos.feature.workorders.TaskDetailScreen
+import com.fieldos.feature.workorders.TaskDetailViewModel
+import com.fieldos.feature.workorders.TaskListScreen
+import com.fieldos.feature.workorders.TaskListViewModel
+import com.fieldos.feature.workorders.WorkOrderDetailScreen
+import com.fieldos.feature.workorders.WorkOrderDetailViewModel
+import com.fieldos.feature.workorders.WorkOrderListScreen
+import com.fieldos.feature.workorders.WorkOrderListViewModel
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
 import fieldos.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 
@@ -68,24 +80,41 @@ fun AppShell() {
     }
 }
 
+private const val WorkOrderDetailRoute = "workorders/{id}"
+
 @Composable
 private fun WebShell(compactSidebar: Boolean) {
     val nav = rememberNavController()
-    val current = nav.currentBackStackEntryAsState().value?.destination?.route
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route
+    // Detail pages keep their parent section highlighted in the sidebar.
+    val current = if (route == WorkOrderDetailRoute) WebDestination.WorkOrders.name else route
+    var wizardOpen by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize()) {
         Sidebar(current, compactSidebar) { dest -> nav.navigateSingleTop(dest.name) }
         Box(Modifier.width(1.dp).fillMaxHeight().background(FosTheme.colors.borderDefault))
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            Topbar()
-            NavHost(nav, startDestination = WebDestination.Components.name, modifier = Modifier.weight(1f)) {
+            Topbar(onNewWorkOrder = { wizardOpen = true })
+            NavHost(nav, startDestination = WebDestination.WorkOrders.name, modifier = Modifier.weight(1f)) {
                 WebDestination.entries.forEach { dest ->
                     composable(dest.name) {
-                        if (dest == WebDestination.Components) ComponentGalleryScreen()
-                        else PlaceholderScreen(stringResource(dest.label))
+                        when (dest) {
+                            WebDestination.Components -> ComponentGalleryScreen()
+                            WebDestination.WorkOrders -> WorkOrderListScreen(koinViewModel<WorkOrderListViewModel>()) { id -> nav.navigate("workorders/$id") }
+                            else -> PlaceholderScreen(stringResource(dest.label))
+                        }
                     }
+                }
+                composable(WorkOrderDetailRoute) { entry ->
+                    val id = entry.savedStateHandle.get<String>("id").orEmpty()
+                    WorkOrderDetailScreen(koinViewModel<WorkOrderDetailViewModel> { parametersOf(id) }, onBack = { nav.popBackStack() })
                 }
             }
         }
+    }
+    if (wizardOpen) {
+        val wizard = koinViewModel<CreateWorkOrderViewModel>()
+        val close = { wizardOpen = false; wizard.reset() }
+        CreateWorkOrderWizard(wizard, onDismiss = close, onOpen = { id -> close(); nav.navigate("workorders/$id") })
     }
 }
 
@@ -132,7 +161,7 @@ private fun Sidebar(currentRoute: String?, compact: Boolean, onNavigate: (WebDes
 }
 
 @Composable
-private fun Topbar() {
+private fun Topbar(onNewWorkOrder: () -> Unit) {
     var query by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().background(FosTheme.colors.bgSurface)) {
         Row(
@@ -143,7 +172,7 @@ private fun Topbar() {
             FosSearchField(query, { query = it }, stringResource(Res.string.search_placeholder), Modifier.widthIn(max = 380.dp).weight(1f, fill = false))
             Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
                 FosIconButton(FosIcons.Bell, contentDescription = stringResource(Res.string.notifications), onClick = {})
-                FosButton(stringResource(Res.string.action_new_work_order), onClick = {}, icon = FosIcons.Plus, size = FosButtonSize.Small)
+                FosButton(stringResource(Res.string.action_new_work_order), onClick = onNewWorkOrder, icon = FosIcons.Plus, size = FosButtonSize.Small)
             }
         }
         FosDivider()
@@ -152,11 +181,21 @@ private fun Topbar() {
 
 @Composable
 private fun MobileShell() {
-    var selected by remember { mutableStateOf(MobileDestination.Today) }
+    var selected by remember { mutableStateOf(MobileDestination.Tasks) }
+    var openTask by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
-            if (selected == MobileDestination.Profile) ComponentGalleryScreen()
-            else PlaceholderScreen(stringResource(selected.label))
+            val taskId = openTask
+            when {
+                selected == MobileDestination.Tasks && taskId != null ->
+                    TaskDetailScreen(koinViewModel<TaskDetailViewModel>(key = "task-$taskId") { parametersOf(taskId) }, onBack = { openTask = null })
+                selected == MobileDestination.Tasks -> {
+                    val tasks = koinViewModel<TaskListViewModel>()
+                    TaskListScreen(tasks) { id -> openTask = id }
+                }
+                selected == MobileDestination.Profile -> ComponentGalleryScreen()
+                else -> PlaceholderScreen(stringResource(selected.label))
+            }
         }
         FosMobileTabBar(
             tabs = MobileDestination.entries.map { FosTab(it.icon, stringResource(it.label), it.primary) },

@@ -12,6 +12,9 @@ from app.modules.identity.api import router as identity_router
 from app.modules.organizations.api import router as organizations_router
 from app.modules.organizations.api import set_organization_service
 from app.modules.organizations.service import FirebaseClaimsWriter, OrganizationService
+from app.modules.workforce.api import router as workforce_router
+from app.modules.workforce.api import set_workforce_service
+from app.modules.workforce.service import WorkforceService
 from app.modules.workorders.api import router as work_orders_router
 from app.modules.workorders.api import set_work_order_service
 from app.modules.workorders.service import WorkOrderService
@@ -24,6 +27,7 @@ def create_app(
     verifier: TokenVerifier | None = None,
     organization_service: OrganizationService | None = None,
     work_order_service: WorkOrderService | None = None,
+    workforce_service: WorkforceService | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
@@ -45,6 +49,14 @@ def create_app(
             FirestoreWorkOrderRepository(firestore_client(settings.firebase_project_id))
         )
     set_work_order_service(work_order_service)
+    if workforce_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.workforce.service import FirestoreWorkforceRepository
+
+        workforce_service = WorkforceService(
+            FirestoreWorkforceRepository(firestore_client(settings.firebase_project_id))
+        )
+    set_workforce_service(workforce_service)
 
     app = FastAPI(title="FieldOS API", version="0.1.0")
     app.add_middleware(
@@ -79,4 +91,5 @@ def create_app(
     app.include_router(identity_router)
     app.include_router(organizations_router)
     app.include_router(work_orders_router)
+    app.include_router(workforce_router)
     return app

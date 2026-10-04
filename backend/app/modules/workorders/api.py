@@ -116,7 +116,8 @@ class AssignIn(BaseModel):
 class TransitionIn(BaseModel):
     to: WorkOrderStatus
     expected_status: WorkOrderStatus | None = None
-    reason: str | None = Field(default=None, max_length=500)
+    # Reason for reject/block/cancel, or the technician's note when sending for review.
+    reason: str | None = Field(default=None, max_length=2000)
 
 
 class EventOut(BaseModel):
@@ -161,6 +162,22 @@ def list_work_orders(
     except WorkOrderError as e:
         _raise(e)
     return WorkOrderPage(items=[WorkOrderOut.of(w) for w in items], next_cursor=nxt)
+
+
+class SummaryOut(BaseModel):
+    open: int
+    sla_risk: int
+    unassigned: int
+    pending_review: int
+
+
+@router.get("/summary", response_model=SummaryOut)
+def work_order_summary(principal: CurrentPrincipal, service: Service):
+    """Tab counts for the work order list (Firestore count aggregations)."""
+    try:
+        return SummaryOut(**service.summary(principal))
+    except WorkOrderError as e:
+        _raise(e)
 
 
 @router.post("", status_code=status.HTTP_201_CREATED, response_model=WorkOrderOut)

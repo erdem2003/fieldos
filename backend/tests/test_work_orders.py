@@ -166,3 +166,15 @@ def test_list_filters_and_paginates_by_sla(client):
     assert [w["id"] for w in page2["items"]] == [low["id"]] and page2["next_cursor"] is None
     only_low = client.get("/v1/work-orders?priority=LOW", headers=auth("ops-a")).json()
     assert [w["id"] for w in only_low["items"]] == [low["id"]]
+
+
+def test_summary_counts(client):
+    create(client, priority="CRITICAL")  # due in 4h → not yet at risk
+    create(client, priority="LOW", assignee_ids=["u-tech-a"])
+    wo = create(client, priority="HIGH", sla_due_at="2020-01-01T00:00:00Z", assignee_ids=["u-tech-a"])
+    for to in ["ACCEPTED", "ON_THE_WAY", "IN_PROGRESS", "PENDING_REVIEW"]:
+        move(client, wo, to)
+    s = client.get("/v1/work-orders/summary", headers=auth("ops-a")).json()
+    assert s == {"open": 3, "sla_risk": 1, "unassigned": 1, "pending_review": 1}
+    mine = client.get("/v1/work-orders/summary", headers=auth("tech-a")).json()
+    assert mine["open"] == 2 and mine["unassigned"] == 0

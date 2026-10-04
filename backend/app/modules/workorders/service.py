@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Callable
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app.core.security import Principal, Role
 from app.modules.workorders.domain import (
@@ -25,6 +25,8 @@ from app.modules.workorders.repository import (
 )
 
 S = WorkOrderStatus
+OPEN_STATUSES = frozenset(set(S) - {S.COMPLETED, S.CANCELLED})
+SLA_RISK_WINDOW = timedelta(hours=2)
 CREATOR_ROLES = SUPERVISOR_ROLES
 
 
@@ -60,6 +62,21 @@ class WorkOrderService:
         elif principal.role not in SUPERVISOR_ROLES:
             raise WorkOrderError("forbidden", "Role cannot list work orders")
         return self.repo.list(org_id, query)
+
+    def summary(self, principal: Principal) -> dict[str, int]:
+        """Counts for the list tabs. SLA risk = open work due within the next 2 hours (or overdue)."""
+        org_id = principal.require_organization()
+        mine = principal.uid if principal.role == Role.FIELD_TECHNICIAN else None
+        if mine is None and principal.role not in SUPERVISOR_ROLES:
+            raise WorkOrderError("forbidden", "Role cannot list work orders")
+        return {
+            "open": self.repo.count(org_id, list(OPEN_STATUSES), assignee_id=mine),
+            "sla_risk": self.repo.count(
+                org_id, list(OPEN_STATUSES), due_before=self.now() + SLA_RISK_WINDOW, assignee_id=mine
+            ),
+            "unassigned": self.repo.count(org_id, [S.CREATED], assignee_id=mine),
+            "pending_review": self.repo.count(org_id, [S.PENDING_REVIEW], assignee_id=mine),
+        }
 
     def history(self, principal: Principal, wo_id: str) -> list[WorkOrderEvent]:
         wo = self.get(principal, wo_id)

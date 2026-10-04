@@ -1,11 +1,15 @@
 package com.fieldos.core.model
 
+import kotlinx.serialization.Serializable
+
+@Serializable
 enum class Priority { CRITICAL, HIGH, MEDIUM, LOW }
 
 /**
  * Work order lifecycle. The server is authoritative; the client uses [canTransitionTo] only to
  * decide which actions to offer and to reject obviously invalid offline transitions early.
  */
+@Serializable
 enum class WorkOrderStatus {
     CREATED, ASSIGNED, ACCEPTED, ON_THE_WAY, IN_PROGRESS, PENDING_REVIEW, COMPLETED,
     CANCELLED, REJECTED, BLOCKED;

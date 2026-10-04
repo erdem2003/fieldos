@@ -107,3 +107,34 @@ class InMemoryWorkOrderRepository:
 
     def member_ids(self, org_id, uids):
         return {u for u in uids if u in self.members.get(org_id, set())}
+
+    def count(self, org_id, statuses, due_before=None, assignee_id=None):
+        return sum(
+            1
+            for (o, _), w in self.items.items()
+            if o == org_id
+            and w.status in statuses
+            and (due_before is None or w.sla_due_at < due_before)
+            and (assignee_id is None or assignee_id in w.assignee_ids)
+        )
+
+
+class InMemoryWorkforceRepository:
+    def __init__(self, members=None, load=None) -> None:
+        self._members = members or {}
+        self._teams: dict[str, list] = {}
+        self.load = load or {}
+
+    def members(self, org_id):
+        return list(self._members.get(org_id, []))
+
+    def teams(self, org_id):
+        import copy
+
+        return copy.deepcopy(self._teams.get(org_id, []))
+
+    def create_team(self, team):
+        self._teams.setdefault(team.organization_id, []).append(team)
+
+    def active_load(self, org_id):
+        return dict(self.load.get(org_id, {}))

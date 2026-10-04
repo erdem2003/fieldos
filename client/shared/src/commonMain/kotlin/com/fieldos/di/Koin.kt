@@ -7,6 +7,15 @@ import com.fieldos.feature.auth.AuthFlowViewModel
 import com.fieldos.feature.auth.AuthScreen
 import com.fieldos.feature.auth.HttpOnboardingApi
 import com.fieldos.feature.auth.OnboardingApi
+import com.fieldos.core.workorders.HttpWorkOrdersApi
+import com.fieldos.core.workorders.WorkOrdersApi
+import com.fieldos.feature.workorders.CreateWorkOrderViewModel
+import com.fieldos.feature.workorders.TaskDetailViewModel
+import com.fieldos.feature.workorders.TaskListViewModel
+import com.fieldos.feature.workorders.WorkOrderChanges
+import com.fieldos.feature.workorders.WorkOrderDetailViewModel
+import com.fieldos.feature.workorders.WorkOrderListViewModel
+import com.fieldos.feature.workorders.WorkforceDirectory
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import org.koin.core.context.startKoin
@@ -27,6 +36,15 @@ val coreModule = module {
     single { SessionManager(get(), get(), CoroutineScope(SupervisorJob())) }
     single<OnboardingApi> { HttpOnboardingApi(get()) }
     viewModel { (initial: AuthScreen) -> AuthFlowViewModel(get(), get(), get(), initial) }
+
+    single<WorkOrdersApi> { HttpWorkOrdersApi(get()) }
+    single { WorkforceDirectory(get()) }
+    single { WorkOrderChanges() }
+    viewModel { WorkOrderListViewModel(get(), get(), get()) }
+    viewModel { (id: String) -> WorkOrderDetailViewModel(id, get(), get(), get()) }
+    viewModel { CreateWorkOrderViewModel(get(), get(), get()) }
+    viewModel { TaskListViewModel(get(), get()) }
+    viewModel { (id: String) -> TaskDetailViewModel(id, get(), get()) }
 }
 
 /** Starts DI once per process. Platform entry points pass their own extras (e.g. Android context). */
