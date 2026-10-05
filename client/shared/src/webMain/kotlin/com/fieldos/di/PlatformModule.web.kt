@@ -8,6 +8,8 @@ import com.fieldos.core.config.ClientConfig
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.js.Js
 import kotlinx.serialization.json.Json
+import com.fieldos.core.location.LocationSharing
+import com.fieldos.core.location.NoLocationSharing
 import org.koin.core.module.Module
 import org.koin.dsl.module
 
@@ -27,6 +29,7 @@ private class BrowserAuthSessionStore : AuthSessionStore {
 }
 
 actual fun platformModule(): Module = module {
+    single<LocationSharing> { NoLocationSharing }
     single { HttpClient(Js) }
     single<AuthService> { FirebaseRestAuthService(ClientConfig.FIREBASE_WEB_API_KEY, BrowserAuthSessionStore(), get(), get()) }
 }

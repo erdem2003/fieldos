@@ -205,3 +205,33 @@ class InMemoryDashboardRepository:
     def last_reason(self, org_id, wo_id):
         events = self.wo.history.get(wo_id, [])
         return events[-1].reason if events else None
+
+
+class InMemoryLocationRepository:
+    def __init__(self) -> None:
+        self.state: dict[tuple[str, str], object] = {}
+        self.history: list[tuple[str, str, object, object]] = []
+
+    def states(self, org_id):
+        return {uid: s for (o, uid), s in self.state.items() if o == org_id}
+
+    def _get(self, org_id, uid):
+        from app.modules.location.service import LiveState
+
+        return self.state.setdefault((org_id, uid), LiveState(uid, None, None))
+
+    def save_fix(self, org_id, uid, fix, expire_at):
+        self._get(org_id, uid).last = fix
+        self.history.append((org_id, uid, fix, expire_at))
+
+    def set_paused(self, org_id, uid, paused_at):
+        self._get(org_id, uid).paused_at = paused_at
+
+
+class FakeGeocoder:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def geocode(self, address, region):
+        self.calls.append(address)
+        return (40.98, 29.03) if "Moda" in address else None

@@ -92,17 +92,25 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Backend `modules/dashboard`: KPIs per period, team cards, “waiting for you” decisions with a suggested team; work orders record `acceptedAt` / `completedAt`. CORS now allows `PUT`. 66 backend tests
 - Web: Dashboard is the start page (greeting sentence, period switch, KPI row, team cards, pending decisions with one-click assignment); refreshes every 60 s and after in-app changes
 
+## Live location + operations map (branch `feature/work-orders`)
+- Figma page **Canlı konum** approved (2026-10-04): permission explanation, sharing / paused strip
+- Backend `modules/location`: policy, position reports, pause, `/v1/live`; 7-day history with Firestore TTL; work orders geocoded on creation (Nominatim). 75 backend tests
+- Android: location foreground service (30 s, stops when the server says so), explanation + permission prompt, sharing / paused strip in the technician app
+- Web: operations map (MapLibre GL JS 5 + OpenFreeMap) embedded with `HtmlElementView`: work orders by priority, team members live (faded when stale / paused), popups with “open job”, list ↔ map selection, filters; refreshes every 10 s
+- Demo: `seed_demo.py simulate` moves demo technicians (on the way → approaching their job)
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
 - Completion sends a note only; checklist and photos come with the inspection module
 - List search filters the loaded page only (server-side search later)
 - No push notifications yet (FCM); lists refresh on in-app changes and manual refresh
+- Map: Android/iOS show a notice instead of a map (technician map not designed yet); wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
 - Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
 - Workforce: “Call” / “Message” actions from the design wait for phone numbers and messaging (F18); team deletion not offered
 - Presence uses the organization time zone on the server; the client shows times in fixed UTC+3
 - Team leaders are not yet restricted to their own team (needs teams)
 
 ## Next
-1. Live location (mobile sharing during shift, privacy) + operations map (MapLibre) — designs for consent/settings first (MapLibre) and dashboard
+1. Notifications (FCM) and real-time push to replace polling (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

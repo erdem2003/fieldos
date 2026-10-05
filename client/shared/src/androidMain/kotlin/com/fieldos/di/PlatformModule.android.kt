@@ -3,6 +3,8 @@ package com.fieldos.di
 import com.fieldos.core.auth.AuthService
 import com.fieldos.core.auth.FirebaseAndroidAuthService
 import com.fieldos.core.config.ClientConfig
+import com.fieldos.core.location.AndroidLocationSharing
+import com.fieldos.core.location.LocationSharing
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
 import com.google.firebase.auth.FirebaseAuth
@@ -26,4 +28,5 @@ actual fun platformModule(): Module = module {
     }
     single<AuthService> { FirebaseAndroidAuthService(FirebaseAuth.getInstance(get<FirebaseApp>())) }
     single { HttpClient(OkHttp) }
+    single<LocationSharing> { AndroidLocationSharing(androidContext()) }
 }

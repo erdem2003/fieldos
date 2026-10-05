@@ -4,6 +4,7 @@ import uuid
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
+from app.core.geocoding import Geocoder, NoGeocoder
 from app.core.security import Principal, Role
 from app.modules.workorders.domain import (
     DEFAULT_SLA,
@@ -40,9 +41,13 @@ class WorkOrderError(Exception):
 
 class WorkOrderService:
     def __init__(
-        self, repo: WorkOrderRepository, now: Callable[[], datetime] = lambda: datetime.now(UTC)
+        self,
+        repo: WorkOrderRepository,
+        now: Callable[[], datetime] = lambda: datetime.now(UTC),
+        geocoder: Geocoder | None = None,
     ) -> None:
         self.repo = repo
+        self.geocoder = geocoder or NoGeocoder()
         self.now = now
 
     # ---- queries
@@ -102,6 +107,11 @@ class WorkOrderService:
         if principal.role not in CREATOR_ROLES:
             raise WorkOrderError("forbidden", "Role cannot create work orders")
         assignees = self._validated_assignees(org_id, assignee_ids or [])
+        if location.lat is None or location.lng is None:
+            # Best effort: without coordinates the work order is simply not on the map.
+            point = self.geocoder.geocode(location.address, location.region)
+            if point:
+                location = Location(location.address, location.region, point[0], point[1])
         now = self.now()
         status = S.ASSIGNED if (team_id or assignees) else S.CREATED
         wo = WorkOrder(

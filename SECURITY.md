@@ -22,6 +22,13 @@
 - Android: `allowBackup="false"`, INTERNET permission only.
 - Every request carries an `X-Request-ID` (generated if absent) that is written to structured logs.
 
+## Location privacy (live location)
+- Shared only while the person is on shift, not on leave, not paused, and has a work order on the way or in progress; the server re-checks every fix and answers 409 otherwise (user decision 2026-10-04)
+- Android asks for “while using the app” location after an in-app explanation (Figma: Canlı konum); a foreground service with an ongoing notification reports every 30 s and stops on 409
+- Visible to operations managers, company admins and team leaders of the same organization only (`/v1/live`)
+- History: `organizations/{org}/locations` with a Firestore TTL on `expireAt` (7 days); only the last position is kept on the member
+- Map tiles come from OpenFreeMap (OpenStreetMap data); no positions are sent to third parties. Address geocoding sends the work order address (not people's positions) to OpenStreetMap Nominatim
+
 ## Tests
 - `backend/tests/test_security.py`: missing/invalid token → 401, role checks → 403, cross-tenant → 404, forged role claim ignored.
 - `client/shared/src/commonTest/.../FirebaseRestAuthServiceTest.kt`: error mapping, token refresh, revoked refresh token signs the user out.

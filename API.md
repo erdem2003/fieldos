@@ -32,6 +32,16 @@ All endpoints except `/healthz` require `Authorization: Bearer <Firebase ID toke
 
 Work orders store `acceptedAt` (first acceptance) and `completedAt` for these metrics.
 
+### Live location and map
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/me/location-policy` | any member | `{should_share, reason, interval_seconds: 30, paused_at}`. `reason`: `sharing`, `paused`, `off_shift`, `on_leave`, `no_active_work` (no job on the way / in progress), `not_field_role` |
+| POST | `/v1/me/location` | field technician / team leader | `{lat, lng, accuracy_m?, at?}`; stored as the member's last position and in 7-day history. 409 `not_sharing` with `reason` tells the phone to stop; 422 for coordinates out of range or a time more than 2 min ahead / 10 min behind |
+| POST | `/v1/me/location/pause` | field technician / team leader | `{paused}`: a break stops sharing until resumed |
+| GET | `/v1/live` | `company_admin`, `operations_manager`, `team_leader` | `{members: [{uid, display_name, team_id, lat, lng, accuracy_m, at, stale, paused, current_work_id}], work_orders: [{id, number, title, status, priority, region, address, lat, lng, team_id, assignee_ids, sla_due_at}]}`; positions older than 5 min (or paused) are `stale` |
+
+New work orders without coordinates are geocoded from the address (OpenStreetMap Nominatim, max 1 request/s, cached); failures leave them off the map.
+
 ### Workforce
 | Method | Path | Auth | Description |
 |---|---|---|---|

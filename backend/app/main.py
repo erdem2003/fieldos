@@ -12,6 +12,9 @@ from app.modules.dashboard.api import router as dashboard_router
 from app.modules.dashboard.api import set_dashboard_service
 from app.modules.dashboard.service import DashboardService
 from app.modules.identity.api import router as identity_router
+from app.modules.location.api import router as location_router
+from app.modules.location.api import set_location_service
+from app.modules.location.service import LocationService
 from app.modules.organizations.api import router as organizations_router
 from app.modules.organizations.api import set_organization_service
 from app.modules.organizations.service import FirebaseClaimsWriter, OrganizationService
@@ -32,6 +35,7 @@ def create_app(
     work_order_service: WorkOrderService | None = None,
     workforce_service: WorkforceService | None = None,
     dashboard_service: DashboardService | None = None,
+    location_service: LocationService | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level)
@@ -47,10 +51,12 @@ def create_app(
     set_organization_service(organization_service)
     if work_order_service is None:
         from app.core.firebase import firestore_client
+        from app.core.geocoding import NominatimGeocoder
         from app.modules.workorders.repository import FirestoreWorkOrderRepository
 
         work_order_service = WorkOrderService(
-            FirestoreWorkOrderRepository(firestore_client(settings.firebase_project_id))
+            FirestoreWorkOrderRepository(firestore_client(settings.firebase_project_id)),
+            geocoder=NominatimGeocoder(),
         )
     set_work_order_service(work_order_service)
     if workforce_service is None:
@@ -71,6 +77,19 @@ def create_app(
             FirestoreDashboardRepository(db), FirestoreWorkforceRepository(db)
         )
     set_dashboard_service(dashboard_service)
+    if location_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.dashboard.service import FirestoreDashboardRepository
+        from app.modules.location.service import FirestoreLocationRepository
+        from app.modules.workforce.service import FirestoreWorkforceRepository
+
+        db = firestore_client(settings.firebase_project_id)
+        location_service = LocationService(
+            FirestoreLocationRepository(db),
+            FirestoreWorkforceRepository(db),
+            FirestoreDashboardRepository(db),
+        )
+    set_location_service(location_service)
 
     app = FastAPI(title="FieldOS API", version="0.1.0")
     app.add_middleware(
@@ -107,4 +126,5 @@ def create_app(
     app.include_router(work_orders_router)
     app.include_router(workforce_router)
     app.include_router(dashboard_router)
+    app.include_router(location_router)
     return app

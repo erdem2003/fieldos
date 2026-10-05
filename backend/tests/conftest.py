@@ -4,12 +4,15 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.main import create_app
 from app.modules.dashboard.service import DashboardService
+from app.modules.location.service import LocationService
 from app.modules.organizations.service import OrganizationService
 from app.modules.workforce.service import MemberView, WorkforceService
 from app.modules.workorders.service import WorkOrderService
 from tests.fakes import (
     FakeClaims,
+    FakeGeocoder,
     InMemoryDashboardRepository,
+    InMemoryLocationRepository,
     InMemoryOrganizationRepository,
     InMemoryWorkforceRepository,
     InMemoryWorkOrderRepository,
@@ -87,14 +90,25 @@ def wf_repo():
 
 
 @pytest.fixture
-def app(repo, claims, wo_repo, wf_repo):
+def loc_repo():
+    return InMemoryLocationRepository()
+
+
+@pytest.fixture
+def geocoder():
+    return FakeGeocoder()
+
+
+@pytest.fixture
+def app(repo, claims, wo_repo, wf_repo, loc_repo, geocoder):
     return create_app(
         Settings(environment="test"),
         verifier=FakeVerifier(),
         organization_service=OrganizationService(repo, claims),
-        work_order_service=WorkOrderService(wo_repo),
+        work_order_service=WorkOrderService(wo_repo, geocoder=geocoder),
         workforce_service=WorkforceService(wf_repo),
         dashboard_service=DashboardService(InMemoryDashboardRepository(wo_repo), wf_repo),
+        location_service=LocationService(loc_repo, wf_repo, InMemoryDashboardRepository(wo_repo)),
     )
 
 

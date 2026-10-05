@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -57,6 +58,12 @@ import com.fieldos.feature.workorders.WorkOrderDetailViewModel
 import com.fieldos.feature.workorders.WorkOrderListScreen
 import com.fieldos.feature.workorders.WorkOrderListViewModel
 import com.fieldos.feature.dashboard.DashboardScreen
+import com.fieldos.core.location.rememberLocationPermissionRequest
+import com.fieldos.feature.location.LocationRationaleScreen
+import com.fieldos.feature.location.LocationSharingViewModel
+import com.fieldos.feature.location.LocationStrip
+import com.fieldos.feature.map.OperationsMapScreen
+import com.fieldos.feature.map.OperationsMapViewModel
 import com.fieldos.feature.dashboard.DashboardViewModel
 import com.fieldos.feature.workforce.EmployeeDetailScreen
 import com.fieldos.feature.workforce.EmployeeDetailViewModel
@@ -123,6 +130,7 @@ private fun WebShell(compactSidebar: Boolean) {
                                 onOpenTeam = { nav.navigate("teams/$it") },
                                 onAllTeams = { nav.navigateSingleTop(WebDestination.Teams.name) },
                             )
+                            WebDestination.OperationsMap -> OperationsMapScreen(koinViewModel<OperationsMapViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Teams -> TeamsScreen(koinViewModel<TeamsViewModel>()) { id -> nav.navigate("teams/$id") }
                             WebDestination.Employees -> EmployeesScreen(koinViewModel<EmployeesViewModel>()) { id -> nav.navigate("employees/$id") }
                             else -> PlaceholderScreen(stringResource(dest.label))
@@ -222,7 +230,15 @@ private fun Topbar(onNewWorkOrder: () -> Unit) {
 private fun MobileShell() {
     var selected by remember { mutableStateOf(MobileDestination.Tasks) }
     var openTask by remember { mutableStateOf<String?>(null) }
+    val location = koinViewModel<LocationSharingViewModel>()
+    val sharing by location.uiState.collectAsStateWithLifecycle()
+    val askPermission = rememberLocationPermissionRequest(location::permissionResult)
+    if (sharing.showRationale) {
+        Box(Modifier.fillMaxSize().statusBarsPadding()) { LocationRationaleScreen(onAllow = askPermission, onLater = location::decline) }
+        return
+    }
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        LocationStrip(sharing, location::setPaused)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val taskId = openTask
             when {

@@ -1,7 +1,9 @@
+# ruff: noqa: S311  (demo positions use non-cryptographic randomness on purpose)
 """Electric-distribution demo organization (teams, people, skills, schedules, work orders).
 
 Usage (from backend/):
     PYTHONPATH=. uv run python scripts/seed_demo.py create   # writes .demo-credentials.json
+    PYTHONPATH=. uv run python scripts/seed_demo.py simulate # live positions for the map (Ctrl+C)
     PYTHONPATH=. uv run python scripts/seed_demo.py delete   # removes everything the last `create` made
 
 Users are created with the Firebase Admin SDK and go through the same services as the API, so
@@ -67,6 +69,26 @@ TEAMS = [
 ]
 
 S = WorkOrderStatus
+# Approximate coordinates of the demo addresses (seeding does not call the geocoder).
+COORDS = {
+    "Caferağa Mah. Moda Cd. 112": (40.9869, 29.0262),
+    "Fikirtepe Mah. Mandıra Cd. 4": (40.993, 29.048),
+    "Göztepe Mah. Fahrettin Kerim Gökay Cd. 210": (40.979, 29.061),
+    "Bostancı Mah. Emin Ali Paşa Cd. 87": (40.953, 29.095),
+    "Moda Mah. Şair Nefi Sk. 9": (40.984, 29.027),
+    "Acıbadem Cd. 190": (41.004, 29.045),
+    "Altunizade Mah. Kısıklı Cd. 41": (41.021, 29.045),
+    "Kuzguncuk Mah. İcadiye Cd. 18": (41.035, 29.029),
+    "Bahariye Cd. 45": (40.989, 29.029),
+    "Atatürk Mah. Ataşehir Blv. 32": (40.992, 29.124),
+    "İçerenköy Mah. Değirmen Yolu Cd. 7": (40.975, 29.108),
+    "Kayışdağı Cd. 160": (40.98, 29.145),
+    "Feneryolu Mah. Bağdat Cd. 120": (40.978, 29.046),
+    "Suadiye Mah. Bağdat Cd. 400": (40.961, 29.081),
+    "Fenerbahçe Mah. Kalamış Cd. 8": (40.978, 29.038),
+    "Çengelköy Mah. Çengelköy Cd. 55": (41.051, 29.052),
+    "Kozyatağı Mah. Değirmen Sk. 12": (40.972, 29.096),
+}
 # (title, category, priority, region, address, team index or None, assignee keys, path of statuses)
 WORK = [
     (
@@ -311,7 +333,7 @@ def create() -> None:
                 description="Müşteri bildirimi üzerine oluşturuldu (demo).",
                 category=category,
                 priority=priority,
-                location=Location(address=address, region=region),
+                location=Location(address, region, *COORDS[address]),
                 team_id=team_ids[team] if team is not None else None,
                 assignee_ids=[uid[p] for p in people],
             )
@@ -351,5 +373,56 @@ def delete() -> None:
     print("Demo organization deleted.")
 
 
+def simulate() -> None:
+    """Moves demo technicians: "on the way" ones approach their job, "in progress" ones stay on site.
+
+    Writes positions directly (like a phone would, every 30 s) until Ctrl+C. Demo only: it skips the
+    shift check so the map can be shown outside working hours.
+    """
+    import math
+    import random
+    import time as clock
+
+    from app.modules.dashboard.service import FirestoreDashboardRepository
+    from app.modules.location.service import HISTORY_TTL, FirestoreLocationRepository, Fix
+
+    state = json.loads(STATE.read_text(encoding="utf-8"))
+    ensure_firebase_app(PROJECT)
+    db = firestore_client(PROJECT)
+    org_id = state["org_id"]
+    work = FirestoreDashboardRepository(db)
+    locations = FirestoreLocationRepository(db)
+    start: dict[str, tuple[float, float]] = {}
+    step = 0
+    print("Simulating live positions every 30 s (Ctrl+C to stop)...")
+    while True:
+        now = datetime.now(UTC)
+        moved = 0
+        for w in work.open_work(org_id, 500):
+            if w.status not in (S.ON_THE_WAY, S.IN_PROGRESS) or w.location.lat is None:
+                continue
+            for uid in w.assignee_ids:
+                lat, lng = w.location.lat, w.location.lng
+                if w.status == S.ON_THE_WAY:
+                    # Start ~1.5 km away and close in over ~10 minutes.
+                    sl, sg = start.setdefault(uid, (lat + 0.012 * random.choice((-1, 1)), lng + 0.012))
+                    t = min(1.0, step / 20)
+                    lat, lng = sl + (lat - sl) * t, sg + (lng - sg) * t
+                jitter = 0.00015
+                fix = Fix(
+                    lat + random.uniform(-jitter, jitter),
+                    lng + random.uniform(-jitter, jitter),
+                    8.0,
+                    now,
+                )
+                locations.save_fix(org_id, uid, fix, now + HISTORY_TTL)
+                moved += 1
+        print(f"{now:%H:%M:%S} updated {moved} positions")
+        step += 1
+        clock.sleep(30 - (math.fmod(clock.time(), 1)))
+
+
 if __name__ == "__main__":
-    {"create": create, "delete": delete}[sys.argv[1] if len(sys.argv) > 1 else "create"]()
+    {"create": create, "delete": delete, "simulate": simulate}[
+        sys.argv[1] if len(sys.argv) > 1 else "create"
+    ]()
