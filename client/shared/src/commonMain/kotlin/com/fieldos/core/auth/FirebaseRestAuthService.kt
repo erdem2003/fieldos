@@ -130,7 +130,8 @@ class FirebaseRestAuthService(
         private const val SECURE_TOKEN = "https://securetoken.googleapis.com/v1"
         /** Refresh 5 minutes before the 1-hour ID token expires. */
         private const val REFRESH_MARGIN_MS = 5 * 60 * 1000L
-        private val AuthJson = Json { ignoreUnknownKeys = true }
+        // encodeDefaults: request bodies rely on defaults such as returnSecureToken = true.
+        private val AuthJson = Json { ignoreUnknownKeys = true; encodeDefaults = true }
 
         internal fun mapFirebaseError(code: String): AuthError = when {
             code.startsWith("INVALID_LOGIN_CREDENTIALS") || code.startsWith("INVALID_PASSWORD") ||

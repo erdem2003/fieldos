@@ -18,6 +18,7 @@ class FirebaseRestAuthServiceTest {
     private val json = headersOf(HttpHeaders.ContentType, "application/json")
     private var now = 1_000_000L
     private val requests = mutableListOf<String>()
+    private val bodies = mutableListOf<String>()
 
     private fun service(store: AuthSessionStore = InMemoryAuthSessionStore(), handler: (String) -> Pair<HttpStatusCode, String>) =
         FirebaseRestAuthService(
@@ -26,6 +27,7 @@ class FirebaseRestAuthServiceTest {
             httpClient = HttpClient(MockEngine { req ->
                 val path = req.url.encodedPath
                 requests += path
+                bodies += (req.body as? io.ktor.http.content.TextContent)?.text.orEmpty()
                 val (status, body) = handler(path)
                 respond(body, status, json)
             }),
@@ -44,6 +46,8 @@ class FirebaseRestAuthServiceTest {
         assertEquals(user, auth.currentUser.value)
         assertEquals("rt-1", store.load()?.refreshToken)
         assertTrue(requests.single().endsWith("accounts:signInWithPassword"))
+        // Without this flag Firebase answers without tokens and sign-in fails (seen on web, 2026-10-05).
+        assertTrue("\"returnSecureToken\":true" in bodies.single(), bodies.single())
     }
 
     @Test

@@ -146,6 +146,8 @@ class AuthFlowViewModel(
         state.update { it.copy(loading = true, message = null) }
         viewModelScope.launch {
             val failure = runCatching { block() }.exceptionOrNull()
+            // Shows up in logcat / the browser console; carries the provider error code, never the password.
+            if (failure != null) println("FieldOS auth failure: ${failure::class.simpleName}: ${failure.message} cause=${failure.cause}")
             state.update { it.copy(loading = false, message = failure?.toMessage()) }
         }
     }
