@@ -57,6 +57,7 @@ kotlin {
         androidMain.dependencies {
             implementation(project.dependencies.platform(libs.firebase.bom))
             implementation(libs.firebase.auth)
+            implementation(libs.firebase.messaging)
             implementation(libs.kotlinx.coroutines.playServices)
             implementation(libs.ktor.client.okhttp)
             implementation(libs.koin.android)
@@ -127,6 +128,7 @@ val generateClientConfig by tasks.registering {
             |    const val FIREBASE_WEB_APP_ID = "${v("firebase.web.appId")}"
             |    const val FIREBASE_ANDROID_API_KEY = "${v("firebase.android.apiKey")}"
             |    const val FIREBASE_ANDROID_APP_ID = "${v("firebase.android.appId")}"
+            |    const val FIREBASE_SENDER_ID = "${v("firebase.senderId")}"
             |    const val API_BASE_URL = "${v("api.baseUrl")}"
             |}
             |""".trimMargin(),

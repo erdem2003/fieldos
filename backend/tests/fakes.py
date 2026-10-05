@@ -235,3 +235,77 @@ class FakeGeocoder:
     def geocode(self, address, region):
         self.calls.append(address)
         return (40.98, 29.03) if "Moda" in address else None
+
+
+class InMemoryNotificationRepository:
+    def __init__(self, members) -> None:
+        # members: org -> {uid: role}
+        self.members = members
+        self.teams: dict[str, set[str]] = {}  # uid -> team ids
+        self.items: list = []
+        self.prefs: dict[str, dict] = {}
+        self.tokens: dict[str, list[str]] = {}
+        self.sla: dict[str, dict] = {}  # wo id -> flags
+        self.candidates: list = []
+
+    def recipients(self, org_id):
+        from app.modules.notifications.service import Recipient
+
+        return {
+            uid: Recipient(
+                uid,
+                role,
+                self.teams.get(uid, set()),
+                dict(self.prefs.get(uid, {})),
+                list(self.tokens.get(uid, [])),
+            )
+            for uid, role in self.members.get(org_id, {}).items()
+        }
+
+    def save(self, items, expire_at):
+        self.items.extend(items)
+
+    def list(self, org_id, uid, limit):
+        mine = [n for n in self.items if n.organization_id == org_id and n.uid == uid]
+        return sorted(mine, key=lambda n: n.created_at, reverse=True)[:limit]
+
+    def unread(self, org_id, uid):
+        return sum(
+            1 for n in self.items if n.organization_id == org_id and n.uid == uid and n.read_at is None
+        )
+
+    def mark_read(self, org_id, uid, ids, at):
+        for n in self.items:
+            if n.organization_id == org_id and n.uid == uid and (ids is None or n.id in ids):
+                n.read_at = at
+
+    def set_prefs(self, org_id, uid, prefs):
+        self.prefs.setdefault(uid, {}).update(prefs)
+
+    def add_token(self, org_id, uid, token):
+        self.tokens.setdefault(uid, [])
+        if token not in self.tokens[uid]:
+            self.tokens[uid].append(token)
+
+    def remove_tokens(self, org_id, uid, tokens):
+        self.tokens[uid] = [t for t in self.tokens.get(uid, []) if t not in tokens]
+
+    def sla_candidates(self, before):
+        return [
+            (w, self.sla.get(w.id, {}).get("slaWarnedAt"), self.sla.get(w.id, {}).get("slaOverdueAt"))
+            for w in self.candidates
+            if w.sla_due_at <= before
+        ]
+
+    def mark_sla(self, org_id, wo_id, field_name, at):
+        self.sla.setdefault(wo_id, {})[field_name] = at
+
+
+class FakePush:
+    def __init__(self) -> None:
+        self.sent: list[tuple[list[str], str, bool]] = []
+        self.dead: set[str] = set()
+
+    def send(self, tokens, title, body, data, high):
+        self.sent.append((list(tokens), title, high))
+        return [t for t in tokens if t in self.dead]

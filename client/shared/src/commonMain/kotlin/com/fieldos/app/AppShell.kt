@@ -63,6 +63,10 @@ import com.fieldos.feature.location.LocationRationaleScreen
 import com.fieldos.feature.location.LocationSharingViewModel
 import com.fieldos.feature.location.LocationStrip
 import com.fieldos.feature.map.OperationsMapScreen
+import com.fieldos.feature.notifications.NotificationBell
+import com.fieldos.feature.notifications.NotificationPanel
+import com.fieldos.feature.notifications.NotificationsScreen
+import com.fieldos.feature.notifications.NotificationsViewModel
 import com.fieldos.feature.map.OperationsMapViewModel
 import com.fieldos.feature.dashboard.DashboardViewModel
 import com.fieldos.feature.workforce.EmployeeDetailScreen
@@ -117,7 +121,11 @@ private fun WebShell(compactSidebar: Boolean) {
         Sidebar(current, compactSidebar) { dest -> nav.navigateSingleTop(dest.name) }
         Box(Modifier.width(1.dp).fillMaxHeight().background(FosTheme.colors.borderDefault))
         Column(Modifier.weight(1f).fillMaxHeight()) {
-            Topbar(onNewWorkOrder = { wizardOpen = true })
+            val notifications = koinViewModel<NotificationsViewModel>()
+            val ntf by notifications.uiState.collectAsStateWithLifecycle()
+            var panelOpen by remember { mutableStateOf(false) }
+            Topbar(onNewWorkOrder = { wizardOpen = true }) { NotificationBell(ntf.unread) { panelOpen = !panelOpen } }
+            if (panelOpen) NotificationPanel(ntf, notifications, { panelOpen = false }) { id -> nav.navigate("workorders/$id") }
             NavHost(nav, startDestination = WebDestination.Dashboard.name, modifier = Modifier.weight(1f)) {
                 WebDestination.entries.forEach { dest ->
                     composable(dest.name) {
@@ -208,7 +216,7 @@ private fun Sidebar(currentRoute: String?, compact: Boolean, onNavigate: (WebDes
 }
 
 @Composable
-private fun Topbar(onNewWorkOrder: () -> Unit) {
+private fun Topbar(onNewWorkOrder: () -> Unit, bell: @Composable () -> Unit) {
     var query by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().background(FosTheme.colors.bgSurface)) {
         Row(
@@ -218,7 +226,7 @@ private fun Topbar(onNewWorkOrder: () -> Unit) {
         ) {
             FosSearchField(query, { query = it }, stringResource(Res.string.search_placeholder), Modifier.widthIn(max = 380.dp).weight(1f, fill = false))
             Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
-                FosIconButton(FosIcons.Bell, contentDescription = stringResource(Res.string.notifications), onClick = {})
+                bell()
                 FosButton(stringResource(Res.string.action_new_work_order), onClick = onNewWorkOrder, icon = FosIcons.Plus, size = FosButtonSize.Small)
             }
         }
@@ -230,6 +238,9 @@ private fun Topbar(onNewWorkOrder: () -> Unit) {
 private fun MobileShell() {
     var selected by remember { mutableStateOf(MobileDestination.Tasks) }
     var openTask by remember { mutableStateOf<String?>(null) }
+    var showNotifications by remember { mutableStateOf(false) }
+    val notifications = koinViewModel<NotificationsViewModel>()
+    val ntf by notifications.uiState.collectAsStateWithLifecycle()
     val location = koinViewModel<LocationSharingViewModel>()
     val sharing by location.uiState.collectAsStateWithLifecycle()
     val askPermission = rememberLocationPermissionRequest(location::permissionResult)
@@ -242,11 +253,16 @@ private fun MobileShell() {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val taskId = openTask
             when {
+                showNotifications -> NotificationsScreen(ntf, notifications, onBack = { showNotifications = false }) { id ->
+                    showNotifications = false
+                    selected = MobileDestination.Tasks
+                    openTask = id
+                }
                 selected == MobileDestination.Tasks && taskId != null ->
                     TaskDetailScreen(koinViewModel<TaskDetailViewModel>(key = "task-$taskId") { parametersOf(taskId) }, onBack = { openTask = null })
                 selected == MobileDestination.Tasks -> {
                     val tasks = koinViewModel<TaskListViewModel>()
-                    TaskListScreen(tasks) { id -> openTask = id }
+                    TaskListScreen(tasks, bell = { NotificationBell(ntf.unread) { showNotifications = true } }) { id -> openTask = id }
                 }
                 selected == MobileDestination.Profile -> ComponentGalleryScreen()
                 else -> PlaceholderScreen(stringResource(selected.label))

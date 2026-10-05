@@ -4,6 +4,8 @@ import com.fieldos.core.auth.AuthService
 import com.fieldos.core.auth.FirebaseAndroidAuthService
 import com.fieldos.core.config.ClientConfig
 import com.fieldos.core.location.AndroidLocationSharing
+import com.fieldos.core.notifications.FcmPushTokens
+import com.fieldos.core.notifications.PushTokens
 import com.fieldos.core.location.LocationSharing
 import com.google.firebase.FirebaseApp
 import com.google.firebase.FirebaseOptions
@@ -23,10 +25,12 @@ actual fun platformModule(): Module = module {
                 .setProjectId(ClientConfig.FIREBASE_PROJECT_ID)
                 .setApiKey(ClientConfig.FIREBASE_ANDROID_API_KEY)
                 .setApplicationId(ClientConfig.FIREBASE_ANDROID_APP_ID)
+                .setGcmSenderId(ClientConfig.FIREBASE_SENDER_ID)
                 .build(),
         )
     }
     single<AuthService> { FirebaseAndroidAuthService(FirebaseAuth.getInstance(get<FirebaseApp>())) }
     single { HttpClient(OkHttp) }
     single<LocationSharing> { AndroidLocationSharing(androidContext()) }
+    single<PushTokens> { get<FirebaseApp>(); FcmPushTokens() }
 }

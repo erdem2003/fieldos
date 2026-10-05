@@ -27,6 +27,13 @@
             </intent-filter>
         </activity>
         <service
+            android:name="com.fieldos.core.notifications.FcmService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <service
             android:name="com.fieldos.core.location.LocationSharingService"
             android:exported="false"
             android:foregroundServiceType="location" />

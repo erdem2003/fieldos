@@ -62,8 +62,18 @@ class SessionManager(
         }
     }
 
+    private val signOutHooks = mutableListOf<suspend () -> Unit>()
+
+    /** Runs before signing out while the old token still works (e.g. unregister the push token). */
+    fun onSignOut(hook: suspend () -> Unit) {
+        signOutHooks += hook
+    }
+
     fun signOut() {
-        scope.launch { auth.signOut() }
+        scope.launch {
+            signOutHooks.forEach { runCatching { it() } }
+            auth.signOut()
+        }
     }
 
     private suspend fun resolve(user: AuthUser?) {

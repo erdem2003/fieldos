@@ -2,17 +2,21 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.config import Settings
+from app.core.realtime import InMemoryBroker
 from app.main import create_app
 from app.modules.dashboard.service import DashboardService
 from app.modules.location.service import LocationService
+from app.modules.notifications.service import NotificationService
 from app.modules.organizations.service import OrganizationService
 from app.modules.workforce.service import MemberView, WorkforceService
 from app.modules.workorders.service import WorkOrderService
 from tests.fakes import (
     FakeClaims,
     FakeGeocoder,
+    FakePush,
     InMemoryDashboardRepository,
     InMemoryLocationRepository,
+    InMemoryNotificationRepository,
     InMemoryOrganizationRepository,
     InMemoryWorkforceRepository,
     InMemoryWorkOrderRepository,
@@ -100,15 +104,43 @@ def geocoder():
 
 
 @pytest.fixture
-def app(repo, claims, wo_repo, wf_repo, loc_repo, geocoder):
+def notif_repo():
+    return InMemoryNotificationRepository(
+        {
+            "org-a": {
+                "u-admin-a": "company_admin",
+                "u-ops-a": "operations_manager",
+                "u-tech-a": "field_technician",
+                "u-tech-a2": "field_technician",
+            }
+        }
+    )
+
+
+@pytest.fixture
+def push():
+    return FakePush()
+
+
+@pytest.fixture
+def broker():
+    return InMemoryBroker()
+
+
+@pytest.fixture
+def app(repo, claims, wo_repo, wf_repo, loc_repo, geocoder, notif_repo, push, broker):
     return create_app(
-        Settings(environment="test"),
+        Settings(environment="test", sla_check_seconds=0),
         verifier=FakeVerifier(),
         organization_service=OrganizationService(repo, claims),
         work_order_service=WorkOrderService(wo_repo, geocoder=geocoder),
         workforce_service=WorkforceService(wf_repo),
         dashboard_service=DashboardService(InMemoryDashboardRepository(wo_repo), wf_repo),
-        location_service=LocationService(loc_repo, wf_repo, InMemoryDashboardRepository(wo_repo)),
+        location_service=LocationService(
+            loc_repo, wf_repo, InMemoryDashboardRepository(wo_repo), broker=broker
+        ),
+        notification_service=NotificationService(notif_repo, push, broker),
+        broker=broker,
     )
 
 

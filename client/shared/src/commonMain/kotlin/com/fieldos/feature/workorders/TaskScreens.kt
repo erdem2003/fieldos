@@ -49,7 +49,7 @@ private val GroupTitles = mapOf(
 /** Figma: Mobile / Görevlerim. */
 @OptIn(ExperimentalTime::class)
 @Composable
-fun TaskListScreen(viewModel: TaskListViewModel, onOpen: (String) -> Unit) {
+fun TaskListScreen(viewModel: TaskListViewModel, bell: @Composable () -> Unit = {}, onOpen: (String) -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val now by rememberNow()
     Column(Modifier.fillMaxSize().background(FosTheme.colors.bgCanvas)) {
@@ -58,7 +58,10 @@ fun TaskListScreen(viewModel: TaskListViewModel, onOpen: (String) -> Unit) {
                 Text(stringResource(Res.string.tasks_title), style = FosTheme.typography.h2, color = FosTheme.colors.textPrimary)
                 if (!state.loading) Text(stringResource(Res.string.tasks_active, state.activeCount), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
             }
-            FosIconButton(FosIcons.Sync, stringResource(Res.string.action_retry), viewModel::refresh, style = FosButtonStyle.Ghost)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FosIconButton(FosIcons.Sync, stringResource(Res.string.action_retry), viewModel::refresh, style = FosButtonStyle.Ghost)
+                bell()
+            }
         }
         val error = state.error
         when {

@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
+from app.core.realtime import Broker, NullBroker
 from app.core.security import Principal, Role
 from app.modules.workforce.service import AvailabilityMode, WorkforceRepository, on_shift
 from app.modules.workorders.domain import WorkOrder, WorkOrderStatus
@@ -131,12 +132,14 @@ class LocationService:
         repo: LocationRepository,
         workforce: WorkforceRepository,
         work: OpenWorkSource,
+        broker: Broker | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.repo = repo
         self.workforce = workforce
         self.work = work
         self.now = now
+        self.broker = broker or NullBroker()
 
     # ---- phone side ----------------------------------------------------------------------------
 
@@ -183,6 +186,7 @@ class LocationService:
             raise LocationError("invalid", "Location time is out of range")
         org_id = principal.require_organization()
         self.repo.save_fix(org_id, principal.uid, Fix(lat, lng, accuracy_m, at), at + HISTORY_TTL)
+        self.broker.publish(org_id, {"type": "location", "uid": principal.uid})
         return policy
 
     def pause(self, principal: Principal, paused: bool) -> Policy:
@@ -190,6 +194,7 @@ class LocationService:
         if principal.role not in SHARER_ROLES:
             raise LocationError("forbidden", "Only field staff share their location")
         self.repo.set_paused(org_id, principal.uid, self.now() if paused else None)
+        self.broker.publish(org_id, {"type": "location", "uid": principal.uid})
         return self.policy(principal)
 
     # ---- map side ------------------------------------------------------------------------------

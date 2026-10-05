@@ -186,7 +186,7 @@ class FirestoreWorkOrderRepository:
             snap = ref.get(transaction=tx)
             if not snap.exists or snap.to_dict().get("version", 1) != expected_version:
                 raise ConcurrentModificationError(wo.id)
-            tx.set(ref, _to_doc(wo))
+            tx.set(ref, _to_doc(wo), merge=True)  # keep fields other modules own (SLA alert flags)
             tx.set(ref.collection("events").document(), _event_doc(event))
 
         write(self.db.transaction())

@@ -488,4 +488,28 @@
     <string name="loc_perm_denied">Konum izni verilmedi. Ayarlardan açabilirsin; işlerini konum olmadan da yürütebilirsin.</string>
     <string name="loc_notification_title">Konum paylaşılıyor</string>
     <string name="loc_notification_body">Aktif işin bitince veya vardiya sonunda otomatik durur.</string>
+    <!-- Notifications -->
+    <string name="ntf_title">Bildirimler</string>
+    <string name="ntf_all">Tümü</string>
+    <string name="ntf_unread">Okunmamış · %1$d</string>
+    <string name="ntf_today">Bugün</string>
+    <string name="ntf_earlier">Daha önce</string>
+    <string name="ntf_mark_all">Tümünü okundu say</string>
+    <string name="ntf_empty">Bildirim yok. Yeni görevler ve önemli değişiklikler burada görünür.</string>
+    <string name="ntf_loading">Yükleniyor…</string>
+    <string name="ntf_footer">Bildirimler 30 gün saklanır. Ekranlar anında güncellenir.</string>
+    <string name="ntf_prefs_title">Bildirim tercihleri</string>
+    <string name="ntf_prefs_body">Telefonuna hangi durumlarda bildirim gelsin? Bildirim merkezinde hepsi her zaman görünür.</string>
+    <string name="ntf_pref_assigned">Bana iş atandı</string>
+    <string name="ntf_pref_assigned_hint">Kritik işler yüksek öncelikli bildirimle gelir.</string>
+    <string name="ntf_pref_sla">SLA riski</string>
+    <string name="ntf_pref_sla_hint">SLA’ya 30 dk kala ve aşıldığında, bir kez.</string>
+    <string name="ntf_pref_blocked">Engellendi / onay bekliyor</string>
+    <string name="ntf_pref_blocked_hint">Yönetici ve ekip liderine.</string>
+    <string name="ntf_pref_critical">Kritik iş atanmadı</string>
+    <string name="ntf_pref_critical_hint">Yöneticilere, kritik iş ekipsiz kaldığında.</string>
+    <string name="ntf_pref_returned">Geri gönderildi / iptal / onay</string>
+    <string name="ntf_pref_returned_hint">İşin düzeltmeye döndüğünde, iptal edildiğinde veya onaylandığında.</string>
+    <string name="ntf_channel_work">Görevler</string>
+    <string name="ntf_channel_critical">Kritik görevler ve SLA</string>
 </resources>

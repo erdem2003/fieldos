@@ -11,6 +11,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fieldos.app.AppShell
+import com.fieldos.core.notifications.PushRegistration
+import com.fieldos.core.realtime.LiveUpdates
 import com.fieldos.core.session.SessionManager
 import com.fieldos.core.session.SessionState
 import com.fieldos.designsystem.component.FosButton
@@ -48,7 +50,16 @@ fun App() {
                     }
                     AuthFlowScreen(vm)
                 }
-                is SessionState.Ready -> AppShell()
+                is SessionState.Ready -> {
+                    val live = koinInject<LiveUpdates>()
+                    val push = koinInject<PushRegistration>()
+                    LaunchedEffect(s.me.uid) {
+                        sessionManager.onSignOut { push.unregister() }
+                        push.register()
+                    }
+                    LaunchedEffect(s.me.uid) { live.run() }
+                    AppShell()
+                }
                 is SessionState.Unavailable -> Box(Modifier.fillMaxSize().padding(FosTheme.space.s24), contentAlignment = Alignment.Center) {
                     FosStateBlock(FosStateType.Offline, stringResource(Res.string.session_unavailable_title), stringResource(Res.string.session_unavailable_body)) {
                         FosButton(stringResource(Res.string.action_sign_out), sessionManager::signOut, style = FosButtonStyle.Secondary, size = FosButtonSize.Small)

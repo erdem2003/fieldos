@@ -99,12 +99,18 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Web: operations map (MapLibre GL JS 5 + OpenFreeMap) embedded with `HtmlElementView`: work orders by priority, team members live (faded when stale / paused), popups with “open job”, list ↔ map selection, filters; refreshes every 10 s
 - Demo: `seed_demo.py simulate` moves demo technicians (on the way → approaching their job)
 
+## Notifications + real-time (branch `feature/work-orders`)
+- Figma page **Bildirimler** approved (2026-10-05): web panel, preferences, mobile list, Android examples
+- Backend `modules/notifications`: event fan-out from work order changes, SLA check loop, preferences, devices, FCM push (`work` / `work_critical` channels), 30-day TTL; `core/realtime` broker (in-memory or Redis) and `/v1/stream` SSE. 82 backend tests
+- Client: `LiveUpdates` keeps an SSE connection and feeds the existing refresh signals (lists, dashboard, map); bell with unread count + panel on web, notification screen on mobile, preferences dialog; Android FCM service and token registration (removed on sign-out)
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
 - Completion sends a note only; checklist and photos come with the inspection module
 - List search filters the loaded page only (server-side search later)
 - No push notifications yet (FCM); lists refresh on in-app changes and manual refresh
+- Notifications: push texts are Turkish only; tapping an Android notification opens the app but not yet the specific job; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
 - Map: Android/iOS show a notice instead of a map (technician map not designed yet); wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
 - Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
 - Workforce: “Call” / “Message” actions from the design wait for phone numbers and messaging (F18); team deletion not offered
@@ -112,5 +118,5 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Team leaders are not yet restricted to their own team (needs teams)
 
 ## Next
-1. Notifications (FCM) and real-time push to replace polling (MapLibre) and dashboard
+1. Remaining web pages (Approvals, Messages, Assets, Vehicles, AI assistant, Reports, Settings) — design first (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

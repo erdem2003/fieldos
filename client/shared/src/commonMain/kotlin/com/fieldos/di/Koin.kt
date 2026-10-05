@@ -22,6 +22,11 @@ import com.fieldos.core.location.HttpLocationApi
 import com.fieldos.core.location.LocationApi
 import com.fieldos.feature.map.OperationsMapViewModel
 import com.fieldos.feature.location.LocationSharingViewModel
+import com.fieldos.core.notifications.HttpNotificationsApi
+import com.fieldos.core.notifications.NotificationsApi
+import com.fieldos.core.notifications.PushRegistration
+import com.fieldos.core.realtime.LiveUpdates
+import com.fieldos.feature.notifications.NotificationsViewModel
 import com.fieldos.core.dashboard.HttpDashboardApi
 import com.fieldos.feature.dashboard.DashboardViewModel
 import com.fieldos.core.workforce.WorkforceApi
@@ -62,8 +67,12 @@ val coreModule = module {
     single<WorkforceApi> { HttpWorkforceApi(get()) }
     single<DashboardApi> { HttpDashboardApi(get()) }
     single<LocationApi> { HttpLocationApi(get()) }
-    viewModel { OperationsMapViewModel(get(), get(), get()) }
+    viewModel { OperationsMapViewModel(get(), get(), get(), get()) }
     viewModel { LocationSharingViewModel(get(), get(), get()) }
+    single<NotificationsApi> { HttpNotificationsApi(get()) }
+    single { LiveUpdates(get(), get()) }
+    single { PushRegistration(get(), get()) }
+    viewModel { NotificationsViewModel(get(), get()) }
     viewModel { DashboardViewModel(get(), get(), get(), get()) }
     viewModel { TeamsViewModel(get(), get(), get(), get()) }
     viewModel { (id: String) -> TeamDetailViewModel(id, get(), get(), get(), get()) }

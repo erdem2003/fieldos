@@ -1,3 +1,5 @@
+import asyncio
+import contextlib
 import logging
 import uuid
 
@@ -7,6 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_var
+from app.core.realtime import Broker, create_broker
 from app.core.security import FirebaseTokenVerifier, TokenVerifier, set_token_verifier
 from app.modules.dashboard.api import router as dashboard_router
 from app.modules.dashboard.api import set_dashboard_service
@@ -15,6 +18,9 @@ from app.modules.identity.api import router as identity_router
 from app.modules.location.api import router as location_router
 from app.modules.location.api import set_location_service
 from app.modules.location.service import LocationService
+from app.modules.notifications.api import router as notifications_router
+from app.modules.notifications.api import set_notification_service
+from app.modules.notifications.service import FcmPush, NotificationService
 from app.modules.organizations.api import router as organizations_router
 from app.modules.organizations.api import set_organization_service
 from app.modules.organizations.service import FirebaseClaimsWriter, OrganizationService
@@ -36,8 +42,19 @@ def create_app(
     workforce_service: WorkforceService | None = None,
     dashboard_service: DashboardService | None = None,
     location_service: LocationService | None = None,
+    notification_service: NotificationService | None = None,
+    broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    broker = broker or create_broker(settings.redis_url or None)
+    if notification_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.notifications.repository import FirestoreNotificationRepository
+
+        notification_service = NotificationService(
+            FirestoreNotificationRepository(firestore_client(settings.firebase_project_id)), FcmPush(), broker
+        )
+    set_notification_service(notification_service, broker)
     configure_logging(settings.log_level)
     set_token_verifier(verifier or FirebaseTokenVerifier(settings.firebase_project_id))
     if organization_service is None:
@@ -58,6 +75,7 @@ def create_app(
             FirestoreWorkOrderRepository(firestore_client(settings.firebase_project_id)),
             geocoder=NominatimGeocoder(),
         )
+    work_order_service.listeners.append(notification_service.on_work_order)
     set_work_order_service(work_order_service)
     if workforce_service is None:
         from app.core.firebase import firestore_client
@@ -88,10 +106,29 @@ def create_app(
             FirestoreLocationRepository(db),
             FirestoreWorkforceRepository(db),
             FirestoreDashboardRepository(db),
+            broker=broker,
         )
     set_location_service(location_service)
 
-    app = FastAPI(title="FieldOS API", version="0.1.0")
+    @contextlib.asynccontextmanager
+    async def lifespan(_: FastAPI):
+        task = None
+        if settings.sla_check_seconds > 0:
+
+            async def sla_loop() -> None:
+                while True:
+                    await asyncio.sleep(settings.sla_check_seconds)
+                    try:
+                        await asyncio.to_thread(notification_service.check_sla)
+                    except Exception:  # noqa: BLE001 - keep the loop alive
+                        logger.exception("SLA check failed")
+
+            task = asyncio.create_task(sla_loop())
+        yield
+        if task:
+            task.cancel()
+
+    app = FastAPI(title="FieldOS API", version="0.1.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
@@ -127,4 +164,5 @@ def create_app(
     app.include_router(workforce_router)
     app.include_router(dashboard_router)
     app.include_router(location_router)
+    app.include_router(notifications_router)
     return app

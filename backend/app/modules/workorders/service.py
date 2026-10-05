@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.geocoding import Geocoder, NoGeocoder
 from app.core.security import Principal, Role
+from app.modules.notifications.events import WorkOrderChange
 from app.modules.workorders.domain import (
     DEFAULT_SLA,
     REASON_REQUIRED,
@@ -45,10 +46,17 @@ class WorkOrderService:
         repo: WorkOrderRepository,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
         geocoder: Geocoder | None = None,
+        listeners: list[Callable[[WorkOrderChange], None]] | None = None,
     ) -> None:
         self.repo = repo
         self.geocoder = geocoder or NoGeocoder()
+        # Notified after every successful change (notifications, real-time updates).
+        self.listeners = listeners or []
         self.now = now
+
+    def _emit(self, change: WorkOrderChange) -> None:
+        for listener in self.listeners:
+            listener(change)
 
     # ---- queries
 
@@ -138,6 +146,7 @@ class WorkOrderService:
                 wo.id, org_id, "created", principal.uid, now, None, status, data={"number": wo.number}
             ),
         )
+        self._emit(WorkOrderChange("created", wo, principal.uid))
         return wo
 
     def assign(
@@ -156,11 +165,14 @@ class WorkOrderService:
             raise WorkOrderError("invalid", "Assign a team or at least one person")
         self._check_transition(wo.status, S.ASSIGNED)
         before = wo.status
+        previous = list(wo.assignee_ids)
         wo.team_id = team_id
         wo.assignee_ids = self._validated_assignees(wo.organization_id, assignee_ids)
-        return self._save(
+        saved = self._save(
             principal, wo, S.ASSIGNED, expected_version, "assigned", before, None, {"teamId": team_id}
         )
+        self._emit(WorkOrderChange("assigned", saved, principal.uid, before, previous_assignees=previous))
+        return saved
 
     def transition(
         self,
@@ -185,7 +197,10 @@ class WorkOrderService:
         if to in REASON_REQUIRED and not (reason and reason.strip()):
             raise WorkOrderError("invalid", "A reason is required")
         self._check_transition(wo.status, to)
-        return self._save(principal, wo, to, wo.version, "status_changed", wo.status, reason)
+        before = wo.status
+        saved = self._save(principal, wo, to, wo.version, "status_changed", before, reason)
+        self._emit(WorkOrderChange("status", saved, principal.uid, before, reason, list(saved.assignee_ids)))
+        return saved
 
     # ---- helpers
 

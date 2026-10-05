@@ -6,6 +6,7 @@ import com.fieldos.core.location.LiveMember
 import com.fieldos.core.location.LiveSnapshot
 import com.fieldos.core.location.LocationApi
 import com.fieldos.core.location.MapWorkOrder
+import com.fieldos.core.realtime.LiveUpdates
 import com.fieldos.core.model.Priority
 import com.fieldos.core.workforce.WorkforceApi
 import com.fieldos.core.workorders.Team
@@ -60,6 +61,7 @@ class OperationsMapViewModel(
     private val api: LocationApi,
     private val workforce: WorkforceApi,
     changes: WorkOrderChanges,
+    live: LiveUpdates,
 ) : ViewModel() {
     private val state = MutableStateFlow(OperationsMapState())
     val uiState: StateFlow<OperationsMapState> = state.asStateFlow()
@@ -67,10 +69,17 @@ class OperationsMapViewModel(
     init {
         refresh()
         viewModelScope.launch { changes.flow.collect { refresh(silent = true) } }
-        // Phones report every 30 s; polling at 10 s keeps the map within one report of reality.
+        // Positions arrive as live hints (SSE); several phones report within seconds, so coalesce.
+        viewModelScope.launch {
+            live.locationHints.collect {
+                delay(1_000)
+                refresh(silent = true)
+            }
+        }
+        // Fallback when the live stream is down.
         viewModelScope.launch {
             while (isActive) {
-                delay(10_000)
+                delay(if (live.connected.value) 60_000 else 10_000)
                 refresh(silent = true)
             }
         }

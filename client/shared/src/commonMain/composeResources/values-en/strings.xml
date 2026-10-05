@@ -482,4 +482,28 @@
     <string name="loc_perm_denied">Location permission was not granted. You can enable it in Settings; you can still work without it.</string>
     <string name="loc_notification_title">Sharing location</string>
     <string name="loc_notification_body">Stops automatically when your active job ends or your shift is over.</string>
+    <!-- Notifications -->
+    <string name="ntf_title">Notifications</string>
+    <string name="ntf_all">All</string>
+    <string name="ntf_unread">Unread · %1$d</string>
+    <string name="ntf_today">Today</string>
+    <string name="ntf_earlier">Earlier</string>
+    <string name="ntf_mark_all">Mark all as read</string>
+    <string name="ntf_empty">No notifications. New jobs and important changes appear here.</string>
+    <string name="ntf_loading">Loading…</string>
+    <string name="ntf_footer">Notifications are kept for 30 days. Screens update instantly.</string>
+    <string name="ntf_prefs_title">Notification preferences</string>
+    <string name="ntf_prefs_body">Which events should reach your phone? All of them always appear in the notification center.</string>
+    <string name="ntf_pref_assigned">A job was assigned to me</string>
+    <string name="ntf_pref_assigned_hint">Critical jobs arrive as high-priority notifications.</string>
+    <string name="ntf_pref_sla">SLA risk</string>
+    <string name="ntf_pref_sla_hint">30 minutes before the deadline and when it is missed, once each.</string>
+    <string name="ntf_pref_blocked">Blocked / awaiting review</string>
+    <string name="ntf_pref_blocked_hint">For managers and team leaders.</string>
+    <string name="ntf_pref_critical">Critical job unassigned</string>
+    <string name="ntf_pref_critical_hint">For managers, when a critical job has no team.</string>
+    <string name="ntf_pref_returned">Sent back / cancelled / approved</string>
+    <string name="ntf_pref_returned_hint">When your job is sent back, cancelled or approved.</string>
+    <string name="ntf_channel_work">Jobs</string>
+    <string name="ntf_channel_critical">Critical jobs and SLA</string>
 </resources>

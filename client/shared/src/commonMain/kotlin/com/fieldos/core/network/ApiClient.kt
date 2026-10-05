@@ -5,6 +5,8 @@ import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
+import io.ktor.client.plugins.sse.SSE
+import io.ktor.client.plugins.sse.sse
 import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.request
@@ -40,6 +42,7 @@ class ApiClient(baseUrl: String, httpClient: HttpClient, private val auth: AuthS
             retryOnExceptionOrServerErrors(maxRetries = 2)
             exponentialDelay()
         }
+        install(SSE)
         defaultRequest { url(baseUrl.trimEnd('/') + "/") }
         expectSuccess = false
     }
@@ -71,6 +74,21 @@ class ApiClient(baseUrl: String, httpClient: HttpClient, private val auth: AuthS
         } catch (e: IOException) {
             throw ApiException.Network(e)
         }
+
+    /**
+     * Server-Sent Events stream (e.g. `v1/stream`). Suspends while connected; [onEvent] receives
+     * (event name, data). Throws when the connection drops so the caller can reconnect.
+     */
+    suspend fun events(path: String, onEvent: suspend (String, String) -> Unit) {
+        val token = auth.idToken()
+        try {
+            http.sse(path, request = { if (token != null) bearerAuth(token) }) {
+                incoming.collect { e -> onEvent(e.event ?: "message", e.data.orEmpty()) }
+            }
+        } catch (e: IOException) {
+            throw ApiException.Network(e)
+        }
+    }
 
     companion object {
         val ApiJson = Json { ignoreUnknownKeys = true; explicitNulls = false }
