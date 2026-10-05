@@ -5,7 +5,8 @@ import firebase_admin
 
 def ensure_firebase_app(project_id: str) -> firebase_admin.App:
     if not firebase_admin._apps:
-        return firebase_admin.initialize_app(options={"projectId": project_id})
+        # httpTimeout: firebase-admin waits 120 s by default; a slow network must not hold requests that long.
+        return firebase_admin.initialize_app(options={"projectId": project_id, "httpTimeout": 10})
     return firebase_admin.get_app()
 
 

@@ -5,12 +5,17 @@ custom claims that only this backend sets, so a client cannot elevate itself. Au
 enforced here and again in each module — never only at the gateway.
 """
 
+import logging
+import threading
+import time
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Protocol
 
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+
+logger = logging.getLogger(__name__)
 
 
 class Role(StrEnum):
@@ -40,17 +45,53 @@ class TokenVerifier(Protocol):
 
 
 class FirebaseTokenVerifier:
-    """Verifies Firebase ID tokens with firebase-admin (signature, expiry, audience, revocation)."""
+    """Verifies Firebase ID tokens with firebase-admin (signature, expiry, audience, revocation).
 
-    def __init__(self, project_id: str) -> None:
+    The signature is checked locally on every request. The revocation / disabled-account check needs a
+    network call to Firebase, so its answer is cached per user for [revocation_ttl_seconds]: a revoked
+    session or disabled account stops working within that window instead of costing a round trip
+    on every request (a dashboard fires several requests at once).
+    """
+
+    def __init__(self, project_id: str, revocation_ttl_seconds: float = 300) -> None:
         from app.core.firebase import ensure_firebase_app
 
         ensure_firebase_app(project_id)
+        self._ttl = revocation_ttl_seconds
+        self._lock = threading.Lock()
+        # uid -> (checked_at monotonic, tokens_valid_after epoch seconds, disabled)
+        self._users: dict[str, tuple[float, float, bool]] = {}
 
     def verify(self, id_token: str) -> dict:
         from firebase_admin import auth
 
-        return auth.verify_id_token(id_token, check_revoked=True)
+        claims = auth.verify_id_token(id_token, check_revoked=False)
+        valid_after, disabled = self._revocation_state(claims["uid"])
+        if disabled:
+            raise auth.UserDisabledError("User is disabled")
+        if claims.get("iat", 0) < valid_after:
+            raise auth.RevokedIdTokenError("Token has been revoked")
+        return claims
+
+    def _revocation_state(self, uid: str) -> tuple[float, bool]:
+        from firebase_admin import auth
+
+        now = time.monotonic()
+        with self._lock:
+            cached = self._users.get(uid)
+        if cached and now - cached[0] < self._ttl:
+            return cached[1], cached[2]
+        try:
+            user = auth.get_user(uid)
+        except auth.UserNotFoundError:
+            raise
+        except Exception:  # noqa: BLE001 - Firebase unreachable: the signature was still verified locally
+            logger.warning("Revocation check unavailable; using last known state")
+            return (cached[1], cached[2]) if cached else (0.0, False)
+        valid_after = (user.tokens_valid_after_timestamp or 0) / 1000
+        with self._lock:
+            self._users[uid] = (now, valid_after, user.disabled)
+        return valid_after, user.disabled
 
 
 _bearer = HTTPBearer(auto_error=False)

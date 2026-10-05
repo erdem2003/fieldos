@@ -10,6 +10,7 @@ import com.fieldos.core.workorders.WorkOrderFilter
 import com.fieldos.core.workorders.WorkOrderSummary
 import com.fieldos.core.workorders.WorkOrdersApi
 import com.fieldos.core.workorders.slaState
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -111,7 +112,8 @@ class WorkOrderListViewModel(
                     } else result.items
                     state.update { it.copy(items = items, pageIndex = page, hasNext = result.nextCursor != null, loading = false) }
                 }
-                .onFailure { e -> state.update { it.copy(loading = false, error = e.messageRes()) } }
+                // A newer load cancelled this one (e.g. a live update): not an error.
+                .onFailure { e -> if (e is CancellationException) throw e; state.update { it.copy(loading = false, error = e.messageRes()) } }
         }
     }
 }

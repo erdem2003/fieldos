@@ -78,7 +78,7 @@ fun WorkOrderListScreen(viewModel: WorkOrderListViewModel, onOpen: (String) -> U
             Row(Modifier.fillMaxWidth().padding(horizontal = FosTheme.space.s20, vertical = FosTheme.space.s12), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 val first = state.pageIndex * 25 + 1
                 Text(
-                    if (state.items.isEmpty()) "" else stringResource(Res.string.wo_page, first, first + state.items.size - 1),
+                    if (state.visible.isEmpty()) "" else stringResource(Res.string.wo_page, first, first + state.visible.size - 1),
                     style = FosTheme.typography.bodySmall, color = FosTheme.colors.textTertiary,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
@@ -142,7 +142,7 @@ private val ColRegion = 110.dp
 private val ColPriority = 100.dp
 private val ColTeam = 120.dp
 private val ColStatus = 130.dp
-private val ColSla = 130.dp
+private val ColSla = 170.dp
 
 @Composable
 private fun HeaderRow() {

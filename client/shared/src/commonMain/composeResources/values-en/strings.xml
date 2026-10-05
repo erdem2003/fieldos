@@ -506,4 +506,5 @@
     <string name="ntf_pref_returned_hint">When your job is sent back, cancelled or approved.</string>
     <string name="ntf_channel_work">Jobs</string>
     <string name="ntf_channel_critical">Critical jobs and SLA</string>
+    <string name="auth_have_invite">Have an invite code?</string>
 </resources>

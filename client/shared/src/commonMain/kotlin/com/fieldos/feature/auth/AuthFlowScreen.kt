@@ -106,6 +106,7 @@ private fun ColumnScope.Login(state: AuthUiState, vm: AuthFlowViewModel, mobile:
     } else {
         FosDivider()
         LinkRow(Res.string.auth_no_account, Res.string.auth_create_company_account) { vm.navigate(AuthScreen.RegisterAccount) }
+        LinkRow(Res.string.auth_have_invite, Res.string.auth_join_with_code) { vm.navigate(AuthScreen.JoinInvite) }
     }
 }
 

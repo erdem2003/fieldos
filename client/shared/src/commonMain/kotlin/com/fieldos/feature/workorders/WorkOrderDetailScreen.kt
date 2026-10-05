@@ -102,6 +102,7 @@ fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Uni
             Column(Modifier.width(360.dp), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s16)) {
                 Section(Res.string.wo_sla, overline = true) {
                     if (!wo.status.isTerminal) Text(slaText(wo.slaDueAt, now), style = FosTheme.typography.kpi, color = slaColor(wo.slaDueAt, now))
+                    else Text(wo.status.label(), style = FosTheme.typography.kpi, color = FosTheme.colors.textSecondary)
                     KeyValue(stringResource(Res.string.wo_target), wo.slaDueAt.ddMMhhmm())
                 }
                 Section(Res.string.wo_assignment, overline = true) {

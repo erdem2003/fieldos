@@ -512,4 +512,5 @@
     <string name="ntf_pref_returned_hint">İşin düzeltmeye döndüğünde, iptal edildiğinde veya onaylandığında.</string>
     <string name="ntf_channel_work">Görevler</string>
     <string name="ntf_channel_critical">Kritik görevler ve SLA</string>
+    <string name="auth_have_invite">Davet kodunuz mu var?</string>
 </resources>

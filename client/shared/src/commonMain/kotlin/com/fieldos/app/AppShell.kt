@@ -276,8 +276,8 @@ private fun MobileShell() {
     }
 }
 
+/** Sidebar navigation: always the section's own page (not a detail opened from it earlier). */
 private fun NavHostController.navigateSingleTop(route: String) = navigate(route) {
     launchSingleTop = true
-    popUpTo(graph.startDestinationId) { saveState = true }
-    restoreState = true
+    popUpTo(graph.startDestinationId)
 }

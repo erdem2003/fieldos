@@ -10,6 +10,7 @@ import com.fieldos.core.workforce.WorkforceApi
 import com.fieldos.core.workorders.WorkOrdersApi
 import com.fieldos.feature.workorders.WorkOrderChanges
 import com.fieldos.feature.workorders.messageRes
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -66,7 +67,10 @@ class DashboardViewModel(
                 val data = async { api.dashboard(state.value.period) }
                 val names = async { runCatching { workforce.members().associate { it.uid to it.displayName } }.getOrDefault(state.value.names) }
                 state.update { it.copy(data = data.await(), names = names.await(), loading = false, error = null) }
-            }.onFailure { e -> if (!silent) state.update { it.copy(loading = false, error = e.messageRes()) } }
+            }.onFailure { e ->
+                if (e is CancellationException) throw e // superseded by a newer refresh
+                if (!silent) state.update { it.copy(loading = false, error = e.messageRes()) }
+            }
         }
     }
 
