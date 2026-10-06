@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -260,6 +266,7 @@ private fun Topbar(onNewWorkOrder: () -> Unit, bell: @Composable () -> Unit) {
     }
 }
 
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun MobileShell() {
     var selected by remember { mutableStateOf(MobileDestination.Tasks) }
@@ -280,7 +287,21 @@ private fun MobileShell() {
         Box(Modifier.fillMaxSize().statusBarsPadding()) { LocationRationaleScreen(onAllow = askPermission, onLater = location::decline) }
         return
     }
-    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    // imePadding: the keyboard shrinks the screen instead of pushing it (chat composer, forms).
+    // System back steps out of the innermost open screen instead of leaving the app.
+    val canGoBack = chatOpen || showChats || showNotifications || openTask != null || scannedCode != null
+    BackHandler(enabled = canGoBack) {
+        when {
+            chatOpen -> { chatOpen = false; messages.open(null) }
+            showChats -> showChats = false
+            showNotifications -> showNotifications = false
+            scannedCode != null -> scannedCode = null
+            else -> openTask = null
+        }
+    }
+    // Without the tab bar (open chat) the composer must also clear the system navigation bar.
+    val bottomInsets = if (chatOpen) WindowInsets.ime.union(WindowInsets.navigationBars) else WindowInsets.ime
+    Column(Modifier.fillMaxSize().statusBarsPadding().windowInsetsPadding(bottomInsets)) {
         LocationStrip(sharing, location::setPaused)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val taskId = openTask
@@ -314,7 +335,8 @@ private fun MobileShell() {
                 else -> PlaceholderScreen(stringResource(selected.label))
             }
         }
-        FosMobileTabBar(
+        // A conversation is full screen (Figma: Mobile · Ekip sohbeti).
+        if (!chatOpen) FosMobileTabBar(
             tabs = MobileDestination.entries.map { FosTab(it.icon, stringResource(it.label), it.primary) },
             selectedIndex = selected.ordinal,
             onSelect = { selected = MobileDestination.entries[it] },

@@ -31,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.fieldos.designsystem.icon.FosIcon
 import com.fieldos.designsystem.icon.FosIcons
@@ -173,7 +174,15 @@ fun FosCheckbox(
 
 /** Figma: Form Controls / Segmented Control. */
 @Composable
-fun <T> FosSegmentedControl(options: List<T>, selected: T, onSelect: (T) -> Unit, label: @Composable (T) -> String, modifier: Modifier = Modifier) {
+fun <T> FosSegmentedControl(
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: @Composable (T) -> String,
+    modifier: Modifier = Modifier,
+    /** Segments share the full width equally (e.g. a two-way choice in a form). */
+    fill: Boolean = false,
+) {
     val c = FosTheme.colors
     val shape = RoundedCornerShape(FosTheme.radius.md)
     Row(
@@ -186,7 +195,8 @@ fun <T> FosSegmentedControl(options: List<T>, selected: T, onSelect: (T) -> Unit
                 label(option),
                 style = FosTheme.typography.bodySmall.copy(fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal),
                 color = if (isSelected) c.textBrand else c.textSecondary,
-                modifier = Modifier
+                textAlign = if (fill) TextAlign.Center else null,
+                modifier = (if (fill) Modifier.weight(1f) else Modifier)
                     .background(if (isSelected) c.bgBrandSubtle else c.bgSurface, RoundedCornerShape(FosTheme.radius.sm))
                     .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(option) })
                     .padding(horizontal = FosTheme.space.s12, vertical = FosTheme.space.s4),

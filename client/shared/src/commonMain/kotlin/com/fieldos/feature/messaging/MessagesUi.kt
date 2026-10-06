@@ -107,7 +107,9 @@ fun MessageList(thread: ChatThread, me: String?, hasOlder: Boolean, onOlder: () 
     val messages = thread.messages
     val listState = rememberLazyListState()
     val lastOwn = messages.lastOrNull { it.senderUid == me }?.seq
-    LaunchedEffect(messages.lastOrNull()?.seq) { if (messages.isNotEmpty()) listState.scrollToItem(messages.size + 1) }
+    // Newest message stays in view when one arrives and when the keyboard shrinks the list.
+    val viewport = listState.layoutInfo.viewportSize.height
+    LaunchedEffect(messages.lastOrNull()?.seq, viewport) { if (messages.isNotEmpty()) listState.scrollToItem(messages.size + 1) }
     LazyColumn(
         modifier.background(c.bgCanvas),
         state = listState,

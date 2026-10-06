@@ -404,7 +404,7 @@ fun FaultForm(asset: Asset, busy: Boolean, onDismiss: () -> Unit, onSend: (Strin
             error = if (tried && text.isBlank()) stringResource(Res.string.error_required) else null,
         )
         Text(stringResource(Res.string.asset_fault_urgency).uppercase(), style = FosTheme.typography.overline, color = FosTheme.colors.textTertiary)
-        FosSegmentedControl(listOf(false, true), urgent, { urgent = it }, { stringResource(if (it) Res.string.asset_fault_urgent else Res.string.asset_fault_normal) }, Modifier.fillMaxWidth())
+        FosSegmentedControl(listOf(false, true), urgent, { urgent = it }, { stringResource(if (it) Res.string.asset_fault_urgent else Res.string.asset_fault_normal) }, Modifier.fillMaxWidth(), fill = true)
         Text(stringResource(Res.string.asset_fault_hint), style = FosTheme.typography.caption, color = FosTheme.colors.textTertiary)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
             FosButton(stringResource(Res.string.action_close), onDismiss, Modifier.weight(1f), style = FosButtonStyle.Secondary)
