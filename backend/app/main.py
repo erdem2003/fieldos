@@ -36,6 +36,9 @@ from app.modules.reports.service import ReportService
 from app.modules.settings.api import router as settings_router
 from app.modules.settings.api import set_settings_service
 from app.modules.settings.service import FirebaseAuthAdmin, OrgSettingsCache, SettingsService
+from app.modules.vehicles.api import router as vehicles_router
+from app.modules.vehicles.api import set_vehicle_service
+from app.modules.vehicles.service import VehicleService
 from app.modules.workforce.api import router as workforce_router
 from app.modules.workforce.api import set_workforce_service
 from app.modules.workforce.service import WorkforceService
@@ -59,6 +62,7 @@ def create_app(
     asset_service: AssetService | None = None,
     report_service: ReportService | None = None,
     settings_service: SettingsService | None = None,
+    vehicle_service: VehicleService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -152,6 +156,17 @@ def create_app(
         )
     work_order_service.listeners.append(asset_service.on_work_order)
     set_asset_service(asset_service)
+    if vehicle_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.vehicles.repository import FirestoreVehicleRepository
+        from app.modules.workforce.service import FirestoreWorkforceRepository
+
+        db = firestore_client(settings.firebase_project_id)
+        teams_repo = FirestoreWorkforceRepository(db)
+        vehicle_service = VehicleService(
+            FirestoreVehicleRepository(db), lambda org: {t.id: t.name for t in teams_repo.teams(org)}
+        )
+    set_vehicle_service(vehicle_service)
     if report_service is None:
         from app.core.firebase import firestore_client
         from app.modules.reports.repository import FirestoreReportRepository
@@ -240,6 +255,7 @@ def create_app(
     app.include_router(notifications_router)
     app.include_router(messaging_router)
     app.include_router(assets_router)
+    app.include_router(vehicles_router)
     app.include_router(reports_router)
     app.include_router(settings_router)
     return app

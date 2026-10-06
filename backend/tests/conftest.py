@@ -12,6 +12,7 @@ from app.modules.notifications.service import NotificationService
 from app.modules.organizations.service import OrganizationService
 from app.modules.reports.service import ReportService
 from app.modules.settings.service import OrgSettingsCache, SettingsService
+from app.modules.vehicles.service import VehicleService
 from app.modules.workforce.service import MemberView, WorkforceService
 from app.modules.workorders.service import WorkOrderService
 from tests.fakes import (
@@ -27,6 +28,7 @@ from tests.fakes import (
     InMemoryOrganizationRepository,
     InMemoryReportRepository,
     InMemorySettingsRepository,
+    InMemoryVehicleRepository,
     InMemoryWorkforceRepository,
     InMemoryWorkOrderRepository,
 )
@@ -174,6 +176,9 @@ def app(
         organization_service=OrganizationService(repo, claims),
         work_order_service=work_orders,
         asset_service=AssetService(InMemoryAssetRepository(wo_repo), work_orders),
+        vehicle_service=VehicleService(
+            InMemoryVehicleRepository(), lambda org: {t.id: t.name for t in wf_repo.teams(org)}
+        ),
         report_service=ReportService(InMemoryReportRepository(wo_repo), wf_repo),
         settings_service=SettingsService(
             settings_repo, auth_admin, cache=OrgSettingsCache(settings_repo, ttl_seconds=0)

@@ -131,6 +131,11 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Web: Ayarlar with four sections; photos replace initials in employees, teams and chat. Language (Türkçe / English / device) and theme (light / dark / system) are stored on the device; changing language rebuilds the UI and returns to Settings
 - Mobile: Profil tab (photo, name, phone, language, theme, notification preferences, sign out)
 
+## Vehicles (branch `feature/work-orders`)
+- Figma page **Araçlar** approved (2026-10-06): web list and new / edit vehicle dialog
+- Backend `modules/vehicles`: fleet register, one team per vehicle, inspection / insurance / service dates; the nearest date flags the vehicle 30 days ahead or when overdue. No live vehicle tracking and no mileage log (MVP decision)
+- Web: Araçlar list (tabs, search, team / status / type filters); clicking a row opens the same dialog for editing
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
@@ -146,8 +151,9 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Messages: text only (photos come with Storage); no web sidebar unread count; supervisors only get message pushes in chats they took part in
 - Presence uses the organization time zone on the server; the client shows times in fixed UTC+3
 - Team leaders are not yet restricted to their own team (needs teams)
+- Vehicles: no mobile view (technicians do not see their team's vehicle yet); date warnings are not pushed as notifications
 - Settings: iOS photo picker not implemented; map markers still show initials; push texts ignore the chosen app language
 
 ## Next
-1. Remaining web pages (Vehicles, AI assistant) — design first (MapLibre) and dashboard
+1. Remaining web page (AI assistant) — design first (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

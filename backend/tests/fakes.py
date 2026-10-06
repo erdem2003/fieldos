@@ -374,6 +374,26 @@ class InMemoryMessagingRepository:
             self.read[(org_id, conv_id, read.uid)] = read
 
 
+class InMemoryVehicleRepository:
+    def __init__(self) -> None:
+        self.items: dict[tuple[str, str], object] = {}
+
+    def list(self, org_id):
+        import copy
+
+        return [copy.deepcopy(v) for (o, _), v in self.items.items() if o == org_id]
+
+    def get(self, org_id, vehicle_id):
+        import copy
+
+        return copy.deepcopy(self.items.get((org_id, vehicle_id)))
+
+    def save(self, vehicle):
+        import copy
+
+        self.items[(vehicle.organization_id, vehicle.id)] = copy.deepcopy(vehicle)
+
+
 class InMemoryAssetRepository:
     def __init__(self, wo_repo) -> None:
         self.items: dict[tuple[str, str], object] = {}

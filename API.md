@@ -59,6 +59,12 @@ Who is notified: assignees on assignment; company admins / operations managers /
 | POST | `/v1/assets/{id}/faults` | as list | `{description, urgent}` — field fault report: unassigned work order (CRITICAL if urgent, else MEDIUM) for the asset; the asset turns `faulty` |
 | GET / PUT | `/v1/asset-categories` | read: as list; write: admin, operations manager | Organization category list |
 
+### Vehicles
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/vehicles` | admin, operations manager, team leader, technician | Every vehicle with `team_name` and the nearest of inspection / insurance / next service: `next_due_kind` (`inspection` / `insurance` / `service`), `next_due_at`, `due` (`ok` / `due` within 30 days / `overdue` / `none`; inactive vehicles are never flagged). Clients filter and search |
+| POST / PUT | `/v1/vehicles`, `/v1/vehicles/{id}` | admin, operations manager | `plate` (normalized, e.g. `34fos101` → `34 FOS 101`; unique per organization, 409 otherwise), `type` (`van` / `light_commercial` / `pickup` / `crane_truck` / `car` / `other`), `status` (`active` / `in_service` / `faulty` / `inactive`), `make_model`, `year`, `team_id` (a team of the organization or null), `inspection_until`, `insurance_until`, `last_service_at`, `next_service_at` (`yyyy-MM-dd`) |
+
 ### Messages
 | Method | Path | Auth | Description |
 |---|---|---|---|
