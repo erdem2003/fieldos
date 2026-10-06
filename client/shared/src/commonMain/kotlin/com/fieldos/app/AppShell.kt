@@ -54,6 +54,8 @@ import com.fieldos.designsystem.theme.FosTheme
 import com.fieldos.feature.gallery.ComponentGalleryScreen
 import com.fieldos.feature.placeholder.PlaceholderScreen
 import com.fieldos.feature.approvals.ApprovalsScreen
+import com.fieldos.feature.reports.ReportsScreen
+import com.fieldos.feature.reports.ReportsViewModel
 import com.fieldos.feature.assets.AssetDetailScreen
 import com.fieldos.feature.assets.AssetDetailViewModel
 import com.fieldos.feature.assets.AssetsScreen
@@ -160,6 +162,7 @@ private fun WebShell(compactSidebar: Boolean) {
                                 onAllTeams = { nav.navigateSingleTop(WebDestination.Teams.name) },
                                 onAllPending = { nav.navigateSingleTop(WebDestination.Approvals.name) },
                             )
+                            WebDestination.Reports -> ReportsScreen(koinViewModel<ReportsViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Assets -> AssetsScreen(koinViewModel<AssetsViewModel>()) { nav.navigate("assets/$it") }
                             WebDestination.Messages -> MessagesScreen(koinViewModel<MessagesViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Approvals -> ApprovalsScreen(koinViewModel<ApprovalsViewModel>()) { nav.navigate("workorders/$it") }

@@ -30,6 +30,9 @@ from app.modules.notifications.service import FcmPush, NotificationService
 from app.modules.organizations.api import router as organizations_router
 from app.modules.organizations.api import set_organization_service
 from app.modules.organizations.service import FirebaseClaimsWriter, OrganizationService
+from app.modules.reports.api import router as reports_router
+from app.modules.reports.api import set_report_service
+from app.modules.reports.service import ReportService
 from app.modules.workforce.api import router as workforce_router
 from app.modules.workforce.api import set_workforce_service
 from app.modules.workforce.service import WorkforceService
@@ -51,6 +54,7 @@ def create_app(
     notification_service: NotificationService | None = None,
     messaging_service: MessagingService | None = None,
     asset_service: AssetService | None = None,
+    report_service: ReportService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -143,6 +147,14 @@ def create_app(
         )
     work_order_service.listeners.append(asset_service.on_work_order)
     set_asset_service(asset_service)
+    if report_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.reports.repository import FirestoreReportRepository
+        from app.modules.workforce.service import FirestoreWorkforceRepository
+
+        db = firestore_client(settings.firebase_project_id)
+        report_service = ReportService(FirestoreReportRepository(db), FirestoreWorkforceRepository(db))
+    set_report_service(report_service)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -208,4 +220,5 @@ def create_app(
     app.include_router(notifications_router)
     app.include_router(messaging_router)
     app.include_router(assets_router)
+    app.include_router(reports_router)
     return app

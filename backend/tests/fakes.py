@@ -407,3 +407,25 @@ class InMemoryAssetRepository:
 
     def set_categories(self, org_id, categories):
         self.cats[org_id] = list(categories)
+
+
+class InMemoryReportRepository:
+    def __init__(self, wo_repo) -> None:
+        self.wo = wo_repo
+
+    def _all(self, org_id):
+        return [w for (o, _), w in self.wo.items.items() if o == org_id]
+
+    def created_between(self, org_id, start, end, limit):
+        return [w for w in self._all(org_id) if start <= w.created_at < end][:limit]
+
+    def completed_between(self, org_id, start, end, limit):
+        return [w for w in self._all(org_id) if w.completed_at and start <= w.completed_at < end][:limit]
+
+    def open_work(self, org_id, limit):
+        from app.modules.workorders.domain import WorkOrderStatus as S
+
+        return [w for w in self._all(org_id) if w.status not in (S.COMPLETED, S.CANCELLED)][:limit]
+
+    def asset_names(self, org_id):
+        return {}

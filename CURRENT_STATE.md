@@ -120,6 +120,11 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Web: Ekipman list (tabs, search, filters), detail (history, maintenance, QR + print), add/edit, categories; work order wizard can link an asset. QR rendering and label printing use qrcode-generator (fieldos-qr.js)
 - Mobile: Tara tab opens Google's code scanner (Play services, no camera permission), manual code entry, asset screen with “Arıza bildir”
 
+## Reports (branch `feature/work-orders`)
+- Figma page **Raporlar** approved (2026-10-06)
+- Backend `modules/reports`: `/v1/reports` computed from work orders created / completed in the range plus open work; previous-period comparison
+- Web: period (this week / this month / last 30 days / custom), team and region filters, KPI cards, daily chart, team and employee performance, category and asset distribution, overdue list; every table downloads as CSV (UTF-8 BOM, `;` for Excel); “Yazdır / PDF” opens a printable HTML report
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
@@ -130,11 +135,12 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Map: Android/iOS show a notice instead of a map (technician map not designed yet); wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
 - Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
 - Workforce: “Call” action waits for phone numbers; team deletion not offered
+- Reports: computed on request (fine for MVP volumes; cap 5000 work orders per query); no scheduled e-mail reports
 - Assets: dashboard does not show maintenance due yet; no asset photos/documents; iOS has manual code entry only (no scanner); asset location is not on the map
 - Messages: text only (photos come with Storage); tapping a message push opens the app, not the chat; no web sidebar unread count; supervisors only get message pushes in chats they took part in
 - Presence uses the organization time zone on the server; the client shows times in fixed UTC+3
 - Team leaders are not yet restricted to their own team (needs teams)
 
 ## Next
-1. Remaining web pages (Vehicles, AI assistant, Reports, Settings) — design first (MapLibre) and dashboard
+1. Remaining web pages (Vehicles, AI assistant, Settings) — design first (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

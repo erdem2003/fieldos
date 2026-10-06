@@ -44,6 +44,11 @@ Work orders store `acceptedAt` (first acceptance) and `completedAt` for these me
 
 Who is notified: assignees on assignment; company admins / operations managers / the work order team's leader on `blocked`, `pending_review`, `critical_unassigned` (critical work order created without a team) and SLA alerts; assignees on SLA alerts, `returned` (sent back from review), `cancelled` and `approved`. The actor is never notified about their own action. The SLA check runs every `FIELDOS_SLA_CHECK_SECONDS` (default 60) and alerts once 30 min before and once when missed. Notifications expire after 30 days (Firestore TTL). Multi-instance deployments set `FIELDOS_REDIS_URL` (e.g. Upstash) so stream events reach every instance.
 
+### Reports
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/reports?from=yyyy-MM-dd&to=yyyy-MM-dd&team_id=&region=` | admin, operations manager, team leader | Inclusive days in the organization's time zone (max 366). `summary` and `previous` (same-length period before): `opened`, `completed`, `sla_met_pct` (completed on or before the SLA), `avg_response_minutes` (created → accepted), `avg_completion_minutes` (accepted → completed); `daily` [{date, opened, completed}]; `teams` / `people` [{id, name, completed, sla_met_pct, avg_completion_minutes, blocked (teams: open work blocked now)}]; `categories`, `assets` (work orders per asset excluding maintenance, top 10); `overdue` (open work past its SLA). Computed on request from work orders |
+
 ### Assets
 | Method | Path | Auth | Description |
 |---|---|---|---|

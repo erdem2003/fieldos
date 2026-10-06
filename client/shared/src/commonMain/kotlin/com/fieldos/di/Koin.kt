@@ -32,6 +32,9 @@ import com.fieldos.feature.dashboard.DashboardViewModel
 import com.fieldos.feature.approvals.ApprovalsViewModel
 import com.fieldos.core.messaging.HttpMessagingApi
 import com.fieldos.core.assets.AssetsApi
+import com.fieldos.core.reports.HttpReportsApi
+import com.fieldos.core.reports.ReportsApi
+import com.fieldos.feature.reports.ReportsViewModel
 import com.fieldos.core.assets.HttpAssetsApi
 import com.fieldos.feature.assets.AssetDetailViewModel
 import com.fieldos.feature.assets.AssetsViewModel
@@ -86,6 +89,8 @@ val coreModule = module {
     viewModel { ApprovalsViewModel(get(), get(), get()) }
     single<MessagingApi> { HttpMessagingApi(get()) }
     single<AssetsApi> { HttpAssetsApi(get()) }
+    single<ReportsApi> { HttpReportsApi(get()) }
+    viewModel { ReportsViewModel(get(), get(), today = { com.fieldos.feature.assets.today() }) }
     viewModel { AssetsViewModel(get(), get()) }
     viewModel { (idOrCode: String, byCode: Boolean) -> AssetDetailViewModel(idOrCode, byCode, get(), get()) }
     viewModel { MessagesViewModel(get(), get<LiveUpdates>().messageHints, get(), me = { (get<SessionManager>().session.value as? SessionState.Ready)?.me?.uid }) }
