@@ -28,7 +28,7 @@ All endpoints except `/healthz` require `Authorization: Bearer <Firebase ID toke
 ### Dashboard
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/v1/dashboard?period=today\|7d\|30d` | `company_admin`, `operations_manager`, `team_leader` | `user_name`; KPIs `open`, `sla_risk` (+`sla_risk_critical`, due within 2 h), `completed` (period) and `completed_today`, `avg_response_minutes` (created → first accepted), `teams_in_field` / `teams_total` / `teams_available`; `teams` cards (least loaded first: `state`, `current` job, `done_today` / `planned_today`); `pending` decisions (`unassigned` with `suggested_team` — least loaded staffed team in the same region —, `blocked` with the team's reason, `rejected` (team suggestion excludes the team that rejected), `review` with the completion note), most urgent first, max 6. Work refs carry `team_id` |
+| GET | `/v1/dashboard?period=today\|7d\|30d` | `company_admin`, `operations_manager`, `team_leader` | `user_name`; KPIs `open`, `sla_risk` (+`sla_risk_critical`, due within 2 h), `completed` (period) and `completed_today`, `avg_response_minutes` (created → first accepted), `teams_in_field` / `teams_total` / `teams_available`; `teams` cards (least loaded first: `state`, `current` job, `done_today` / `planned_today`); `pending` decisions (`unassigned` with `suggested_team` — least loaded staffed team in the same region —, `blocked` with the team's reason, `rejected` (team suggestion excludes the team that rejected), `review` with the completion note), most urgent first, max 6. Work refs carry `team_id`; `upkeep` {assets_overdue, assets_due (14 days), vehicles_overdue, vehicles_due (30 days)} for the "Bakım ve belgeler" card |
 | GET | `/v1/approvals` | `company_admin`, `operations_manager`, `team_leader` | Every pending decision (same items and order as dashboard `pending`, no limit) plus `counts` (`all`, `review`, `blocked`, `unassigned` — rejected included). Items add `reason_by` (uid), `since` (when the decision started waiting) and, for blocked work, `resume_to` (status it was blocked at) |
 
 Work orders store `acceptedAt` (first acceptance) and `completedAt` for these metrics.
@@ -136,4 +136,4 @@ cd backend
 uv sync
 uv run uvicorn app.main:create_app --factory --port 8077
 uv run pytest
-````upkeep` {assets_overdue, assets_due (14 days), vehicles_overdue, vehicles_due (30 days)} for the "Bakım ve belgeler" card 
+```
