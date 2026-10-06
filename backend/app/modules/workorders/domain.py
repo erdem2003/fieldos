@@ -36,7 +36,8 @@ ALLOWED_TRANSITIONS: dict[WorkOrderStatus, frozenset[WorkOrderStatus]] = {
     S.ON_THE_WAY: frozenset({S.IN_PROGRESS, S.BLOCKED, S.CANCELLED}),
     S.IN_PROGRESS: frozenset({S.PENDING_REVIEW, S.BLOCKED, S.CANCELLED}),
     S.PENDING_REVIEW: frozenset({S.COMPLETED, S.IN_PROGRESS}),
-    S.BLOCKED: frozenset({S.ON_THE_WAY, S.IN_PROGRESS, S.ASSIGNED, S.CANCELLED}),
+    # Resuming returns to the step the work was blocked at (ACCEPTED, ON_THE_WAY or IN_PROGRESS).
+    S.BLOCKED: frozenset({S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS, S.ASSIGNED, S.CANCELLED}),
     S.REJECTED: frozenset({S.ASSIGNED, S.CANCELLED}),
     S.COMPLETED: frozenset(),
     S.CANCELLED: frozenset(),

@@ -29,6 +29,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fieldos.core.location.LiveMember
+import com.fieldos.core.workorders.SlaState
+import com.fieldos.core.workorders.slaState
 import com.fieldos.core.location.MapWorkOrder
 import com.fieldos.core.model.Priority
 import com.fieldos.designsystem.component.*
@@ -221,7 +223,7 @@ private fun memberMarker(m: LiveMember, state: OperationsMapState, now: Instant,
         label = (team ?: m.displayName).initials(), faded = m.stale,
         popupHtml = "<div class=\"fos-pop-title\">${(team ?: m.displayName).html()}</div>" +
             "<div class=\"fos-pop-sub\">${m.displayName.html()}</div>" +
-            (job?.let { "<div class=\"fos-pop-job\">${it.number} · ${it.title.html()}<br><span>${it.status.label().html()} · SLA ${slaText(it.slaDueAt, now).html()}</span></div>" } ?: "") +
+            (job?.let { "<div class=\"fos-pop-job\">${it.number} · ${it.title.html()}<br><span${if (slaState(it.slaDueAt - now) == SlaState.Ok) "" else " class=\"late\""}>${it.status.label().html()} · SLA ${slaText(it.slaDueAt, now).html()}</span></div>" } ?: "") +
             "<div class=\"fos-pop-meta\">${status.html()} · ${seen.html()}</div>" +
             (job?.let { "<button data-open=\"wo:${it.id}\">${openLabel.html()} →</button>" } ?: ""),
     )

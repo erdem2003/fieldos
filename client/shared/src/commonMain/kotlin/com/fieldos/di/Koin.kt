@@ -29,6 +29,7 @@ import com.fieldos.core.realtime.LiveUpdates
 import com.fieldos.feature.notifications.NotificationsViewModel
 import com.fieldos.core.dashboard.HttpDashboardApi
 import com.fieldos.feature.dashboard.DashboardViewModel
+import com.fieldos.feature.approvals.ApprovalsViewModel
 import com.fieldos.core.workforce.WorkforceApi
 import com.fieldos.feature.workforce.EmployeeDetailViewModel
 import com.fieldos.feature.workforce.EmployeesViewModel
@@ -74,6 +75,7 @@ val coreModule = module {
     single { PushRegistration(get(), get()) }
     viewModel { NotificationsViewModel(get(), get()) }
     viewModel { DashboardViewModel(get(), get(), get(), get()) }
+    viewModel { ApprovalsViewModel(get(), get(), get()) }
     viewModel { TeamsViewModel(get(), get(), get(), get()) }
     viewModel { (id: String) -> TeamDetailViewModel(id, get(), get(), get(), get()) }
     viewModel { EmployeesViewModel(get(), get(), get()) }

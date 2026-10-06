@@ -14,11 +14,20 @@ from zoneinfo import ZoneInfo
 
 from app.core.security import Principal, Role
 from app.modules.workforce.service import Team, WorkforceRepository
-from app.modules.workorders.domain import Priority, WorkOrder, WorkOrderStatus
+from app.modules.workorders.domain import Priority, WorkOrder, WorkOrderEvent, WorkOrderStatus
 
 S = WorkOrderStatus
 VIEWER_ROLES = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER, Role.TEAM_LEADER})
-OPEN_STATUSES = (S.CREATED, S.ASSIGNED, S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS, S.BLOCKED, S.PENDING_REVIEW)
+OPEN_STATUSES = (
+    S.CREATED,
+    S.ASSIGNED,
+    S.ACCEPTED,
+    S.ON_THE_WAY,
+    S.IN_PROGRESS,
+    S.BLOCKED,
+    S.PENDING_REVIEW,
+    S.REJECTED,
+)
 ACTIVE_STATUSES = frozenset({S.ASSIGNED, S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS, S.BLOCKED})
 FIELD_STATUSES = frozenset({S.ON_THE_WAY, S.IN_PROGRESS})
 SLA_RISK_WINDOW = timedelta(hours=2)
@@ -40,7 +49,7 @@ class DashboardRepository(Protocol):
     def open_work(self, org_id: str, limit: int) -> list[WorkOrder]: ...
     def completed_since(self, org_id: str, since: datetime) -> list[WorkOrder]: ...
     def accepted_since(self, org_id: str, since: datetime) -> list[WorkOrder]: ...
-    def last_reason(self, org_id: str, wo_id: str) -> str | None: ...
+    def last_event(self, org_id: str, wo_id: str) -> WorkOrderEvent | None: ...
 
 
 class FirestoreDashboardRepository:
@@ -74,7 +83,7 @@ class FirestoreDashboardRepository:
         query = self._col(org_id).where(filter=FieldFilter("acceptedAt", ">=", since))
         return [_from_doc(d.id, d.to_dict()) for d in query.stream()]
 
-    def last_reason(self, org_id: str, wo_id: str) -> str | None:
+    def last_event(self, org_id: str, wo_id: str) -> WorkOrderEvent | None:
         from google.cloud import firestore
 
         events = (
@@ -85,8 +94,18 @@ class FirestoreDashboardRepository:
             .limit(1)
             .stream()
         )
-        for e in events:
-            return e.to_dict().get("reason")
+        for d in events:
+            e = d.to_dict()
+            return WorkOrderEvent(
+                work_order_id=wo_id,
+                organization_id=org_id,
+                type=e.get("type", ""),
+                actor_uid=e.get("actorUid", ""),
+                at=e["at"],
+                from_status=WorkOrderStatus(e["fromStatus"]) if e.get("fromStatus") else None,
+                to_status=WorkOrderStatus(e["toStatus"]) if e.get("toStatus") else None,
+                reason=e.get("reason"),
+            )
         return None
 
 
@@ -101,10 +120,21 @@ class TeamCard:
 
 @dataclass
 class PendingItem:
-    kind: str  # unassigned | blocked | review
+    kind: str  # unassigned | rejected | blocked | review
     work_order: WorkOrder
-    reason: str | None = None
+    reason: str | None = None  # block / reject reason, or the technician's note on review
     suggested_team: Team | None = None
+    reason_by: str | None = None  # uid who blocked / rejected / sent for review
+    since: datetime | None = None  # when the decision started waiting
+    resume_to: WorkOrderStatus | None = None  # blocked: the step to continue from
+
+
+@dataclass
+class Approvals:
+    """Figma: Onay bekleyenler. Every open decision, most urgent first."""
+
+    items: list[PendingItem]
+    counts: dict[str, int]
 
 
 @dataclass
@@ -179,6 +209,17 @@ class DashboardService:
             pending=self._pending(org_id, open_work, teams),
         )
 
+    def approvals(self, principal: Principal) -> Approvals:
+        org_id = principal.require_organization()
+        if principal.role not in VIEWER_ROLES:
+            raise DashboardError("forbidden", "Role cannot review decisions")
+        open_work = self.repo.open_work(org_id, MAX_OPEN)
+        items = self._pending(org_id, open_work, self._teams(org_id, open_work), limit=None)
+        counts = {"all": len(items), "review": 0, "blocked": 0, "unassigned": 0}
+        for i in items:
+            counts["unassigned" if i.kind == "rejected" else i.kind] += 1
+        return Approvals(items, counts)
+
     def _teams(self, org_id: str, open_work: list[WorkOrder]) -> list[Team]:
         load: dict[str, int] = {}
         for w in open_work:
@@ -206,13 +247,15 @@ class DashboardService:
         done = sum(1 for w in done_today if w.team_id == team.id)
         return TeamCard(team, state, current, done, done + len(mine))
 
-    def _pending(self, org_id: str, open_work: list[WorkOrder], teams: list[Team]) -> list[PendingItem]:
+    def _pending(
+        self, org_id: str, open_work: list[WorkOrder], teams: list[Team], limit: int | None = MAX_PENDING
+    ) -> list[PendingItem]:
         """Decisions waiting for a supervisor, most urgent first (Figma: “Senden bekleyenler”)."""
 
         def urgency(w: WorkOrder):
             return (_PRIORITY_ORDER[w.priority], w.sla_due_at)
 
-        unassigned = sorted((w for w in open_work if w.status == S.CREATED), key=urgency)
+        unassigned = sorted((w for w in open_work if w.status in (S.CREATED, S.REJECTED)), key=urgency)
         blocked = sorted((w for w in open_work if w.status == S.BLOCKED), key=urgency)
         review = sorted((w for w in open_work if w.status == S.PENDING_REVIEW), key=lambda w: w.updated_at)
         urgent = [w for w in unassigned if w.priority in (Priority.CRITICAL, Priority.HIGH)]
@@ -220,13 +263,26 @@ class DashboardService:
 
         items: list[PendingItem] = []
         for w in urgent + blocked + review + rest:
-            if len(items) >= MAX_PENDING:
+            if limit is not None and len(items) >= limit:
                 break
             if w.status == S.CREATED:
-                items.append(PendingItem("unassigned", w, suggested_team=self._suggest(w, teams)))
-            else:
-                kind = "blocked" if w.status == S.BLOCKED else "review"
-                items.append(PendingItem(kind, w, reason=self.repo.last_reason(org_id, w.id)))
+                suggested = self._suggest(w, teams)
+                items.append(PendingItem("unassigned", w, suggested_team=suggested, since=w.created_at))
+                continue
+            event = self.repo.last_event(org_id, w.id)
+            item = PendingItem(
+                {S.REJECTED: "rejected", S.BLOCKED: "blocked"}.get(w.status, "review"),
+                w,
+                reason=event.reason if event else None,
+                reason_by=event.actor_uid if event else None,
+                since=event.at if event else w.updated_at,
+            )
+            if w.status == S.REJECTED:
+                # The team that turned the job down is not suggested again.
+                item.suggested_team = self._suggest(w, [t for t in teams if t.id != w.team_id])
+            elif w.status == S.BLOCKED and event and event.to_status == S.BLOCKED:
+                item.resume_to = event.from_status
+            items.append(item)
         return items
 
     @staticmethod

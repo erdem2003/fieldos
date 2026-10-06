@@ -104,6 +104,11 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Backend `modules/notifications`: event fan-out from work order changes, SLA check loop, preferences, devices, FCM push (`work` / `work_critical` channels), 30-day TTL; `core/realtime` broker (in-memory or Redis) and `/v1/stream` SSE. 82 backend tests
 - Client: `LiveUpdates` keeps an SSE connection and feeds the existing refresh signals (lists, dashboard, map); bell with unread count + panel on web, notification screen on mobile, preferences dialog; Android FCM service and token registration (removed on sign-out)
 
+## Approvals (branch `feature/work-orders`)
+- Figma page **Onay bekleyenler** approved (2026-10-05): review, blocked, unassigned / rejected, send-back dialog, empty state
+- Backend: `GET /v1/approvals` (dashboard module); rejected work now counts as open and shows up as a decision; blocked work resumes at the step it stopped (BLOCKED → ACCEPTED allowed); sending back from review needs a note
+- Web: decision list with tabs + detail (facts, note, history, team picker with the server's suggestion first); dashboard “Tümünü gör” links here
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
@@ -118,5 +123,5 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Team leaders are not yet restricted to their own team (needs teams)
 
 ## Next
-1. Remaining web pages (Approvals, Messages, Assets, Vehicles, AI assistant, Reports, Settings) — design first (MapLibre) and dashboard
+1. Remaining web pages (Messages, Assets, Vehicles, AI assistant, Reports, Settings) — design first (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

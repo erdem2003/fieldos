@@ -160,7 +160,7 @@ private fun PersonRow(member: Member?) {
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun HistoryRow(e: WorkOrderEvent, actor: Member?) {
+internal fun HistoryRow(e: WorkOrderEvent, actor: Member?) {
     val name = actor?.displayName ?: stringResource(Res.string.someone)
     val text = when {
         e.type == "created" -> stringResource(Res.string.event_created, name)

@@ -94,3 +94,51 @@ def test_accept_and_complete_timestamps(client, wo_repo):
     stored = wo_repo.items[("org-a", wo["id"])]
     assert stored.accepted_at is not None and stored.completed_at is None
     assert datetime.now(UTC) - stored.accepted_at < timedelta(minutes=1)
+
+
+def test_approvals_lists_every_decision_with_context(client):
+    east = _team(client, "Ataşehir Sayaç", "Kadıköy", ["u-tech-a"])
+    west = _team(client, "Kadıköy Bakım", "Kadıköy", ["u-tech-a2"])
+
+    review = _wo(client, "Kablo arızası", "HIGH", west["id"], ["u-tech-a2"])
+    for to in ("ACCEPTED", "ON_THE_WAY", "IN_PROGRESS"):
+        _move(client, review["id"], to, who="tech-a2")
+    _move(client, review["id"], "PENDING_REVIEW", who="tech-a2", reason="Sigorta değişti")
+    blocked = _wo(client, "Trafo", "CRITICAL", west["id"], ["u-tech-a2"])
+    _move(client, blocked["id"], "ACCEPTED", who="tech-a2")
+    _move(client, blocked["id"], "ON_THE_WAY", who="tech-a2")
+    _move(client, blocked["id"], "BLOCKED", who="tech-a2", reason="Parça yok")
+    rejected = _wo(client, "Sayaç değişimi", "MEDIUM", east["id"], ["u-tech-a"])
+    _move(client, rejected["id"], "REJECTED", reason="Bölge dışı")
+    unassigned = _wo(client, "Kesinti", "LOW")
+
+    r = client.get("/v1/approvals", headers=auth("ops-a"))
+    assert r.status_code == 200, r.text
+    a = r.json()
+    assert a["counts"] == {"all": 4, "review": 1, "blocked": 1, "unassigned": 2}
+    by_id = {i["work_order"]["id"]: i for i in a["items"]}
+    assert by_id[review["id"]]["kind"] == "review" and by_id[review["id"]]["reason"] == "Sigorta değişti"
+    assert by_id[review["id"]]["reason_by"] == "u-tech-a2" and by_id[review["id"]]["since"]
+    assert (by_id[blocked["id"]]["kind"], by_id[blocked["id"]]["resume_to"]) == ("blocked", "ON_THE_WAY")
+    rej = by_id[rejected["id"]]
+    assert (rej["kind"], rej["reason"]) == ("rejected", "Bölge dışı")
+    assert rej["suggested_team"]["name"] == "Kadıköy Bakım"  # the team that rejected is not suggested
+    assert by_id[unassigned["id"]]["kind"] == "unassigned"
+    # Most urgent first: unassigned/rejected critical-high, then blocked, then review, then the rest.
+    assert [i["kind"] for i in a["items"]] == ["blocked", "review", "rejected", "unassigned"]
+
+    assert client.get("/v1/approvals", headers=auth("tech-a")).status_code == 403
+
+
+def test_blocked_work_resumes_where_it_stopped_and_send_back_needs_a_note(client):
+    wo = _wo(client, "Pano", "HIGH", None, ["u-tech-a"])
+    _move(client, wo["id"], "ACCEPTED")
+    _move(client, wo["id"], "BLOCKED", reason="Bina kapalı")
+    _move(client, wo["id"], "ACCEPTED", who="ops-a")
+    for to in ("ON_THE_WAY", "IN_PROGRESS", "PENDING_REVIEW"):
+        _move(client, wo["id"], to)
+    r = client.post(
+        f"/v1/work-orders/{wo['id']}/transitions", json={"to": "IN_PROGRESS"}, headers=auth("ops-a")
+    )
+    assert r.status_code == 422
+    _move(client, wo["id"], "IN_PROGRESS", who="ops-a", reason="Fotoğraf eksik")

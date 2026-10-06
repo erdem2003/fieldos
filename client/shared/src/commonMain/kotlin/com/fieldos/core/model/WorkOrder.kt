@@ -26,7 +26,7 @@ enum class WorkOrderStatus {
             ON_THE_WAY to setOf(IN_PROGRESS, BLOCKED, CANCELLED),
             IN_PROGRESS to setOf(PENDING_REVIEW, BLOCKED, CANCELLED),
             PENDING_REVIEW to setOf(COMPLETED, IN_PROGRESS),
-            BLOCKED to setOf(ON_THE_WAY, IN_PROGRESS, ASSIGNED, CANCELLED),
+            BLOCKED to setOf(ACCEPTED, ON_THE_WAY, IN_PROGRESS, ASSIGNED, CANCELLED),
             REJECTED to setOf(ASSIGNED, CANCELLED),
             COMPLETED to emptySet(),
             CANCELLED to emptySet(),

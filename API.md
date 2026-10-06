@@ -23,12 +23,13 @@ All endpoints except `/healthz` require `Authorization: Bearer <Firebase ID toke
 | GET | `/v1/work-orders/{id}` | as above | Single work order (404 if not visible) |
 | GET | `/v1/work-orders/{id}/history` | as above | Status / assignment events (audit trail) |
 | POST | `/v1/work-orders/{id}/assign` | supervisors | `{team_id?, assignee_ids[], expected_version}`; assignees must be organization members; 409 on version mismatch |
-| POST | `/v1/work-orders/{id}/transitions` | technician (own work: ACCEPTED, REJECTED, ON_THE_WAY, IN_PROGRESS, PENDING_REVIEW, BLOCKED) or supervisor | `{to, expected_status?, reason?}`; reason required for REJECTED / BLOCKED / CANCELLED; 409 `invalid_transition` or `conflict` (stale `expected_status` from an offline client) |
+| POST | `/v1/work-orders/{id}/transitions` | technician (own work: ACCEPTED, REJECTED, ON_THE_WAY, IN_PROGRESS, PENDING_REVIEW, BLOCKED) or supervisor | `{to, expected_status?, reason?}`; reason required for REJECTED / BLOCKED / CANCELLED and when sending work back from review (PENDING_REVIEW → IN_PROGRESS); blocked work can resume at ACCEPTED, ON_THE_WAY or IN_PROGRESS; 409 `invalid_transition` or `conflict` (stale `expected_status` from an offline client) |
 
 ### Dashboard
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/v1/dashboard?period=today\|7d\|30d` | `company_admin`, `operations_manager`, `team_leader` | `user_name`; KPIs `open`, `sla_risk` (+`sla_risk_critical`, due within 2 h), `completed` (period) and `completed_today`, `avg_response_minutes` (created → first accepted), `teams_in_field` / `teams_total` / `teams_available`; `teams` cards (least loaded first: `state`, `current` job, `done_today` / `planned_today`); `pending` decisions (`unassigned` with `suggested_team` — least loaded staffed team in the same region —, `blocked` with the team's reason, `review` with the completion note), most urgent first, max 6 |
+| GET | `/v1/dashboard?period=today\|7d\|30d` | `company_admin`, `operations_manager`, `team_leader` | `user_name`; KPIs `open`, `sla_risk` (+`sla_risk_critical`, due within 2 h), `completed` (period) and `completed_today`, `avg_response_minutes` (created → first accepted), `teams_in_field` / `teams_total` / `teams_available`; `teams` cards (least loaded first: `state`, `current` job, `done_today` / `planned_today`); `pending` decisions (`unassigned` with `suggested_team` — least loaded staffed team in the same region —, `blocked` with the team's reason, `rejected` (team suggestion excludes the team that rejected), `review` with the completion note), most urgent first, max 6. Work refs carry `team_id` |
+| GET | `/v1/approvals` | `company_admin`, `operations_manager`, `team_leader` | Every pending decision (same items and order as dashboard `pending`, no limit) plus `counts` (`all`, `review`, `blocked`, `unassigned` — rejected included). Items add `reason_by` (uid), `since` (when the decision started waiting) and, for blocked work, `resume_to` (status it was blocked at) |
 
 Work orders store `acceptedAt` (first acceptance) and `completedAt` for these metrics.
 

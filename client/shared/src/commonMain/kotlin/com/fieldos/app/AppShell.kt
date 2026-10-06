@@ -47,6 +47,8 @@ import com.fieldos.designsystem.icon.FosIcons
 import com.fieldos.designsystem.theme.FosTheme
 import com.fieldos.feature.gallery.ComponentGalleryScreen
 import com.fieldos.feature.placeholder.PlaceholderScreen
+import com.fieldos.feature.approvals.ApprovalsScreen
+import com.fieldos.feature.approvals.ApprovalsViewModel
 import com.fieldos.feature.workorders.CreateWorkOrderViewModel
 import com.fieldos.feature.workorders.CreateWorkOrderWizard
 import com.fieldos.feature.workorders.TaskDetailScreen
@@ -137,7 +139,9 @@ private fun WebShell(compactSidebar: Boolean) {
                                 onOpenWorkOrder = { nav.navigate("workorders/$it") },
                                 onOpenTeam = { nav.navigate("teams/$it") },
                                 onAllTeams = { nav.navigateSingleTop(WebDestination.Teams.name) },
+                                onAllPending = { nav.navigateSingleTop(WebDestination.Approvals.name) },
                             )
+                            WebDestination.Approvals -> ApprovalsScreen(koinViewModel<ApprovalsViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.OperationsMap -> OperationsMapScreen(koinViewModel<OperationsMapViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Teams -> TeamsScreen(koinViewModel<TeamsViewModel>()) { id -> nav.navigate("teams/$id") }
                             WebDestination.Employees -> EmployeesScreen(koinViewModel<EmployeesViewModel>()) { id -> nav.navigate("employees/$id") }

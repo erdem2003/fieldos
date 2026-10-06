@@ -5,7 +5,14 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
 
 from app.core.security import CurrentPrincipal
-from app.modules.dashboard.service import Dashboard, DashboardError, DashboardService, PendingItem, TeamCard
+from app.modules.dashboard.service import (
+    Approvals,
+    Dashboard,
+    DashboardError,
+    DashboardService,
+    PendingItem,
+    TeamCard,
+)
 from app.modules.workorders.domain import WorkOrder
 
 router = APIRouter(prefix="/v1", tags=["dashboard"])
@@ -37,6 +44,7 @@ class WorkRef(BaseModel):
     address: str
     sla_due_at: datetime
     version: int
+    team_id: str | None = None
 
     @classmethod
     def of(cls, w: WorkOrder) -> "WorkRef":
@@ -50,6 +58,7 @@ class WorkRef(BaseModel):
             address=w.location.address,
             sla_due_at=w.sla_due_at,
             version=w.version,
+            team_id=w.team_id,
         )
 
 
@@ -91,6 +100,9 @@ class PendingOut(BaseModel):
     work_order: WorkRef
     reason: str | None
     suggested_team: TeamRef | None
+    reason_by: str | None = None
+    since: datetime | None = None
+    resume_to: str | None = None
 
     @classmethod
     def of(cls, p: PendingItem) -> "PendingOut":
@@ -108,6 +120,9 @@ class PendingOut(BaseModel):
             )
             if t
             else None,
+            reason_by=p.reason_by,
+            since=p.since,
+            resume_to=p.resume_to.value if p.resume_to else None,
         )
 
 
@@ -142,5 +157,23 @@ def get_dashboard(
     """KPIs for the period, team cards (least loaded first) and decisions waiting for a supervisor."""
     try:
         return DashboardOut.of(service.dashboard(principal, period))
+    except DashboardError as e:
+        raise HTTPException(_STATUS.get(e.code, 400), {"code": e.code, "message": str(e)}) from e
+
+
+class ApprovalsOut(BaseModel):
+    counts: dict[str, int]
+    items: list[PendingOut]
+
+    @classmethod
+    def of(cls, a: Approvals) -> "ApprovalsOut":
+        return cls(counts=a.counts, items=[PendingOut.of(p) for p in a.items])
+
+
+@router.get("/approvals", response_model=ApprovalsOut)
+def get_approvals(principal: CurrentPrincipal, service: Service):
+    """Every decision waiting for a supervisor (review, blocked, unassigned, rejected), most urgent first."""
+    try:
+        return ApprovalsOut.of(service.approvals(principal))
     except DashboardError as e:
         raise HTTPException(_STATUS.get(e.code, 400), {"code": e.code, "message": str(e)}) from e

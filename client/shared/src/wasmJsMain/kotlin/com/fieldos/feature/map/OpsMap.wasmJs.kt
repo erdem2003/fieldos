@@ -58,6 +58,8 @@ actual fun OpsMap(
         (document.createElement("div") as HTMLDivElement).apply {
             style.width = "100%"
             style.height = "100%"
+            // Opaque while tiles load; otherwise the previous screen shows through the empty element.
+            style.background = "#F2F1EE"
             fosMapInit(this, { key -> select(key.ifEmpty { null }) }, { key -> open(key) })
         }
     }

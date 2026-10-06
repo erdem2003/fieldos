@@ -202,9 +202,9 @@ class InMemoryDashboardRepository:
     def accepted_since(self, org_id, since):
         return [w for w in self._all(org_id) if w.accepted_at and w.accepted_at >= since]
 
-    def last_reason(self, org_id, wo_id):
+    def last_event(self, org_id, wo_id):
         events = self.wo.history.get(wo_id, [])
-        return events[-1].reason if events else None
+        return events[-1] if events else None
 
 
 class InMemoryLocationRepository:

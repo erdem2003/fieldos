@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -71,6 +72,7 @@ fun DashboardScreen(
     onOpenWorkOrder: (String) -> Unit,
     onOpenTeam: (String) -> Unit,
     onAllTeams: () -> Unit,
+    onAllPending: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val now by rememberNow()
@@ -135,9 +137,11 @@ fun DashboardScreen(
                 }
             }
             Column(Modifier.width(400.dp), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(Res.string.dash_pending), style = FosTheme.typography.title, color = c.textPrimary)
                     if (data.pending.isNotEmpty()) FosCountBadge(data.pending.size)
+                    Spacer(Modifier.weight(1f))
+                    FosButton(stringResource(Res.string.dash_all_pending), onAllPending, style = FosButtonStyle.Ghost, size = FosButtonSize.Small, icon = FosIcons.ArrowRight)
                 }
                 FosCard(Modifier.fillMaxWidth()) {
                     if (data.pending.isEmpty()) Text(stringResource(Res.string.dash_pending_empty), Modifier.padding(FosTheme.space.s20), style = FosTheme.typography.bodySmall, color = c.textTertiary)
@@ -217,7 +221,8 @@ private fun TeamCardView(card: TeamCard, names: Map<String, String>, modifier: M
         Column(Modifier.padding(FosTheme.space.s16), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 FosAvatarStack(card.team.memberUids.take(3).map { (names[it] ?: "?").initials() }, Modifier.weight(1f), size = FosAvatarSize.Small)
-                card.state.badge()
+                if (card.team.memberUids.isEmpty()) FosBadge(stringResource(Res.string.dash_state_no_members), FosBadgeTone.Neutral)
+                else card.state.badge()
             }
             Text(card.team.name, style = FosTheme.typography.title, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val current = card.current
@@ -245,7 +250,7 @@ private fun PendingRow(item: PendingItem, now: Instant, busy: Boolean, onAssign:
     val c = FosTheme.colors
     val wo = item.workOrder
     val accent = when {
-        item.kind == PendingKind.Unassigned && wo.priority == Priority.CRITICAL -> c.priorityCritical
+        item.kind in setOf(PendingKind.Unassigned, PendingKind.Rejected) && wo.priority == Priority.CRITICAL -> c.priorityCritical
         item.kind == PendingKind.Blocked -> c.priorityHigh
         else -> c.bgBrand
     }
@@ -255,6 +260,7 @@ private fun PendingRow(item: PendingItem, now: Instant, busy: Boolean, onAssign:
             Text(
                 when (item.kind) {
                     PendingKind.Unassigned -> wo.title
+                    PendingKind.Rejected -> stringResource(Res.string.dash_pending_rejected_title, wo.title)
                     PendingKind.Blocked -> stringResource(Res.string.dash_pending_blocked_title, wo.title)
                     PendingKind.Review -> stringResource(Res.string.dash_pending_review_title, wo.number)
                 },
@@ -265,6 +271,7 @@ private fun PendingRow(item: PendingItem, now: Instant, busy: Boolean, onAssign:
                 when (item.kind) {
                     PendingKind.Unassigned -> item.suggestedTeam?.let { stringResource(Res.string.dash_pending_unassigned, wo.number, sla, it.name) }
                         ?: stringResource(Res.string.dash_pending_unassigned_no_team, wo.number, sla)
+                    PendingKind.Rejected -> stringResource(Res.string.dash_pending_blocked, wo.number, item.reason ?: "—")
                     PendingKind.Blocked -> stringResource(Res.string.dash_pending_blocked, wo.number, item.reason ?: "—")
                     PendingKind.Review -> item.reason?.let { stringResource(Res.string.dash_pending_review_note, wo.title, it) } ?: wo.title
                 },
@@ -272,7 +279,7 @@ private fun PendingRow(item: PendingItem, now: Instant, busy: Boolean, onAssign:
             )
             Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
                 when (item.kind) {
-                    PendingKind.Unassigned -> {
+                    PendingKind.Unassigned, PendingKind.Rejected -> {
                         item.suggestedTeam?.let {
                             FosButton(stringResource(Res.string.dash_assign_team, it.name), onAssign, size = FosButtonSize.Small, enabled = !busy)
                         }

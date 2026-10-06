@@ -194,7 +194,9 @@ class WorkOrderService:
                 raise WorkOrderError("forbidden", "Not allowed to make this change")
         elif principal.role not in SUPERVISOR_ROLES:
             raise WorkOrderError("forbidden", "Not allowed to make this change")
-        if to in REASON_REQUIRED and not (reason and reason.strip()):
+        # Sent back from review: the team needs to know why.
+        returning = wo.status == S.PENDING_REVIEW and to == S.IN_PROGRESS
+        if (to in REASON_REQUIRED or returning) and not (reason and reason.strip()):
             raise WorkOrderError("invalid", "A reason is required")
         self._check_transition(wo.status, to)
         before = wo.status

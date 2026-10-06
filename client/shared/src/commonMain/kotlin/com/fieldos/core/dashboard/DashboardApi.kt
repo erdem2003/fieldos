@@ -30,6 +30,7 @@ data class WorkRef(
     val address: String = "",
     @SerialName("sla_due_at") val slaDueAtIso: String,
     val version: Int = 1,
+    @SerialName("team_id") val teamId: String? = null,
 ) {
     val slaDueAt: Instant get() = Instant.parse(slaDueAtIso)
 }
@@ -64,17 +65,30 @@ data class TeamCard(
 @Serializable
 enum class PendingKind {
     @SerialName("unassigned") Unassigned,
+    @SerialName("rejected") Rejected,
     @SerialName("blocked") Blocked,
     @SerialName("review") Review,
 }
 
+@OptIn(ExperimentalTime::class)
 @Serializable
 data class PendingItem(
     val kind: PendingKind,
     @SerialName("work_order") val workOrder: WorkRef,
+    /** Block / reject reason, or the technician's note when sent for review. */
     val reason: String? = null,
     @SerialName("suggested_team") val suggestedTeam: TeamRef? = null,
-)
+    @SerialName("reason_by") val reasonBy: String? = null,
+    @SerialName("since") val sinceIso: String? = null,
+    /** Blocked work: the step it continues from. */
+    @SerialName("resume_to") val resumeTo: WorkOrderStatus? = null,
+) {
+    val since: Instant? get() = sinceIso?.let(Instant::parse)
+}
+
+/** Figma: Onay bekleyenler. Counts: `all`, `review`, `blocked`, `unassigned` (rejected included). */
+@Serializable
+data class Approvals(val counts: Map<String, Int> = emptyMap(), val items: List<PendingItem> = emptyList())
 
 @Serializable
 data class Dashboard(
@@ -95,6 +109,7 @@ data class Dashboard(
 
 interface DashboardApi {
     suspend fun dashboard(period: DashboardPeriod): Dashboard
+    suspend fun approvals(): Approvals
 }
 
 class HttpDashboardApi(private val api: ApiClient) : DashboardApi {
@@ -102,4 +117,6 @@ class HttpDashboardApi(private val api: ApiClient) : DashboardApi {
         url("v1/dashboard")
         parameter("period", when (period) { DashboardPeriod.Today -> "today"; DashboardPeriod.Week -> "7d"; DashboardPeriod.Month -> "30d" })
     }.body()
+
+    override suspend fun approvals(): Approvals = api.send { url("v1/approvals") }.body()
 }
