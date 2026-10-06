@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from app.core.config import Settings
 from app.core.realtime import InMemoryBroker
 from app.main import create_app
+from app.modules.assets.service import AssetService
 from app.modules.dashboard.service import DashboardService
 from app.modules.location.service import LocationService
 from app.modules.messaging.service import MessagingService, NotificationPeople
@@ -15,6 +16,7 @@ from tests.fakes import (
     FakeClaims,
     FakeGeocoder,
     FakePush,
+    InMemoryAssetRepository,
     InMemoryDashboardRepository,
     InMemoryLocationRepository,
     InMemoryMessagingRepository,
@@ -137,11 +139,13 @@ def msg_repo():
 @pytest.fixture
 def app(repo, claims, wo_repo, wf_repo, loc_repo, geocoder, notif_repo, push, broker, msg_repo):
     notifications = NotificationService(notif_repo, push, broker)
+    work_orders = WorkOrderService(wo_repo, geocoder=geocoder)
     return create_app(
         Settings(environment="test", sla_check_seconds=0),
         verifier=FakeVerifier(),
         organization_service=OrganizationService(repo, claims),
-        work_order_service=WorkOrderService(wo_repo, geocoder=geocoder),
+        work_order_service=work_orders,
+        asset_service=AssetService(InMemoryAssetRepository(wo_repo), work_orders),
         workforce_service=WorkforceService(wf_repo),
         dashboard_service=DashboardService(InMemoryDashboardRepository(wo_repo), wf_repo),
         location_service=LocationService(

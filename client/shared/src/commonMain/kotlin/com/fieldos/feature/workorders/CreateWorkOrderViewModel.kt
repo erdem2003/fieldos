@@ -2,6 +2,7 @@ package com.fieldos.feature.workorders
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.fieldos.core.assets.Asset
 import com.fieldos.core.model.Priority
 import com.fieldos.core.workorders.CreateWorkOrderRequest
 import com.fieldos.core.workorders.Team
@@ -27,6 +28,9 @@ data class CreateWorkOrderState(
     val address: String = "",
     val region: String = "",
     val priority: Priority = Priority.MEDIUM,
+    /** Optional: the asset the work is about (fills category and address). */
+    val asset: Asset? = null,
+    val assets: List<Asset> = emptyList(),
     val teams: List<Team> = emptyList(),
     /** null = do not assign yet. */
     val team: Team? = null,
@@ -40,6 +44,7 @@ class CreateWorkOrderViewModel(
     private val api: WorkOrdersApi,
     private val directory: WorkforceDirectory,
     private val changes: WorkOrderChanges,
+    private val assets: suspend () -> List<Asset> = { emptyList() },
 ) : ViewModel() {
 
     private val state = MutableStateFlow(CreateWorkOrderState())
@@ -50,9 +55,25 @@ class CreateWorkOrderViewModel(
             val teams = directory.teams(refresh = true) // least busy first (server order)
             state.update { it.copy(teams = teams) }
         }
+        viewModelScope.launch {
+            val list = runCatching { assets() }.getOrDefault(emptyList())
+            state.update { it.copy(assets = list) }
+        }
     }
 
     fun edit(transform: (CreateWorkOrderState) -> CreateWorkOrderState) = state.update { transform(it).copy(error = null) }
+
+    /** Picking an asset fills empty category and location fields from it. */
+    fun selectAsset(asset: Asset?) = state.update { s ->
+        if (asset == null) s.copy(asset = null)
+        else s.copy(
+            asset = asset,
+            category = s.category.ifBlank { asset.category },
+            address = s.address.ifBlank { asset.address },
+            region = s.region.ifBlank { asset.region.orEmpty() },
+            error = null,
+        )
+    }
 
     fun next() {
         val s = state.value
@@ -89,6 +110,7 @@ class CreateWorkOrderViewModel(
                         location = WorkOrderLocation(s.address.trim(), s.region.trim().ifBlank { null }),
                         teamId = s.team?.id,
                         assigneeIds = s.team?.memberUids ?: emptyList(),
+                        assetId = s.asset?.id,
                     ),
                 )
             }.onSuccess { wo ->

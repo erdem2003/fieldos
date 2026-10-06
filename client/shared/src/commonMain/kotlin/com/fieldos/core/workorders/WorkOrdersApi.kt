@@ -79,6 +79,7 @@ data class CreateWorkOrderRequest(
     @SerialName("sla_due_at") val slaDueAtIso: String? = null,
     @SerialName("team_id") val teamId: String? = null,
     @SerialName("assignee_ids") val assigneeIds: List<String> = emptyList(),
+    @SerialName("asset_id") val assetId: String? = null,
 )
 
 @Serializable

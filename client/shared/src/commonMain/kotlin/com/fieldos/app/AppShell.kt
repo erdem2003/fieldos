@@ -48,6 +48,12 @@ import com.fieldos.designsystem.theme.FosTheme
 import com.fieldos.feature.gallery.ComponentGalleryScreen
 import com.fieldos.feature.placeholder.PlaceholderScreen
 import com.fieldos.feature.approvals.ApprovalsScreen
+import com.fieldos.feature.assets.AssetDetailScreen
+import com.fieldos.feature.assets.AssetDetailViewModel
+import com.fieldos.feature.assets.AssetsScreen
+import com.fieldos.feature.assets.AssetsViewModel
+import com.fieldos.feature.assets.MobileAssetScreen
+import com.fieldos.feature.assets.ScanScreen
 import com.fieldos.feature.messaging.ChatButton
 import com.fieldos.feature.messaging.ChatListScreen
 import com.fieldos.feature.messaging.ChatScreen
@@ -111,6 +117,7 @@ fun AppShell() {
 private const val WorkOrderDetailRoute = "workorders/{id}"
 private const val TeamDetailRoute = "teams/{id}"
 private const val EmployeeDetailRoute = "employees/{id}"
+private const val AssetDetailRoute = "assets/{id}"
 
 @Composable
 private fun WebShell(compactSidebar: Boolean) {
@@ -121,6 +128,7 @@ private fun WebShell(compactSidebar: Boolean) {
         WorkOrderDetailRoute -> WebDestination.WorkOrders.name
         TeamDetailRoute -> WebDestination.Teams.name
         EmployeeDetailRoute -> WebDestination.Employees.name
+        AssetDetailRoute -> WebDestination.Assets.name
         else -> route
     }
     var wizardOpen by remember { mutableStateOf(false) }
@@ -146,6 +154,7 @@ private fun WebShell(compactSidebar: Boolean) {
                                 onAllTeams = { nav.navigateSingleTop(WebDestination.Teams.name) },
                                 onAllPending = { nav.navigateSingleTop(WebDestination.Approvals.name) },
                             )
+                            WebDestination.Assets -> AssetsScreen(koinViewModel<AssetsViewModel>()) { nav.navigate("assets/$it") }
                             WebDestination.Messages -> MessagesScreen(koinViewModel<MessagesViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Approvals -> ApprovalsScreen(koinViewModel<ApprovalsViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.OperationsMap -> OperationsMapScreen(koinViewModel<OperationsMapViewModel>()) { nav.navigate("workorders/$it") }
@@ -164,6 +173,13 @@ private fun WebShell(compactSidebar: Boolean) {
                     TeamDetailScreen(
                         koinViewModel<TeamDetailViewModel> { parametersOf(id) }, onBack = { nav.popBackStack() },
                         onOpenWorkOrder = { nav.navigate("workorders/$it") }, onOpenMember = { nav.navigate("employees/$it") },
+                    )
+                }
+                composable(AssetDetailRoute) { entry ->
+                    val id = entry.savedStateHandle.get<String>("id").orEmpty()
+                    AssetDetailScreen(
+                        koinViewModel<AssetDetailViewModel>(key = "asset-$id") { parametersOf(id, false) }, koinViewModel<AssetsViewModel>(),
+                        onBack = { nav.popBackStack() }, onOpenWorkOrder = { nav.navigate("workorders/$it") },
                     )
                 }
                 composable(EmployeeDetailRoute) { entry ->
@@ -252,6 +268,7 @@ private fun MobileShell() {
     // Chats: the list (from the tasks header) and an open conversation (from the list or a task).
     var showChats by remember { mutableStateOf(false) }
     var chatOpen by remember { mutableStateOf(false) }
+    var scannedCode by remember { mutableStateOf<String?>(null) }
     val messages = koinViewModel<MessagesViewModel>()
     val msg by messages.uiState.collectAsStateWithLifecycle()
     val notifications = koinViewModel<NotificationsViewModel>()
@@ -290,6 +307,9 @@ private fun MobileShell() {
                         NotificationBell(ntf.unread) { showNotifications = true }
                     }) { id -> openTask = id }
                 }
+                selected == MobileDestination.Scan -> scannedCode?.let { code ->
+                    MobileAssetScreen(koinViewModel<AssetDetailViewModel>(key = "scan-$code") { parametersOf(code, true) }, onBack = { scannedCode = null })
+                } ?: ScanScreen { scannedCode = it.trim() }
                 selected == MobileDestination.Profile -> ComponentGalleryScreen()
                 else -> PlaceholderScreen(stringResource(selected.label))
             }

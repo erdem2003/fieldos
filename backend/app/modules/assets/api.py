@@ -1,0 +1,171 @@
+from datetime import date, datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
+
+from app.core.security import CurrentPrincipal
+from app.modules.assets.service import Asset, AssetDetail, AssetError, AssetService, AssetView
+from app.modules.workorders.api import WorkOrderOut
+from app.modules.workorders.service import WorkOrderError
+
+router = APIRouter(prefix="/v1", tags=["assets"])
+_service: AssetService | None = None
+
+
+def set_asset_service(service: AssetService) -> None:
+    global _service
+    _service = service
+
+
+def get_service() -> AssetService:
+    if _service is None:
+        raise RuntimeError("AssetService not configured")
+    return _service
+
+
+Service = Annotated[AssetService, Depends(get_service)]
+_STATUS = {"forbidden": 403, "not_found": 404, "invalid": 422, "conflict": 409}
+
+
+def _fail(e: AssetError | WorkOrderError) -> HTTPException:
+    return HTTPException(_STATUS.get(e.code, 400), {"code": e.code, "message": str(e)})
+
+
+class AssetIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    category: str = Field(min_length=1, max_length=60)
+    status: str = "active"
+    serial: str | None = Field(default=None, max_length=80)
+    model: str | None = Field(default=None, max_length=120)
+    address: str = Field(default="", max_length=300)
+    region: str | None = Field(default=None, max_length=80)
+    installed_at: date | None = None
+    warranty_until: date | None = None
+    maintenance_interval_months: int | None = None
+    next_maintenance_at: date | None = None
+
+
+class AssetOut(BaseModel):
+    id: str
+    code: str
+    name: str
+    category: str
+    status: str
+    serial: str | None
+    model: str | None
+    address: str
+    region: str | None
+    installed_at: date | None
+    warranty_until: date | None
+    maintenance_interval_months: int | None
+    next_maintenance_at: date | None
+    last_maintenance_at: date | None
+    last_maintenance_work_order_id: str | None
+    pending_maintenance_work_order_id: str | None
+    updated_at: datetime | None
+    maintenance: str = "none"  # ok | due (within 14 days) | overdue | none
+    open_work_orders: int = 0
+
+    @classmethod
+    def of(cls, a: Asset, view: AssetView | None = None) -> "AssetOut":
+        fields = {k: getattr(a, k) for k in cls.model_fields if hasattr(a, k)}
+        if view:
+            fields.update(maintenance=view.maintenance, open_work_orders=view.open_work_orders)
+        return cls(**fields)
+
+
+class AssetDetailOut(BaseModel):
+    asset: AssetOut
+    work_orders: list[WorkOrderOut]
+
+    @classmethod
+    def of(cls, d: AssetDetail) -> "AssetDetailOut":
+        return cls(
+            asset=AssetOut.of(d.view.asset, d.view), work_orders=[WorkOrderOut.of(w) for w in d.work_orders]
+        )
+
+
+class CategoriesModel(BaseModel):
+    categories: list[str]
+
+
+class FaultIn(BaseModel):
+    description: str = Field(min_length=1, max_length=2000)
+    urgent: bool = False
+
+
+@router.get("/assets", response_model=list[AssetOut])
+def list_assets(principal: CurrentPrincipal, service: Service):
+    """Every asset with its maintenance state and open work order count (clients filter and search)."""
+    try:
+        return [AssetOut.of(v.asset, v) for v in service.list(principal)]
+    except AssetError as e:
+        raise _fail(e) from e
+
+
+@router.post("/assets", response_model=AssetOut, status_code=status.HTTP_201_CREATED)
+def create_asset(body: AssetIn, principal: CurrentPrincipal, service: Service):
+    try:
+        return AssetOut.of(service.create(principal, body.model_dump()))
+    except AssetError as e:
+        raise _fail(e) from e
+
+
+@router.get("/assets/by-code/{code}", response_model=AssetDetailOut)
+def asset_by_code(code: str, principal: CurrentPrincipal, service: Service):
+    """QR scan: `A-7QK2M` or `fieldos:asset:A-7QK2M`."""
+    try:
+        return AssetDetailOut.of(service.by_code(principal, code))
+    except AssetError as e:
+        raise _fail(e) from e
+
+
+@router.get("/assets/{asset_id}", response_model=AssetDetailOut)
+def get_asset(asset_id: str, principal: CurrentPrincipal, service: Service):
+    try:
+        return AssetDetailOut.of(service.get(principal, asset_id))
+    except AssetError as e:
+        raise _fail(e) from e
+
+
+@router.put("/assets/{asset_id}", response_model=AssetOut)
+def update_asset(asset_id: str, body: AssetIn, principal: CurrentPrincipal, service: Service):
+    try:
+        return AssetOut.of(service.update(principal, asset_id, body.model_dump()))
+    except AssetError as e:
+        raise _fail(e) from e
+
+
+@router.post(
+    "/assets/{asset_id}/maintenance", response_model=WorkOrderOut, status_code=status.HTTP_201_CREATED
+)
+def open_maintenance(asset_id: str, principal: CurrentPrincipal, service: Service):
+    try:
+        return WorkOrderOut.of(service.open_maintenance(principal, asset_id))
+    except (AssetError, WorkOrderError) as e:
+        raise _fail(e) from e
+
+
+@router.post("/assets/{asset_id}/faults", response_model=WorkOrderOut, status_code=status.HTTP_201_CREATED)
+def report_fault(asset_id: str, body: FaultIn, principal: CurrentPrincipal, service: Service):
+    try:
+        return WorkOrderOut.of(service.report_fault(principal, asset_id, body.description, body.urgent))
+    except (AssetError, WorkOrderError) as e:
+        raise _fail(e) from e
+
+
+@router.get("/asset-categories", response_model=CategoriesModel)
+def get_categories(principal: CurrentPrincipal, service: Service):
+    try:
+        return CategoriesModel(categories=service.categories(principal))
+    except AssetError as e:
+        raise _fail(e) from e
+
+
+@router.put("/asset-categories", response_model=CategoriesModel)
+def put_categories(body: CategoriesModel, principal: CurrentPrincipal, service: Service):
+    try:
+        return CategoriesModel(categories=service.set_categories(principal, body.categories))
+    except AssetError as e:
+        raise _fail(e) from e

@@ -30,6 +30,7 @@ S = WorkOrderStatus
 OPEN_STATUSES = frozenset(set(S) - {S.COMPLETED, S.CANCELLED})
 SLA_RISK_WINDOW = timedelta(hours=2)
 CREATOR_ROLES = SUPERVISOR_ROLES
+REPORTER_ROLES = SUPERVISOR_ROLES | {Role.FIELD_TECHNICIAN}
 
 
 class WorkOrderError(Exception):
@@ -110,9 +111,15 @@ class WorkOrderService:
         asset_id: str | None = None,
         team_id: str | None = None,
         assignee_ids: list[str] | None = None,
+        reported: bool = False,
     ) -> WorkOrder:
+        """`reported`: a fault reported from the field against an asset (Figma: Arıza bildir) —
+        any field role may create it, unassigned, so supervisors pick it up in Approvals."""
         org_id = principal.require_organization()
-        if principal.role not in CREATOR_ROLES:
+        field_report = (
+            reported and asset_id and not team_id and not assignee_ids and principal.role in REPORTER_ROLES
+        )
+        if principal.role not in CREATOR_ROLES and not field_report:
             raise WorkOrderError("forbidden", "Role cannot create work orders")
         assignees = self._validated_assignees(org_id, assignee_ids or [])
         if location.lat is None or location.lng is None:

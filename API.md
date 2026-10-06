@@ -44,6 +44,16 @@ Work orders store `acceptedAt` (first acceptance) and `completedAt` for these me
 
 Who is notified: assignees on assignment; company admins / operations managers / the work order team's leader on `blocked`, `pending_review`, `critical_unassigned` (critical work order created without a team) and SLA alerts; assignees on SLA alerts, `returned` (sent back from review), `cancelled` and `approved`. The actor is never notified about their own action. The SLA check runs every `FIELDOS_SLA_CHECK_SECONDS` (default 60) and alerts once 30 min before and once when missed. Notifications expire after 30 days (Firestore TTL). Multi-instance deployments set `FIELDOS_REDIS_URL` (e.g. Upstash) so stream events reach every instance.
 
+### Assets
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/assets` | admin, operations manager, team leader, technician | Every asset with `maintenance` (`ok` / `due` within 14 days / `overdue` / `none`) and `open_work_orders`; clients filter and search |
+| POST / PUT | `/v1/assets`, `/v1/assets/{id}` | admin, operations manager | Name, category, status (`active` / `faulty` / `maintenance` / `inactive`), serial, model, address, region, dates (`yyyy-MM-dd`), `maintenance_interval_months` (1–120). Empty next date = last maintenance or installation + interval. The server assigns the QR `code` (`A-XXXXX`) |
+| GET | `/v1/assets/{id}`, `/v1/assets/by-code/{code}` | as list | Asset + its work orders (newest first). `by-code` accepts `A-7QK2M` or the QR payload `fieldos:asset:A-7QK2M` |
+| POST | `/v1/assets/{id}/maintenance` | admin, operations manager | Opens an unassigned maintenance work order (one at a time, 409 otherwise). Completing it sets last maintenance and moves the next date by the interval |
+| POST | `/v1/assets/{id}/faults` | as list | `{description, urgent}` — field fault report: unassigned work order (CRITICAL if urgent, else MEDIUM) for the asset; the asset turns `faulty` |
+| GET / PUT | `/v1/asset-categories` | read: as list; write: admin, operations manager | Organization category list |
+
 ### Messages
 | Method | Path | Auth | Description |
 |---|---|---|---|

@@ -35,6 +35,7 @@ import com.fieldos.designsystem.component.*
 import com.fieldos.designsystem.icon.FosIcon
 import com.fieldos.designsystem.icon.FosIcons
 import com.fieldos.designsystem.theme.FosTheme
+import com.fieldos.feature.workforce.FilterMenu
 import fieldos.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -149,6 +150,9 @@ private fun required(invalid: Boolean): String? = if (invalid) stringResource(Re
 private fun ColumnScope.Basics(s: CreateWorkOrderState, vm: CreateWorkOrderViewModel) {
     StepHeader(Res.string.wiz_basics_title, Res.string.wiz_basics_sub)
     FosTextField(s.title, { v -> vm.edit { it.copy(title = v) } }, stringResource(Res.string.wiz_field_title), Modifier.fillMaxWidth(), error = required(WizardField.Title in s.invalid))
+    if (s.assets.isNotEmpty()) {
+        FilterMenu(Res.string.wiz_field_asset, s.asset, s.assets, { "${it.name} · ${it.code}" }, noneLabel = Res.string.wiz_no_asset, onSelect = vm::selectAsset)
+    }
     FosTextField(s.category, { v -> vm.edit { it.copy(category = v) } }, stringResource(Res.string.wiz_field_category), Modifier.fillMaxWidth(), error = required(WizardField.Category in s.invalid))
     FosTextField(s.description, { v -> vm.edit { it.copy(description = v) } }, stringResource(Res.string.wiz_field_description), Modifier.fillMaxWidth(), singleLine = false, helper = stringResource(Res.string.wiz_description_hint))
 }

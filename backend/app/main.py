@@ -11,6 +11,9 @@ from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_var
 from app.core.realtime import Broker, create_broker
 from app.core.security import FirebaseTokenVerifier, TokenVerifier, set_token_verifier
+from app.modules.assets.api import router as assets_router
+from app.modules.assets.api import set_asset_service
+from app.modules.assets.service import AssetService
 from app.modules.dashboard.api import router as dashboard_router
 from app.modules.dashboard.api import set_dashboard_service
 from app.modules.dashboard.service import DashboardService
@@ -47,6 +50,7 @@ def create_app(
     location_service: LocationService | None = None,
     notification_service: NotificationService | None = None,
     messaging_service: MessagingService | None = None,
+    asset_service: AssetService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -130,6 +134,15 @@ def create_app(
         )
     work_order_service.listeners.append(messaging_service.on_work_order)
     set_messaging_service(messaging_service)
+    if asset_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.assets.repository import FirestoreAssetRepository
+
+        asset_service = AssetService(
+            FirestoreAssetRepository(firestore_client(settings.firebase_project_id)), work_order_service
+        )
+    work_order_service.listeners.append(asset_service.on_work_order)
+    set_asset_service(asset_service)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -194,4 +207,5 @@ def create_app(
     app.include_router(location_router)
     app.include_router(notifications_router)
     app.include_router(messaging_router)
+    app.include_router(assets_router)
     return app

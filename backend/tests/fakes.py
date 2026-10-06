@@ -362,3 +362,48 @@ class InMemoryMessagingRepository:
         cur = self.read.get((org_id, conv_id, read.uid))
         if cur is None or cur.seq < read.seq:
             self.read[(org_id, conv_id, read.uid)] = read
+
+
+class InMemoryAssetRepository:
+    def __init__(self, wo_repo) -> None:
+        self.items: dict[tuple[str, str], object] = {}
+        self.cats: dict[str, list[str]] = {}
+        self.wo = wo_repo
+
+    def list(self, org_id):
+        import copy
+
+        return [copy.deepcopy(a) for (o, _), a in self.items.items() if o == org_id]
+
+    def get(self, org_id, asset_id):
+        import copy
+
+        return copy.deepcopy(self.items.get((org_id, asset_id)))
+
+    def by_code(self, org_id, code):
+        return next(
+            (self.get(org_id, i) for (o, i), a in self.items.items() if o == org_id and a.code == code), None
+        )
+
+    def save(self, asset):
+        import copy
+
+        self.items[(asset.organization_id, asset.id)] = copy.deepcopy(asset)
+
+    def work_orders(self, org_id, asset_id, limit):
+        return [w for (o, _), w in self.wo.items.items() if o == org_id and w.asset_id == asset_id][:limit]
+
+    def open_work(self, org_id):
+        from app.modules.workorders.domain import WorkOrderStatus as S
+
+        return [
+            w
+            for (o, _), w in self.wo.items.items()
+            if o == org_id and w.status not in (S.COMPLETED, S.CANCELLED)
+        ]
+
+    def categories(self, org_id):
+        return list(self.cats.get(org_id, []))
+
+    def set_categories(self, org_id, categories):
+        self.cats[org_id] = list(categories)

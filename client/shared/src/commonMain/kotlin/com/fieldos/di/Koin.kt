@@ -31,6 +31,10 @@ import com.fieldos.core.dashboard.HttpDashboardApi
 import com.fieldos.feature.dashboard.DashboardViewModel
 import com.fieldos.feature.approvals.ApprovalsViewModel
 import com.fieldos.core.messaging.HttpMessagingApi
+import com.fieldos.core.assets.AssetsApi
+import com.fieldos.core.assets.HttpAssetsApi
+import com.fieldos.feature.assets.AssetDetailViewModel
+import com.fieldos.feature.assets.AssetsViewModel
 import com.fieldos.core.messaging.MessagingApi
 import com.fieldos.core.session.SessionState
 import com.fieldos.feature.messaging.MessagesViewModel
@@ -65,7 +69,7 @@ val coreModule = module {
     single { WorkOrderChanges() }
     viewModel { WorkOrderListViewModel(get(), get(), get()) }
     viewModel { (id: String) -> WorkOrderDetailViewModel(id, get(), get(), get()) }
-    viewModel { CreateWorkOrderViewModel(get(), get(), get()) }
+    viewModel { CreateWorkOrderViewModel(get(), get(), get(), assets = { get<AssetsApi>().list() }) }
     viewModel { TaskListViewModel(get(), get()) }
     viewModel { (id: String) -> TaskDetailViewModel(id, get(), get()) }
 
@@ -81,6 +85,9 @@ val coreModule = module {
     viewModel { DashboardViewModel(get(), get(), get(), get()) }
     viewModel { ApprovalsViewModel(get(), get(), get()) }
     single<MessagingApi> { HttpMessagingApi(get()) }
+    single<AssetsApi> { HttpAssetsApi(get()) }
+    viewModel { AssetsViewModel(get(), get()) }
+    viewModel { (idOrCode: String, byCode: Boolean) -> AssetDetailViewModel(idOrCode, byCode, get(), get()) }
     viewModel { MessagesViewModel(get(), get<LiveUpdates>().messageHints, get(), me = { (get<SessionManager>().session.value as? SessionState.Ready)?.me?.uid }) }
     viewModel { TeamsViewModel(get(), get(), get(), get()) }
     viewModel { (id: String) -> TeamDetailViewModel(id, get(), get(), get(), get()) }
