@@ -142,3 +142,17 @@ def test_blocked_work_resumes_where_it_stopped_and_send_back_needs_a_note(client
     )
     assert r.status_code == 422
     _move(client, wo["id"], "IN_PROGRESS", who="ops-a", reason="Fotoğraf eksik")
+
+
+def test_upkeep_counts_assets_and_vehicles(client):
+    from datetime import date, timedelta
+
+    day = lambda n: str(date.today() + timedelta(days=n))  # noqa: E731
+    asset = {"name": "Trafo", "category": "Trafo", "next_maintenance_at": day(-2)}
+    assert client.post("/v1/assets", json=asset, headers=auth("ops-a")).status_code == 201
+    asset = {**asset, "name": "Pano", "next_maintenance_at": day(5)}
+    assert client.post("/v1/assets", json=asset, headers=auth("ops-a")).status_code == 201
+    car = {"plate": "34 FOS 1", "insurance_until": day(-1)}
+    assert client.post("/v1/vehicles", json=car, headers=auth("ops-a")).status_code == 201
+    upkeep = client.get("/v1/dashboard", headers=auth("ops-a")).json()["upkeep"]
+    assert upkeep == {"assets_overdue": 1, "assets_due": 1, "vehicles_overdue": 1, "vehicles_due": 0}

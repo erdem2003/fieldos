@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Design system brand (Navy700): accent of notifications. -->
+    <color name="fieldos_brand">#FF1D3B5C</color>
+</resources>

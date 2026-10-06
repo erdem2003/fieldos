@@ -27,7 +27,7 @@ class FirestoreNotificationRepository:
         for m in (
             self._org(org_id)
             .collection("members")
-            .select(["role", "notificationPrefs", "fcmTokens"])
+            .select(["role", "notificationPrefs", "fcmTokens", "language"])
             .stream()
         ):
             d = m.to_dict()
@@ -37,6 +37,7 @@ class FirestoreNotificationRepository:
                 team_ids=teams.get(m.id, set()),
                 prefs=dict(d.get("notificationPrefs") or {}),
                 tokens=list(d.get("fcmTokens") or []),
+                language=d.get("language"),
             )
         return out
 
@@ -123,12 +124,13 @@ class FirestoreNotificationRepository:
     def set_prefs(self, org_id: str, uid: str, prefs: dict[str, bool]) -> None:
         self._org(org_id).collection("members").document(uid).set({"notificationPrefs": prefs}, merge=True)
 
-    def add_token(self, org_id: str, uid: str, token: str) -> None:
+    def add_token(self, org_id: str, uid: str, token: str, language: str | None = None) -> None:
         from google.cloud import firestore
 
-        self._org(org_id).collection("members").document(uid).update(
-            {"fcmTokens": firestore.ArrayUnion([token])}
-        )
+        values: dict = {"fcmTokens": firestore.ArrayUnion([token])}
+        if language:
+            values["language"] = language
+        self._org(org_id).collection("members").document(uid).update(values)
 
     def remove_tokens(self, org_id: str, uid: str, tokens: list[str]) -> None:
         from google.cloud import firestore

@@ -46,7 +46,8 @@ interface NotificationsApi {
     suspend fun markRead(ids: List<String>?)
     suspend fun prefs(): NotificationPrefs
     suspend fun setPrefs(prefs: NotificationPrefs): NotificationPrefs
-    suspend fun registerDevice(token: String)
+    /** [language]: "tr" / "en", so the server writes this user's notifications in it. */
+    suspend fun registerDevice(token: String, language: String? = null)
     suspend fun unregisterDevice(token: String)
 }
 
@@ -62,8 +63,8 @@ class HttpNotificationsApi(private val api: ApiClient) : NotificationsApi {
     override suspend fun setPrefs(prefs: NotificationPrefs): NotificationPrefs =
         api.send { method = HttpMethod.Put; url("v1/me/notification-prefs"); setBody(prefs) }.body()
 
-    override suspend fun registerDevice(token: String) {
-        api.send { method = HttpMethod.Post; url("v1/me/devices"); setBody(DeviceBody(token)) }
+    override suspend fun registerDevice(token: String, language: String?) {
+        api.send { method = HttpMethod.Post; url("v1/me/devices"); setBody(DeviceBody(token, language)) }
     }
 
     override suspend fun unregisterDevice(token: String) {
@@ -75,4 +76,4 @@ class HttpNotificationsApi(private val api: ApiClient) : NotificationsApi {
 private data class ReadBody(val ids: List<String>?)
 
 @Serializable
-private data class DeviceBody(val token: String)
+private data class DeviceBody(val token: String, val language: String? = null)

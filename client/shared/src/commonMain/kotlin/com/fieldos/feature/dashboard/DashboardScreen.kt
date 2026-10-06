@@ -73,6 +73,8 @@ fun DashboardScreen(
     onOpenTeam: (String) -> Unit,
     onAllTeams: () -> Unit,
     onAllPending: () -> Unit,
+    onAssets: () -> Unit = {},
+    onVehicles: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val now by rememberNow()
@@ -150,6 +152,37 @@ fun DashboardScreen(
                         PendingRow(item, now, state.busyItem == item.workOrder.id, { viewModel.assignSuggested(item) }, { onOpenWorkOrder(item.workOrder.id) })
                     }
                 }
+                if (data.upkeep.any) UpkeepCard(data.upkeep, onAssets, onVehicles)
+            }
+        }
+    }
+}
+
+/** Figma: Dashboard / Bakım ve belgeler; shown only when something is due or overdue. */
+@Composable
+private fun UpkeepCard(u: com.fieldos.core.dashboard.Upkeep, onAssets: () -> Unit, onVehicles: () -> Unit) {
+    val c = FosTheme.colors
+    Text(stringResource(Res.string.dash_upkeep), Modifier.padding(top = FosTheme.space.s8), style = FosTheme.typography.title, color = c.textPrimary)
+    FosCard(Modifier.fillMaxWidth()) {
+        val rows = listOfNotNull(
+            Triple(Res.string.dash_upkeep_assets, Res.string.dash_upkeep_assets_late to Res.string.dash_upkeep_assets_due, Triple(u.assetsOverdue, u.assetsDue, Res.string.nav_assets to onAssets))
+                .takeIf { u.assetsOverdue + u.assetsDue > 0 },
+            Triple(Res.string.dash_upkeep_vehicles, Res.string.dash_upkeep_vehicles_late to Res.string.dash_upkeep_vehicles_due, Triple(u.vehiclesOverdue, u.vehiclesDue, Res.string.nav_vehicles to onVehicles))
+                .takeIf { u.vehiclesOverdue + u.vehiclesDue > 0 },
+        )
+        rows.forEachIndexed { i, (title, texts, counts) ->
+            if (i > 0) FosDivider()
+            val (late, due, link) = counts
+            Row(Modifier.fillMaxWidth().padding(horizontal = FosTheme.space.s16, vertical = FosTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(title), style = FosTheme.typography.bodyStrong, color = c.textPrimary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (late > 0) Text(stringResource(texts.first, late), style = FosTheme.typography.caption, color = c.textDanger)
+                        if (late > 0 && due > 0) Text("·", style = FosTheme.typography.caption, color = c.textTertiary)
+                        if (due > 0) Text(stringResource(texts.second, due), style = FosTheme.typography.caption, color = c.textSecondary)
+                    }
+                }
+                FosButton(stringResource(link.first), link.second, style = FosButtonStyle.Ghost, size = FosButtonSize.Small, icon = FosIcons.ArrowRight)
             }
         }
     }

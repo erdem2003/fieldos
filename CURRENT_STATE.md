@@ -148,17 +148,18 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Completion sends a note only; checklist and photos come with the inspection module
 - List search filters the loaded page only (server-side search later)
 - No push notifications yet (FCM); lists refresh on in-app changes and manual refresh
-- Notifications: push verified on a phone (Android 14) after the app asks for the notification permission; push texts are Turkish only; notification icon is the system default; tapping an Android notification opens its job or chat; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
+- Notifications: push verified on a phone (Android 14) after the app asks for the notification permission; notifications are written in the language the phone registered with (Turkish / English); the notification icon is the FieldOS "F"; tapping an Android notification opens its job or chat; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
 - Map: Android/iOS show a notice instead of a map (technician map not designed yet); wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
 - Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
 - Workforce: “Call” action waits for phone numbers; team deletion not offered
 - Reports: computed on request (fine for MVP volumes; cap 5000 work orders per query); no scheduled e-mail reports
-- Assets: dashboard does not show maintenance due yet; no asset photos/documents; iOS has manual code entry only (no scanner); asset location is not on the map
+- Assets: no asset photos/documents; iOS has manual code entry only (no scanner); asset location is not on the map
 - Messages: text only (photos come with Storage); no web sidebar unread count; supervisors only get message pushes in chats they took part in
 - Presence uses the organization time zone on the server; the client shows times in fixed UTC+3
 - Team leaders are not yet restricted to their own team (needs teams)
 - Vehicles: no mobile view (technicians do not see their team's vehicle yet); date warnings are not pushed as notifications
-- Settings: iOS photo picker not implemented; map markers still show initials; push texts ignore the chosen app language
+- Settings: iOS photo picker not implemented; map markers and popups show initials (photo URLs need the session token, which map popups cannot send)
+- Dashboard: "Bakım ve belgeler" card shows overdue / due equipment maintenance and vehicle dates, linked to their pages
 
 ## Next
 1. All planned web pages are built (MapLibre) and dashboard

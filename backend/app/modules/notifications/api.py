@@ -78,6 +78,8 @@ class PrefsModel(BaseModel):
 
 class DeviceIn(BaseModel):
     token: str = Field(min_length=20, max_length=4096)
+    # App language on this phone ("tr" / "en"); the user's notifications are written in it.
+    language: str | None = Field(default=None, max_length=8)
 
 
 @router.get("/notifications", response_model=NotificationsOut)
@@ -104,7 +106,7 @@ def put_prefs(body: PrefsModel, principal: CurrentPrincipal, service: Service):
 @router.post("/me/devices", status_code=status.HTTP_204_NO_CONTENT)
 def register_device(body: DeviceIn, principal: CurrentPrincipal, service: Service):
     """FCM registration token of this phone (called on start and when Firebase rotates it)."""
-    service.register_device(principal, body.token)
+    service.register_device(principal, body.token, body.language)
 
 
 @router.post("/me/devices/remove", status_code=status.HTTP_204_NO_CONTENT)

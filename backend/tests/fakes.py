@@ -245,6 +245,7 @@ class InMemoryNotificationRepository:
         self.items: list = []
         self.prefs: dict[str, dict] = {}
         self.tokens: dict[str, list[str]] = {}
+        self.languages: dict[str, str] = {}
         self.sla: dict[str, dict] = {}  # wo id -> flags
         self.candidates: list = []
 
@@ -258,6 +259,7 @@ class InMemoryNotificationRepository:
                 self.teams.get(uid, set()),
                 dict(self.prefs.get(uid, {})),
                 list(self.tokens.get(uid, [])),
+                self.languages.get(uid),
             )
             for uid, role in self.members.get(org_id, {}).items()
         }
@@ -282,7 +284,9 @@ class InMemoryNotificationRepository:
     def set_prefs(self, org_id, uid, prefs):
         self.prefs.setdefault(uid, {}).update(prefs)
 
-    def add_token(self, org_id, uid, token):
+    def add_token(self, org_id, uid, token, language=None):
+        if language:
+            self.languages[uid] = language
         self.tokens.setdefault(uid, [])
         if token not in self.tokens[uid]:
             self.tokens[uid].append(token)

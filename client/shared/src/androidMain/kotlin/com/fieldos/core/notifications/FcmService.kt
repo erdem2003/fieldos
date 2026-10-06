@@ -61,7 +61,8 @@ class FcmService : FirebaseMessagingService() {
             message.data["conversationId"]?.let { putExtra("conversationId", it) }
         }?.let { PendingIntent.getActivity(this, message.messageId.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
         val notification = NotificationCompat.Builder(this, channel)
-            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setSmallIcon(smallIcon())
+            .setColor(BRAND)
             .setContentTitle(n.title)
             .setContentText(n.body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(n.body))
@@ -70,5 +71,13 @@ class FcmService : FirebaseMessagingService() {
             .setContentIntent(open)
             .build()
         runCatching { NotificationManagerCompat.from(this).notify(message.messageId.hashCode(), notification) }
+    }
+
+    /** The app's FieldOS icon (androidApp resources, looked up by name from this library). */
+    private fun smallIcon(): Int =
+        resources.getIdentifier("ic_stat_fieldos", "drawable", packageName).takeIf { it != 0 } ?: android.R.drawable.ic_dialog_info
+
+    private companion object {
+        const val BRAND = 0xFF1D3B5C.toInt()
     }
 }

@@ -865,4 +865,11 @@
     <string name="asst_error_limit">Bugünkü soru hakkı doldu; yarın yeniden sorabilirsiniz.</string>
     <string name="asst_error_unavailable">AI Asistan şu an yapılandırılmamış.</string>
     <string name="asst_error_provider">AI sağlayıcısına ulaşılamadı. Biraz sonra tekrar deneyin.</string>
+    <string name="dash_upkeep">Bakım ve belgeler</string>
+    <string name="dash_upkeep_assets">Ekipman bakımı</string>
+    <string name="dash_upkeep_vehicles">Araç muayene, sigorta, bakım</string>
+    <string name="dash_upkeep_assets_late">%1$d bakımı gecikti</string>
+    <string name="dash_upkeep_assets_due">%1$d bakımı 14 gün içinde</string>
+    <string name="dash_upkeep_vehicles_late">%1$d aracın tarihi geçti</string>
+    <string name="dash_upkeep_vehicles_due">%1$d aracın tarihi 30 gün içinde</string>
 </resources>

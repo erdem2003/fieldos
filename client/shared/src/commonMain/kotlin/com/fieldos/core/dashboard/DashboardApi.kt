@@ -105,7 +105,19 @@ data class Dashboard(
     @SerialName("teams_available") val teamsAvailable: Int,
     val teams: List<TeamCard> = emptyList(),
     val pending: List<PendingItem> = emptyList(),
+    val upkeep: Upkeep = Upkeep(),
 )
+
+/** Figma: Dashboard / Bakım ve belgeler. Equipment within 14 days, vehicles within 30 days count as due. */
+@Serializable
+data class Upkeep(
+    @SerialName("assets_overdue") val assetsOverdue: Int = 0,
+    @SerialName("assets_due") val assetsDue: Int = 0,
+    @SerialName("vehicles_overdue") val vehiclesOverdue: Int = 0,
+    @SerialName("vehicles_due") val vehiclesDue: Int = 0,
+) {
+    val any: Boolean get() = assetsOverdue + assetsDue + vehiclesOverdue + vehiclesDue > 0
+}
 
 interface DashboardApi {
     suspend fun dashboard(period: DashboardPeriod): Dashboard

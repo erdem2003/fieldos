@@ -177,6 +177,8 @@ private fun WebShell(compactSidebar: Boolean) {
                                 onOpenTeam = { nav.navigate("teams/$it") },
                                 onAllTeams = { nav.navigateSingleTop(WebDestination.Teams.name) },
                                 onAllPending = { nav.navigateSingleTop(WebDestination.Approvals.name) },
+                                onAssets = { nav.navigateSingleTop(WebDestination.Assets.name) },
+                                onVehicles = { nav.navigateSingleTop(WebDestination.Vehicles.name) },
                             )
                             WebDestination.Settings -> SettingsScreen(koinViewModel<SettingsViewModel>())
                             WebDestination.Reports -> ReportsScreen(koinViewModel<ReportsViewModel>()) { nav.navigate("workorders/$it") }

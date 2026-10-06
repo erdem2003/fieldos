@@ -1,0 +1,25 @@
+"""Notification titles in the recipient's app language (Turkish by default, English on request).
+The phone reports its language when it registers for push (POST /v1/me/devices)."""
+
+LANGUAGES = ("tr", "en")
+
+_TEXTS: dict[str, tuple[str, str]] = {  # key: (Turkish, English)
+    "assigned": ("Yeni görev", "New job"),
+    "assigned_critical": ("Yeni kritik görev", "New critical job"),
+    "critical_unassigned": ("Kritik iş atanmadı", "Critical job unassigned"),
+    "blocked": ("{n} engellendi", "{n} is blocked"),
+    "pending_review": ("{n} onay bekliyor", "{n} is awaiting review"),
+    "returned": ("{n} düzeltmeye geri gönderildi", "{n} was sent back for fixes"),
+    "cancelled": ("{n} iptal edildi", "{n} was cancelled"),
+    "approved": ("{n} onaylandı", "{n} was approved"),
+    "sla_overdue": ("SLA aşıldı: {n}", "SLA missed: {n}"),
+    "sla_warning": ("SLA riski: 30 dk kaldı", "SLA risk: 30 min left"),
+    "sla_missed": ("aşıldı", "missed"),
+    "sla_hours": ("{h} sa {m} dk", "{h} h {m} min"),
+    "sla_minutes": ("{m} dk", "{m} min"),
+}
+
+
+def text(key: str, lang: str | None, **args) -> str:
+    tr, en = _TEXTS[key]
+    return (en if lang == "en" else tr).format(**args)

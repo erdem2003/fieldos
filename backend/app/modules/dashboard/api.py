@@ -126,6 +126,13 @@ class PendingOut(BaseModel):
         )
 
 
+class UpkeepOut(BaseModel):
+    assets_overdue: int
+    assets_due: int
+    vehicles_overdue: int
+    vehicles_due: int
+
+
 class DashboardOut(BaseModel):
     user_name: str
     period: str
@@ -140,13 +147,15 @@ class DashboardOut(BaseModel):
     teams_available: int
     teams: list[TeamCardOut]
     pending: list[PendingOut]
+    upkeep: UpkeepOut
 
     @classmethod
     def of(cls, d: Dashboard) -> "DashboardOut":
         return cls(
-            **{k: getattr(d, k) for k in cls.model_fields if k not in ("teams", "pending")},
+            **{k: getattr(d, k) for k in cls.model_fields if k not in ("teams", "pending", "upkeep")},
             teams=[TeamCardOut.of(c) for c in d.teams],
             pending=[PendingOut.of(p) for p in d.pending],
+            upkeep=UpkeepOut(**d.upkeep.__dict__),
         )
 
 

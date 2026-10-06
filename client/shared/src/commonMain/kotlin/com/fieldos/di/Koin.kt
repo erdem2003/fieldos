@@ -83,7 +83,10 @@ val coreModule = module {
     viewModel { LocationSharingViewModel(get(), get(), get()) }
     single<NotificationsApi> { HttpNotificationsApi(get()) }
     single { LiveUpdates(get(), get()) }
-    single { PushRegistration(get(), get()) }
+    single {
+        val prefs = get<com.fieldos.core.settings.AppPreferences>()
+        PushRegistration(get(), get()) { prefs.languageCode.value ?: androidx.compose.ui.text.intl.Locale.current.language.takeIf { it == "en" } ?: "tr" }
+    }
     viewModel { NotificationsViewModel(get(), get()) }
     viewModel { DashboardViewModel(get(), get(), get(), get()) }
     viewModel { ApprovalsViewModel(get(), get(), get()) }

@@ -21,6 +21,7 @@ from typing import Protocol
 from app.core.realtime import Broker, NullBroker
 from app.core.security import Principal, Role
 from app.modules.notifications.events import WorkOrderChange
+from app.modules.notifications.texts import LANGUAGES, text
 from app.modules.workorders.domain import Priority, WorkOrder, WorkOrderStatus
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,10 @@ class Recipient:
     team_ids: set[str] = field(default_factory=set)
     prefs: dict[str, bool] = field(default_factory=dict)
     tokens: list[str] = field(default_factory=list)
+    language: str | None = None  # "tr" / "en" from the phone; None = Turkish
+
+
+Text = Callable[[str | None], str]  # recipient language -> text
 
 
 class NotificationRepository(Protocol):
@@ -87,7 +92,7 @@ class NotificationRepository(Protocol):
     def unread(self, org_id: str, uid: str) -> int: ...
     def mark_read(self, org_id: str, uid: str, ids: list[str] | None, at: datetime) -> None: ...
     def set_prefs(self, org_id: str, uid: str, prefs: dict[str, bool]) -> None: ...
-    def add_token(self, org_id: str, uid: str, token: str) -> None: ...
+    def add_token(self, org_id: str, uid: str, token: str, language: str | None = None) -> None: ...
     def remove_tokens(self, org_id: str, uid: str, tokens: list[str]) -> None: ...
     def sla_candidates(
         self, before: datetime
@@ -171,8 +176,9 @@ class NotificationService:
         self.repo.set_prefs(org_id, principal.uid, {g: bool(prefs[g]) for g in Group.ALL if g in prefs})
         return self.prefs(principal)
 
-    def register_device(self, principal: Principal, token: str) -> None:
-        self.repo.add_token(principal.require_organization(), principal.uid, token)
+    def register_device(self, principal: Principal, token: str, language: str | None = None) -> None:
+        lang = language if language in LANGUAGES else None
+        self.repo.add_token(principal.require_organization(), principal.uid, token, lang)
 
     def unregister_device(self, principal: Principal, token: str) -> None:
         self.repo.remove_tokens(principal.require_organization(), principal.uid, [token])
@@ -205,49 +211,42 @@ class NotificationService:
         people = self.repo.recipients(org_id)
         critical = wo.priority == Priority.CRITICAL
         label = f"{wo.number} · {wo.title}"
-        out: list[tuple[list[str], str, str, str]] = []  # (uids, type, title, body)
+        out: list[tuple[list[str], str, Text, Text]] = []  # (uids, type, title, body)
+
+        def fixed(s: str) -> Text:
+            return lambda lang: s
+
+        def titled(key: str) -> Text:
+            return lambda lang: text(key, lang, n=wo.number)
 
         new_assignees = [u for u in wo.assignee_ids if u not in c.previous_assignees]
         if c.kind in ("created", "assigned") and new_assignees:
-            title = "Yeni kritik görev" if critical else "Yeni görev"
-            out.append((new_assignees, "assigned", title, f"{label} · SLA {self._sla(wo)}"))
+            key = "assigned_critical" if critical else "assigned"
+            out.append(
+                (new_assignees, "assigned", titled(key), lambda lang: f"{label} · SLA {self._sla(wo, lang)}")
+            )
         if c.kind == "created" and critical and not wo.team_id and not wo.assignee_ids:
             out.append(
                 (
                     self._supervisors(people, wo),
                     "critical_unassigned",
-                    "Kritik iş atanmadı",
-                    f"{label}. SLA {self._sla(wo)}.",
+                    titled("critical_unassigned"),
+                    lambda lang: f"{label}. SLA {self._sla(wo, lang)}.",
                 )
             )
         if c.kind == "status":
+            reason_or_title = fixed(c.reason or wo.title)
             if wo.status == S.BLOCKED:
-                out.append(
-                    (
-                        self._supervisors(people, wo),
-                        "blocked",
-                        f"{wo.number} engellendi",
-                        c.reason or wo.title,
-                    )
-                )
+                out.append((self._supervisors(people, wo), "blocked", titled("blocked"), reason_or_title))
             elif wo.status == S.PENDING_REVIEW:
-                body = f"{wo.title} · {c.reason}" if c.reason else wo.title
-                out.append(
-                    (self._supervisors(people, wo), "pending_review", f"{wo.number} onay bekliyor", body)
-                )
+                body = fixed(f"{wo.title} · {c.reason}" if c.reason else wo.title)
+                out.append((self._supervisors(people, wo), "pending_review", titled("pending_review"), body))
             elif wo.status == S.IN_PROGRESS and c.before == S.PENDING_REVIEW:
-                out.append(
-                    (
-                        wo.assignee_ids,
-                        "returned",
-                        f"{wo.number} düzeltmeye geri gönderildi",
-                        c.reason or wo.title,
-                    )
-                )
+                out.append((wo.assignee_ids, "returned", titled("returned"), reason_or_title))
             elif wo.status == S.CANCELLED:
-                out.append((wo.assignee_ids, "cancelled", f"{wo.number} iptal edildi", c.reason or wo.title))
+                out.append((wo.assignee_ids, "cancelled", titled("cancelled"), reason_or_title))
             elif wo.status == S.COMPLETED:
-                out.append((wo.assignee_ids, "approved", f"{wo.number} onaylandı", wo.title))
+                out.append((wo.assignee_ids, "approved", titled("approved"), fixed(wo.title)))
 
         for uids, kind, title, body in out:
             self._deliver(
@@ -270,16 +269,24 @@ class NotificationService:
                 continue
             people = None
             if wo.sla_due_at <= now and overdue_at is None:
-                kind, title, field_name = "sla_overdue", f"SLA aşıldı: {wo.number}", "slaOverdueAt"
+                kind, field_name = "sla_overdue", "slaOverdueAt"
             elif wo.sla_due_at > now and warned_at is None:
-                kind, title, field_name = "sla_warning", "SLA riski: 30 dk kaldı", "slaWarnedAt"
+                kind, field_name = "sla_warning", "slaWarnedAt"
             else:
                 continue
             people = self.repo.recipients(wo.organization_id)
             uids = list(dict.fromkeys(self._supervisors(people, wo) + wo.assignee_ids))
             self.repo.mark_sla(wo.organization_id, wo.id, field_name, now)
+            label = f"{wo.number} · {wo.title}"
             self._deliver(
-                wo.organization_id, people, uids, kind, title, f"{wo.number} · {wo.title}", wo.id, True
+                wo.organization_id,
+                people,
+                uids,
+                kind,
+                lambda lang, kind=kind, n=wo.number: text(kind, lang, n=n),
+                lambda lang, label=label: label,
+                wo.id,
+                True,
             )
             sent += 1
         return sent
@@ -295,22 +302,27 @@ class NotificationService:
             if p.role in SUPERVISORS or (p.role == Role.TEAM_LEADER.value and wo.team_id in p.team_ids)
         ]
 
-    def _sla(self, wo: WorkOrder) -> str:
+    def _sla(self, wo: WorkOrder, lang: str | None) -> str:
         left = wo.sla_due_at - self.now()
         if left.total_seconds() <= 0:
-            return "aşıldı"
+            return text("sla_missed", lang)
         hours, minutes = int(left.total_seconds() // 3600), int(left.total_seconds() % 3600 // 60)
-        return f"{hours} sa {minutes} dk" if hours else f"{minutes} dk"
+        return text("sla_hours", lang, h=hours, m=minutes) if hours else text("sla_minutes", lang, m=minutes)
 
-    def _deliver(self, org_id, people, uids, kind, title, body, wo_id, high) -> None:
+    def _deliver(self, org_id, people, uids, kind, title: Text, body: Text, wo_id, high) -> None:
+        """Stores one notification per recipient, written in that recipient's language, and pushes it."""
         if not uids:
             return
         now = self.now()
-        items = [
-            Notification(uuid.uuid4().hex, org_id, uid, kind, title, body, wo_id, high, now)
-            for uid in uids
-            if uid in people
-        ]
+        items = []
+        for uid in uids:
+            if uid in people:
+                lang = people[uid].language
+                items.append(
+                    Notification(
+                        uuid.uuid4().hex, org_id, uid, kind, title(lang), body(lang), wo_id, high, now
+                    )
+                )
         if not items:
             return
         self.repo.save(items, now + RETENTION)
@@ -321,8 +333,8 @@ class NotificationService:
             if person.tokens and person.prefs.get(group, True):
                 dead = self.push.send(
                     person.tokens,
-                    title,
-                    body,
+                    n.title,
+                    n.body,
                     {"type": kind, "workOrderId": wo_id or "", "notificationId": n.id},
                     high,
                 )

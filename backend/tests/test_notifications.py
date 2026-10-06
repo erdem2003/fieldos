@@ -136,3 +136,17 @@ def test_changes_are_published_to_the_org_stream(client, broker):
 
     event = asyncio.run(first_event())
     assert event["type"] == "work_order"
+
+
+def test_notifications_follow_the_phone_language(client, notif_repo, push):
+    token = "fcm-token-" + "e" * 30
+    body = {"token": token, "language": "en"}
+    assert client.post("/v1/me/devices", json=body, headers=auth("tech-a")).status_code == 204
+    _wo(client, "HIGH", ["u-tech-a"])
+    [n] = _mine(client, "tech-a")["items"]
+    assert n["title"] == "New job" and " min" in n["body"]  # SLA countdown in English too
+    assert push.sent[-1][1] == "New job"
+    # Unknown languages fall back to Turkish.
+    other = {"token": "fcm-token-" + "f" * 30, "language": "xx"}
+    assert client.post("/v1/me/devices", json=other, headers=auth("admin-b")).status_code == 204
+    assert "u-admin-b" not in notif_repo.languages

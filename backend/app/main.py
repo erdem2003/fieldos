@@ -19,7 +19,7 @@ from app.modules.assistant.api import set_assistant_service
 from app.modules.assistant.service import AssistantService
 from app.modules.dashboard.api import router as dashboard_router
 from app.modules.dashboard.api import set_dashboard_service
-from app.modules.dashboard.service import DashboardService
+from app.modules.dashboard.service import DashboardService, upkeep
 from app.modules.identity.api import router as identity_router
 from app.modules.location.api import router as location_router
 from app.modules.location.api import set_location_service
@@ -171,6 +171,7 @@ def create_app(
             FirestoreVehicleRepository(db), lambda org: {t.id: t.name for t in teams_repo.teams(org)}
         )
     set_vehicle_service(vehicle_service)
+    dashboard_service.upkeep = lambda p: upkeep(asset_service, vehicle_service, p)
     if report_service is None:
         from app.core.firebase import firestore_client
         from app.modules.reports.repository import FirestoreReportRepository

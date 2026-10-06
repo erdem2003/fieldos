@@ -138,6 +138,16 @@ class Approvals:
 
 
 @dataclass
+class Upkeep:
+    """Figma: Dashboard / Bakım ve belgeler — equipment maintenance and vehicle dates needing attention."""
+
+    assets_overdue: int = 0
+    assets_due: int = 0  # within 14 days
+    vehicles_overdue: int = 0
+    vehicles_due: int = 0  # within 30 days
+
+
+@dataclass
 class Dashboard:
     user_name: str
     period: str
@@ -152,6 +162,7 @@ class Dashboard:
     teams_available: int
     teams: list[TeamCard] = field(default_factory=list)
     pending: list[PendingItem] = field(default_factory=list)
+    upkeep: Upkeep = field(default_factory=Upkeep)
 
 
 class DashboardService:
@@ -164,6 +175,8 @@ class DashboardService:
         self.repo = repo
         self.workforce = workforce
         self.now = now
+        # Set by the app once the asset and vehicle services exist; None = no upkeep card.
+        self.upkeep: Callable[[Principal], Upkeep] | None = None
 
     def dashboard(self, principal: Principal, period: str = "today") -> Dashboard:
         org_id = principal.require_organization()
@@ -207,6 +220,7 @@ class DashboardService:
             teams_available=sum(1 for c in cards if c.state == "available"),
             teams=cards,
             pending=self._pending(org_id, open_work, teams),
+            upkeep=self.upkeep(principal) if self.upkeep else Upkeep(),
         )
 
     def approvals(self, principal: Principal) -> Approvals:
@@ -292,3 +306,10 @@ class DashboardService:
         region = (w.location.region or "").strip().lower()
         same = [t for t in staffed if region and (t.region or "").strip().lower() == region]
         return (same or staffed or [None])[0]
+
+
+def upkeep(assets, vehicles, principal: Principal) -> Upkeep:
+    """Counts from the asset and vehicle registers (same thresholds as their pages)."""
+    a = [v.maintenance for v in assets.list(principal)]
+    v = [x.due for x in vehicles.list(principal)]
+    return Upkeep(a.count("overdue"), a.count("due"), v.count("overdue"), v.count("due"))
