@@ -374,6 +374,32 @@ class InMemoryMessagingRepository:
             self.read[(org_id, conv_id, read.uid)] = read
 
 
+class InMemoryUsageRepository:
+    def __init__(self) -> None:
+        self.counts: dict[tuple[str, str], int] = {}
+
+    def used(self, org_id, day):
+        return self.counts.get((org_id, day), 0)
+
+    def add(self, org_id, day):
+        self.counts[(org_id, day)] = self.used(org_id, day) + 1
+        return self.counts[(org_id, day)]
+
+
+class ScriptedModel:
+    """Chat model fake: returns queued replies in order and records every request."""
+
+    def __init__(self) -> None:
+        self.replies: list = []
+        self.requests: list[list[dict]] = []
+
+    def complete(self, messages, tools):
+        import copy
+
+        self.requests.append(copy.deepcopy(messages))
+        return self.replies.pop(0)
+
+
 class InMemoryVehicleRepository:
     def __init__(self) -> None:
         self.items: dict[tuple[str, str], object] = {}

@@ -65,6 +65,12 @@ Who is notified: assignees on assignment; company admins / operations managers /
 | GET | `/v1/vehicles` | admin, operations manager, team leader, technician | Every vehicle with `team_name` and the nearest of inspection / insurance / next service: `next_due_kind` (`inspection` / `insurance` / `service`), `next_due_at`, `due` (`ok` / `due` within 30 days / `overdue` / `none`; inactive vehicles are never flagged). Clients filter and search |
 | POST / PUT | `/v1/vehicles`, `/v1/vehicles/{id}` | admin, operations manager | `plate` (normalized, e.g. `34fos101` → `34 FOS 101`; unique per organization, 409 otherwise), `type` (`van` / `light_commercial` / `pickup` / `crane_truck` / `car` / `other`), `status` (`active` / `in_service` / `faulty` / `inactive`), `make_model`, `year`, `team_id` (a team of the organization or null), `inspection_until`, `insurance_until`, `last_service_at`, `next_service_at` (`yyyy-MM-dd`) |
 
+### AI assistant
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/assistant/status` | admin, operations manager, team leader | `{configured, used, limit}` — `configured` is false without `FIELDOS_OPENAI_API_KEY`; `used` / `limit` are today's questions for the organization |
+| POST | `/v1/assistant/ask` | admin, operations manager, team leader | `{messages: [{role: user / assistant, content}]}` — the conversation kept by the client (last 12 turns, 2000 characters each; the last turn must be the question). The model may call read-only tools (`work_orders`, `teams`, `people`, `assets`, `vehicles`, `performance`) that go through the regular services with the caller's permissions; it never changes data. Returns `{answer, work_orders (those the answer mentions by number), sources (tools used), as_of, used, limit}`. 429 when the daily limit (`FIELDOS_AI_DAILY_LIMIT`, default 50) is reached, 503 when not configured, 502 when the provider fails (failed questions are not counted). Nothing of the conversation is stored |
+
 ### Messages
 | Method | Path | Auth | Description |
 |---|---|---|---|

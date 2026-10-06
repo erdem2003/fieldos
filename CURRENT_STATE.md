@@ -136,6 +136,12 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Backend `modules/vehicles`: fleet register, one team per vehicle, inspection / insurance / service dates; the nearest date flags the vehicle 30 days ahead or when overdue. No live vehicle tracking and no mileage log (MVP decision)
 - Web: Araçlar list (tabs, search, team / status / type filters); clicking a row opens the same dialog for editing
 
+## AI assistant (branch `feature/work-orders`)
+- Figma page **AI Asistan** approved (2026-10-06): web first-run screen with suggested questions and conversation
+- Backend `modules/assistant`: OpenAI Chat Completions with function calling over six read-only tools (work orders, teams, people, assets, vehicles, performance), organization-scoped through the existing services; per-organization daily question cap; provider behind a small `ChatModel` protocol (`FIELDOS_OPENAI_BASE_URL` accepts any OpenAI-compatible endpoint)
+- Web: AI Asistan page; answers link the work orders they mention and name their sources; the conversation lives in the browser only
+- Needs `FIELDOS_OPENAI_API_KEY` in `backend/.env`; without it the page says the assistant is not set up
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
@@ -155,5 +161,5 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Settings: iOS photo picker not implemented; map markers still show initials; push texts ignore the chosen app language
 
 ## Next
-1. Remaining web page (AI assistant) — design first (MapLibre) and dashboard
+1. All planned web pages are built (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

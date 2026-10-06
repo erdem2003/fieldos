@@ -14,6 +14,9 @@ from app.core.security import FirebaseTokenVerifier, TokenVerifier, set_token_ve
 from app.modules.assets.api import router as assets_router
 from app.modules.assets.api import set_asset_service
 from app.modules.assets.service import AssetService
+from app.modules.assistant.api import router as assistant_router
+from app.modules.assistant.api import set_assistant_service
+from app.modules.assistant.service import AssistantService
 from app.modules.dashboard.api import router as dashboard_router
 from app.modules.dashboard.api import set_dashboard_service
 from app.modules.dashboard.service import DashboardService
@@ -63,6 +66,7 @@ def create_app(
     report_service: ReportService | None = None,
     settings_service: SettingsService | None = None,
     vehicle_service: VehicleService | None = None,
+    assistant_service: AssistantService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -190,6 +194,31 @@ def create_app(
         work_order_service.sla_hours = settings_service.cache.sla_hours
         location_service.org_policy = settings_service.cache.location
     set_settings_service(settings_service)
+    if assistant_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.assistant.model import OpenAIChatModel
+        from app.modules.assistant.repository import FirestoreUsageRepository
+        from app.modules.assistant.tools import AssistantTools
+
+        people = workforce_service.repo
+        assistant_service = AssistantService(
+            AssistantTools(
+                work_order_service,
+                workforce_service,
+                asset_service,
+                vehicle_service,
+                report_service,
+                now=work_order_service.now,
+            ),
+            FirestoreUsageRepository(firestore_client(settings.firebase_project_id)),
+            OpenAIChatModel(settings.openai_api_key, settings.openai_model, settings.openai_base_url)
+            if settings.openai_api_key
+            else None,
+            settings.ai_daily_limit,
+            time_zone=people.time_zone,
+            names=lambda org, uid: next((m.display_name for m in people.members(org) if m.uid == uid), ""),
+        )
+    set_assistant_service(assistant_service)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -256,6 +285,7 @@ def create_app(
     app.include_router(messaging_router)
     app.include_router(assets_router)
     app.include_router(vehicles_router)
+    app.include_router(assistant_router)
     app.include_router(reports_router)
     app.include_router(settings_router)
     return app

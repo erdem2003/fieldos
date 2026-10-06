@@ -17,6 +17,13 @@ class Settings(BaseSettings):
     redis_url: str = ""
     # Periodic SLA alert check; 0 disables (tests). Production may use Cloud Scheduler instead.
     sla_check_seconds: int = 60
+    # AI assistant (OpenAI). Empty key: the assistant page says it is not configured.
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4.1-mini"
+    # Any OpenAI-compatible Chat Completions endpoint (also a local stub for UI tests).
+    openai_base_url: str = "https://api.openai.com/v1"
+    # Questions per organization per day (cost cap).
+    ai_daily_limit: int = 50
 
     @property
     def cors_origin_list(self) -> list[str]:

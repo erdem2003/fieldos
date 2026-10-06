@@ -89,6 +89,7 @@ val coreModule = module {
     viewModel { ApprovalsViewModel(get(), get(), get()) }
     single<MessagingApi> { HttpMessagingApi(get()) }
     single<AssetsApi> { HttpAssetsApi(get()) }
+    single<com.fieldos.core.assistant.AssistantApi> { com.fieldos.core.assistant.HttpAssistantApi(get()) }
     single<com.fieldos.core.vehicles.VehiclesApi> { com.fieldos.core.vehicles.HttpVehiclesApi(get()) }
     single<ReportsApi> { HttpReportsApi(get()) }
     single<com.fieldos.core.settings.SettingsApi> { com.fieldos.core.settings.HttpSettingsApi(get()) }
@@ -97,6 +98,7 @@ val coreModule = module {
     viewModel { com.fieldos.feature.settings.SettingsViewModel(get(), get(), get(), get()) }
     viewModel { ReportsViewModel(get(), get(), today = { com.fieldos.feature.assets.today() }) }
     viewModel { AssetsViewModel(get(), get()) }
+    viewModel { com.fieldos.feature.assistant.AssistantViewModel(get()) }
     viewModel { com.fieldos.feature.vehicles.VehiclesViewModel(get(), get()) }
     viewModel { (idOrCode: String, byCode: Boolean) -> AssetDetailViewModel(idOrCode, byCode, get(), get()) }
     viewModel { MessagesViewModel(get(), get<LiveUpdates>().messageHints, get(), me = { (get<SessionManager>().session.value as? SessionState.Ready)?.me?.uid }) }

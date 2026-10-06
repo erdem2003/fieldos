@@ -5,6 +5,8 @@ from app.core.config import Settings
 from app.core.realtime import InMemoryBroker
 from app.main import create_app
 from app.modules.assets.service import AssetService
+from app.modules.assistant.service import AssistantService
+from app.modules.assistant.tools import AssistantTools
 from app.modules.dashboard.service import DashboardService
 from app.modules.location.service import LocationService
 from app.modules.messaging.service import MessagingService, NotificationPeople
@@ -28,9 +30,11 @@ from tests.fakes import (
     InMemoryOrganizationRepository,
     InMemoryReportRepository,
     InMemorySettingsRepository,
+    InMemoryUsageRepository,
     InMemoryVehicleRepository,
     InMemoryWorkforceRepository,
     InMemoryWorkOrderRepository,
+    ScriptedModel,
 )
 
 # token -> decoded claims, as firebase-admin would return them
@@ -154,6 +158,16 @@ def auth_admin():
 
 
 @pytest.fixture
+def ai_model():
+    return ScriptedModel()
+
+
+@pytest.fixture
+def ai_usage():
+    return InMemoryUsageRepository()
+
+
+@pytest.fixture
 def app(
     repo,
     claims,
@@ -167,23 +181,36 @@ def app(
     msg_repo,
     settings_repo,
     auth_admin,
+    ai_model,
+    ai_usage,
 ):
     notifications = NotificationService(notif_repo, push, broker)
     work_orders = WorkOrderService(wo_repo, geocoder=geocoder)
+    workforce = WorkforceService(wf_repo)
+    assets = AssetService(InMemoryAssetRepository(wo_repo), work_orders)
+    vehicles = VehicleService(
+        InMemoryVehicleRepository(), lambda org: {t.id: t.name for t in wf_repo.teams(org)}
+    )
+    reports = ReportService(InMemoryReportRepository(wo_repo), wf_repo)
     return create_app(
         Settings(environment="test", sla_check_seconds=0),
         verifier=FakeVerifier(),
         organization_service=OrganizationService(repo, claims),
         work_order_service=work_orders,
-        asset_service=AssetService(InMemoryAssetRepository(wo_repo), work_orders),
-        vehicle_service=VehicleService(
-            InMemoryVehicleRepository(), lambda org: {t.id: t.name for t in wf_repo.teams(org)}
+        asset_service=assets,
+        vehicle_service=vehicles,
+        report_service=reports,
+        assistant_service=AssistantService(
+            AssistantTools(work_orders, workforce, assets, vehicles, reports, now=work_orders.now),
+            ai_usage,
+            ai_model,
+            daily_limit=3,
+            time_zone=wf_repo.time_zone,
         ),
-        report_service=ReportService(InMemoryReportRepository(wo_repo), wf_repo),
         settings_service=SettingsService(
             settings_repo, auth_admin, cache=OrgSettingsCache(settings_repo, ttl_seconds=0)
         ),
-        workforce_service=WorkforceService(wf_repo),
+        workforce_service=workforce,
         dashboard_service=DashboardService(InMemoryDashboardRepository(wo_repo), wf_repo),
         location_service=LocationService(
             loc_repo, wf_repo, InMemoryDashboardRepository(wo_repo), broker=broker

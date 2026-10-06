@@ -61,6 +61,8 @@ import com.fieldos.core.notifications.RequestNotificationPermission
 import com.fieldos.core.settings.AppPreferences
 import com.fieldos.feature.approvals.ApprovalsScreen
 import com.fieldos.feature.settings.MobileProfileScreen
+import com.fieldos.feature.assistant.AssistantScreen
+import com.fieldos.feature.assistant.AssistantViewModel
 import com.fieldos.feature.vehicles.VehiclesScreen
 import com.fieldos.feature.vehicles.VehiclesViewModel
 import com.fieldos.feature.settings.SettingsScreen
@@ -178,6 +180,7 @@ private fun WebShell(compactSidebar: Boolean) {
                             )
                             WebDestination.Settings -> SettingsScreen(koinViewModel<SettingsViewModel>())
                             WebDestination.Reports -> ReportsScreen(koinViewModel<ReportsViewModel>()) { nav.navigate("workorders/$it") }
+                            WebDestination.Assistant -> AssistantScreen(koinViewModel<AssistantViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Vehicles -> VehiclesScreen(koinViewModel<VehiclesViewModel>())
                             WebDestination.Assets -> AssetsScreen(koinViewModel<AssetsViewModel>()) { nav.navigate("assets/$it") }
                             WebDestination.Messages -> MessagesScreen(koinViewModel<MessagesViewModel>()) { nav.navigate("workorders/$it") }
