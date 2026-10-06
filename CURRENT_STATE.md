@@ -131,7 +131,7 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Completion sends a note only; checklist and photos come with the inspection module
 - List search filters the loaded page only (server-side search later)
 - No push notifications yet (FCM); lists refresh on in-app changes and manual refresh
-- Notifications: push texts are Turkish only; tapping an Android notification opens the app but not yet the specific job; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
+- Notifications: push verified on a phone (Android 14) after the app asks for the notification permission; push texts are Turkish only; notification icon is the system default; tapping an Android notification opens the app but not yet the specific job; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
 - Map: Android/iOS show a notice instead of a map (technician map not designed yet); wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
 - Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
 - Workforce: “Call” action waits for phone numbers; team deletion not offered

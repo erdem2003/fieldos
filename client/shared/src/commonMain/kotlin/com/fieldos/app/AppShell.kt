@@ -53,6 +53,7 @@ import com.fieldos.designsystem.icon.FosIcons
 import com.fieldos.designsystem.theme.FosTheme
 import com.fieldos.feature.gallery.ComponentGalleryScreen
 import com.fieldos.feature.placeholder.PlaceholderScreen
+import com.fieldos.core.notifications.RequestNotificationPermission
 import com.fieldos.feature.approvals.ApprovalsScreen
 import com.fieldos.feature.reports.ReportsScreen
 import com.fieldos.feature.reports.ReportsViewModel
@@ -272,6 +273,8 @@ private fun Topbar(onNewWorkOrder: () -> Unit, bell: @Composable () -> Unit) {
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
 private fun MobileShell() {
+    // Pushes (new task, SLA, messages) are only shown with this permission on Android 13+.
+    RequestNotificationPermission()
     var selected by remember { mutableStateOf(MobileDestination.Tasks) }
     var openTask by remember { mutableStateOf<String?>(null) }
     var showNotifications by remember { mutableStateOf(false) }
