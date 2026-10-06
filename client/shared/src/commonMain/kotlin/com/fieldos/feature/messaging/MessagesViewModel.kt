@@ -112,7 +112,13 @@ class MessagesViewModel(
         if (chatVisible) markRead()
     }
 
-    fun updateDraft(text: String) = state.update { it.copy(draft = text) }
+    /** Id of the draft being sent; kept after a failure so a retry is not stored twice. */
+    private var pendingClientId: String? = null
+
+    fun updateDraft(text: String) {
+        if (text != state.value.draft) pendingClientId = null
+        state.update { it.copy(draft = text) }
+    }
 
     fun send() {
         val id = state.value.selectedId ?: return
@@ -120,8 +126,10 @@ class MessagesViewModel(
         if (text.isEmpty() || state.value.sending) return
         state.update { it.copy(sending = true, error = null) }
         viewModelScope.launch {
-            runCatching { api.send(id, text) }
+            val clientId = pendingClientId ?: newClientId().also { pendingClientId = it }
+            runCatching { api.send(id, text, clientId) }
                 .onSuccess {
+                    pendingClientId = null
                     state.update { it.copy(sending = false, draft = "") }
                     loadThread(keepOlder = true)
                     refresh(silent = true)
@@ -194,3 +202,7 @@ class MessagesViewModel(
         const val PAGE = 50
     }
 }
+
+private val IdChars = ('a'..'z') + ('0'..'9')
+
+private fun newClientId(): String = "m-" + (1..20).map { IdChars.random() }.joinToString("")

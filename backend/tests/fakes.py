@@ -333,10 +333,20 @@ class InMemoryMessagingRepository:
         from app.modules.messaging.service import Conversation, Message, Read
 
         conv = self.convs.setdefault((org_id, conv_id), Conversation(conv_id, kind, ref_id))
+        if message.client_id:
+            prior = next(
+                (m for m in self.msgs.get((org_id, conv_id), []) if m.client_id == message.client_id), None
+            )
+            if prior:
+                import dataclasses
+
+                return self.get(org_id, conv_id), dataclasses.replace(prior, repeat=True)
         conv.seq += 1
         person = message.sender_uid is not None
         conv.user_seq += 1 if person else 0
-        msg = Message(conv.seq, message.sender_uid, message.text, message.at, message.event)
+        msg = Message(
+            conv.seq, message.sender_uid, message.text, message.at, message.event, message.client_id
+        )
         self.msgs.setdefault((org_id, conv_id), []).append(msg)
         conv.last_text, conv.last_sender_uid, conv.last_system, conv.last_at = (
             msg.text,

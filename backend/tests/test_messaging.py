@@ -104,3 +104,23 @@ def test_work_order_changes_become_system_lines(client):
     assert [m["event"]["type"] for m in team_chat["messages"]] == ["status"]
     # System lines show up in the timeline but do not count as unread.
     assert _convs(client, "tech-a")[f"wo-{wo['id']}"]["unread"] == 0
+
+
+def test_resent_message_with_same_client_id_is_stored_once(client, notif_repo, push):
+    team = _team(client, "Kadıköy-2", ["u-tech-a", "u-tech-a2"])
+    conv = f"team-{team['id']}"
+    notif_repo.add_token("org-a", "u-tech-a2", "token-tech-a2-xxxxxxxxxxxxxxx")
+    body = {"text": "Yoldayım", "client_id": "m-7f3a"}
+    first = client.post(f"/v1/conversations/{conv}/messages", json=body, headers=auth("tech-a"))
+    again = client.post(f"/v1/conversations/{conv}/messages", json=body, headers=auth("tech-a"))
+    assert first.status_code == again.status_code == 201
+    assert first.json()["seq"] == again.json()["seq"] == 1
+    thread = client.get(f"/v1/conversations/{conv}/messages", headers=auth("tech-a")).json()
+    assert [m["text"] for m in thread["messages"]] == ["Yoldayım"]
+    assert len(push.sent) == 1  # no second push for the repeat
+    other = client.post(
+        f"/v1/conversations/{conv}/messages",
+        json={"text": "Vardım", "client_id": "m-8b1c"},
+        headers=auth("tech-a"),
+    )
+    assert other.json()["seq"] == 2

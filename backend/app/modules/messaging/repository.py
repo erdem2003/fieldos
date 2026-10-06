@@ -28,6 +28,7 @@ def _msg(d: dict) -> Message:
         text=d.get("text", ""),
         at=d["at"],
         event=d.get("event") or {},
+        client_id=d.get("clientId"),
     )
 
 
@@ -63,6 +64,18 @@ class FirestoreMessagingRepository:
         def run(tx):
             snap = ref.get(transaction=tx)
             d = snap.to_dict() if snap.exists else {}
+            sent = ref.collection("clientIds").document(message.client_id) if message.client_id else None
+            if sent is not None:
+                prior = sent.get(transaction=tx)
+                if prior.exists:
+                    old = (
+                        ref.collection("messages")
+                        .document(f"{int(prior.get('seq')):08d}")
+                        .get(transaction=tx)
+                    )
+                    repeat = _msg(old.to_dict())
+                    repeat.repeat = True
+                    return _conv(conv_id, d), repeat
             seq = int(d.get("seq", 0)) + 1
             person = message.sender_uid is not None
             user_seq = int(d.get("userSeq", 0)) + (1 if person else 0)
@@ -73,6 +86,7 @@ class FirestoreMessagingRepository:
                     "seq": seq,
                     "senderUid": msg.sender_uid,
                     "text": msg.text,
+                    "clientId": message.client_id,
                     "at": msg.at,
                     "event": msg.event or None,
                 },
@@ -91,6 +105,8 @@ class FirestoreMessagingRepository:
                 },
                 merge=True,
             )
+            if sent is not None:
+                tx.set(sent, {"seq": seq, "at": msg.at})
             if person:
                 tx.set(
                     ref.collection("reads").document(msg.sender_uid),

@@ -122,6 +122,7 @@ class ThreadOut(BaseModel):
 
 class MessageIn(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
+    client_id: str | None = Field(default=None, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
 
 
 @router.get("/conversations", response_model=list[ConversationOut])
@@ -153,7 +154,7 @@ def get_messages(
 )
 def post_message(conv_id: str, body: MessageIn, principal: CurrentPrincipal, service: Service):
     try:
-        return MessageOut.of(service.post(principal, conv_id, body.text))
+        return MessageOut.of(service.post(principal, conv_id, body.text, body.client_id))
     except MessagingError as e:
         raise _fail(e) from e
 

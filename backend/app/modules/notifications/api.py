@@ -1,4 +1,5 @@
 import asyncio
+import contextlib
 import json
 from datetime import datetime
 from typing import Annotated
@@ -139,7 +140,11 @@ async def stream(request: Request, principal: CurrentPrincipal):
                     continue
                 yield f"event: {event['type']}\ndata: {json.dumps(event)}\n\n"
         finally:
+            # Let the cancelled read finish before closing the subscription; closing a generator
+            # that is still running raised "aclose(): asynchronous generator is already running".
             pending.cancel()
+            with contextlib.suppress(asyncio.CancelledError, StopAsyncIteration, Exception):
+                await pending
             await source.aclose()
 
     return StreamingResponse(

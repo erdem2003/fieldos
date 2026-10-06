@@ -80,7 +80,8 @@ data class ChatThread(
 interface MessagingApi {
     suspend fun conversations(): List<Conversation>
     suspend fun thread(id: String, before: Int? = null): ChatThread
-    suspend fun send(id: String, text: String): ChatMessage
+    /** [clientId] makes a resend after a timeout safe: the server stores the message once. */
+    suspend fun send(id: String, text: String, clientId: String? = null): ChatMessage
     suspend fun markRead(id: String)
 }
 
@@ -92,8 +93,8 @@ class HttpMessagingApi(private val api: ApiClient) : MessagingApi {
         before?.let { parameter("before", it) }
     }.body()
 
-    override suspend fun send(id: String, text: String): ChatMessage =
-        api.send { method = HttpMethod.Post; url("v1/conversations/$id/messages"); setBody(SendBody(text)) }.body()
+    override suspend fun send(id: String, text: String, clientId: String?): ChatMessage =
+        api.send { method = HttpMethod.Post; url("v1/conversations/$id/messages"); setBody(SendBody(text, clientId)) }.body()
 
     override suspend fun markRead(id: String) {
         api.send { method = HttpMethod.Post; url("v1/conversations/$id/read") }
@@ -101,4 +102,4 @@ class HttpMessagingApi(private val api: ApiClient) : MessagingApi {
 }
 
 @Serializable
-private data class SendBody(val text: String)
+private data class SendBody(val text: String, @SerialName("client_id") val clientId: String? = null)

@@ -77,6 +77,9 @@ class Message:
     text: str
     at: datetime
     event: dict = field(default_factory=dict)  # system lines: {type, status?, number, teamId?}
+    # Sender's id for this message: a resend after a timeout returns the stored one, not a copy.
+    client_id: str | None = None
+    repeat: bool = False  # set by the repository when client_id was already stored
 
 
 @dataclass
@@ -94,7 +97,8 @@ class MessagingRepository(Protocol):
         self, org_id: str, conv_id: str, kind: str, ref_id: str, message: Message
     ) -> tuple[Conversation, Message]:
         """Atomically assigns the next seq, stores the message and updates the conversation; a
-        person's own message also moves their read marker."""
+        person's own message also moves their read marker. A known `client_id` returns the stored
+        message instead (its seq tells the caller it was a repeat)."""
         ...
 
     def messages(self, org_id: str, conv_id: str, before: int | None, limit: int) -> list[Message]: ...
@@ -213,7 +217,7 @@ class MessagingService:
 
     # ---- commands -----------------------------------------------------------------------------
 
-    def post(self, principal: Principal, conv_id: str, text: str) -> Message:
+    def post(self, principal: Principal, conv_id: str, text: str, client_id: str | None = None) -> Message:
         org_id = self._org(principal)
         text = (text or "").strip()
         if not text or len(text) > MAX_TEXT:
@@ -221,8 +225,14 @@ class MessagingService:
         view = self._resolve(principal, org_id, conv_id)
         conv = view.conversation
         saved_conv, msg = self.repo.append(
-            org_id, conv.id, conv.kind, conv.ref_id, Message(0, principal.uid, text, self.now())
+            org_id,
+            conv.id,
+            conv.kind,
+            conv.ref_id,
+            Message(0, principal.uid, text, self.now(), client_id=client_id),
         )
+        if msg.repeat:
+            return msg  # an earlier request with this client_id already published and pushed it
         self.broker.publish(org_id, {"type": "message", "conversation_id": conv.id})
         try:
             names = self.people.names(org_id)

@@ -30,7 +30,18 @@ actual fun platformModule(): Module = module {
         )
     }
     single<AuthService> { FirebaseAndroidAuthService(FirebaseAuth.getInstance(get<FirebaseApp>())) }
-    single { HttpClient(OkHttp) }
+    // Slow mobile networks: OkHttp's 10 s read timeout cut off writes the server still completed.
+    single {
+        HttpClient(OkHttp) {
+            engine {
+                config {
+                    connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+                    readTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
+                    writeTimeout(45, java.util.concurrent.TimeUnit.SECONDS)
+                }
+            }
+        }
+    }
     single<LocationSharing> { AndroidLocationSharing(androidContext()) }
     single<PushTokens> { get<FirebaseApp>(); FcmPushTokens() }
 }

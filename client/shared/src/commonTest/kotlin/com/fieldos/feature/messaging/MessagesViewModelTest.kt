@@ -39,7 +39,7 @@ private class FakeMessagingApi : MessagingApi {
         val msgs = messages[id].orEmpty().filter { before == null || it.seq < before }
         return ChatThread(conv, msgs, listOf(ReadMarker("u-ops", conv.seq)), mapOf("u-ops" to "Selin Kaya"))
     }
-    override suspend fun send(id: String, text: String): ChatMessage {
+    override suspend fun send(id: String, text: String, clientId: String?): ChatMessage {
         sent += id to text
         val m = ChatMessage((messages[id]?.size ?: 0) + 1, "u-me", text, "2026-10-06T09:05:00Z")
         messages.getOrPut(id) { mutableListOf() } += m

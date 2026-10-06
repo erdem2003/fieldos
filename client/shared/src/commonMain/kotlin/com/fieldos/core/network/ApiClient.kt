@@ -2,6 +2,7 @@ package com.fieldos.core.network
 
 import com.fieldos.core.auth.AuthService
 import io.ktor.client.HttpClient
+import io.ktor.http.HttpMethod
 import io.ktor.client.plugins.HttpRequestRetry
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.defaultRequest
@@ -33,13 +34,19 @@ sealed class ApiException(message: String) : Exception(message) {
  * HTTP client for the FieldOS backend. Attaches the current Firebase ID token and retries once
  * with a forced token refresh on 401 (e.g. right after custom claims changed).
  */
+private val Idempotent = setOf(HttpMethod.Get, HttpMethod.Head, HttpMethod.Put, HttpMethod.Delete, HttpMethod.Options)
+
 class ApiClient(baseUrl: String, httpClient: HttpClient, private val auth: AuthService) {
 
     @PublishedApi
     internal val http = httpClient.config {
         install(ContentNegotiation) { json(ApiJson) }
         install(HttpRequestRetry) {
-            retryOnExceptionOrServerErrors(maxRetries = 2)
+            // Only requests that are safe to repeat: a POST that timed out on the client may still
+            // have been applied by the server (message, transition, fault report) and must not run twice.
+            maxRetries = 2
+            retryIf { request, response -> request.method in Idempotent && response.status.value >= 500 }
+            retryOnExceptionIf { request, _ -> request.method in Idempotent }
             exponentialDelay()
         }
         install(SSE)
