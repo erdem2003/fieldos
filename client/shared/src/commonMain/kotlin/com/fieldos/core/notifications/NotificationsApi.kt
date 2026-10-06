@@ -37,6 +37,7 @@ data class NotificationPrefs(
     @SerialName("blocked_review") val blockedReview: Boolean = true,
     @SerialName("critical_unassigned") val criticalUnassigned: Boolean = true,
     val returned: Boolean = true,
+    val messages: Boolean = true,
 )
 
 interface NotificationsApi {

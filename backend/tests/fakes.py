@@ -309,3 +309,56 @@ class FakePush:
     def send(self, tokens, title, body, data, high):
         self.sent.append((list(tokens), title, high))
         return [t for t in tokens if t in self.dead]
+
+
+class InMemoryMessagingRepository:
+    def __init__(self) -> None:
+        self.convs: dict[tuple[str, str], object] = {}
+        self.msgs: dict[tuple[str, str], list] = {}
+        self.read: dict[tuple[str, str, str], object] = {}
+
+    def get(self, org_id, conv_id):
+        import copy
+
+        return copy.deepcopy(self.convs.get((org_id, conv_id)))
+
+    def get_many(self, org_id, ids):
+        return {i: self.get(org_id, i) for i in ids if (org_id, i) in self.convs}
+
+    def recent(self, org_id, limit):
+        items = [c for (o, _), c in self.convs.items() if o == org_id and c.last_at]
+        return sorted(items, key=lambda c: c.last_at, reverse=True)[:limit]
+
+    def append(self, org_id, conv_id, kind, ref_id, message):
+        from app.modules.messaging.service import Conversation, Message, Read
+
+        conv = self.convs.setdefault((org_id, conv_id), Conversation(conv_id, kind, ref_id))
+        conv.seq += 1
+        person = message.sender_uid is not None
+        conv.user_seq += 1 if person else 0
+        msg = Message(conv.seq, message.sender_uid, message.text, message.at, message.event)
+        self.msgs.setdefault((org_id, conv_id), []).append(msg)
+        conv.last_text, conv.last_sender_uid, conv.last_system, conv.last_at = (
+            msg.text,
+            msg.sender_uid,
+            not person,
+            msg.at,
+        )
+        if person:
+            self.read[(org_id, conv_id, msg.sender_uid)] = Read(msg.sender_uid, conv.seq, conv.user_seq)
+        return self.get(org_id, conv_id), msg
+
+    def messages(self, org_id, conv_id, before, limit):
+        items = [m for m in self.msgs.get((org_id, conv_id), []) if before is None or m.seq < before]
+        return items[-limit:]
+
+    def reads(self, org_id, conv_id):
+        return [r for (o, c, _), r in self.read.items() if o == org_id and c == conv_id]
+
+    def reads_of(self, org_id, uid, conv_ids):
+        return {c: self.read[(org_id, c, uid)] for c in conv_ids if (org_id, c, uid) in self.read}
+
+    def mark_read(self, org_id, conv_id, read, at):
+        cur = self.read.get((org_id, conv_id, read.uid))
+        if cur is None or cur.seq < read.seq:
+            self.read[(org_id, conv_id, read.uid)] = read

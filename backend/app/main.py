@@ -18,6 +18,9 @@ from app.modules.identity.api import router as identity_router
 from app.modules.location.api import router as location_router
 from app.modules.location.api import set_location_service
 from app.modules.location.service import LocationService
+from app.modules.messaging.api import router as messaging_router
+from app.modules.messaging.api import set_messaging_service
+from app.modules.messaging.service import MessagingService, NotificationPeople
 from app.modules.notifications.api import router as notifications_router
 from app.modules.notifications.api import set_notification_service
 from app.modules.notifications.service import FcmPush, NotificationService
@@ -43,6 +46,7 @@ def create_app(
     dashboard_service: DashboardService | None = None,
     location_service: LocationService | None = None,
     notification_service: NotificationService | None = None,
+    messaging_service: MessagingService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -109,6 +113,23 @@ def create_app(
             broker=broker,
         )
     set_location_service(location_service)
+    if messaging_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.messaging.repository import FirestoreMessagingRepository
+        from app.modules.workforce.service import FirestoreWorkforceRepository
+        from app.modules.workorders.repository import FirestoreWorkOrderRepository
+
+        db = firestore_client(settings.firebase_project_id)
+        workforce_repo = FirestoreWorkforceRepository(db)
+        messaging_service = MessagingService(
+            FirestoreMessagingRepository(db),
+            workforce_repo,
+            FirestoreWorkOrderRepository(db),
+            NotificationPeople(workforce_repo, notification_service),
+            broker=broker,
+        )
+    work_order_service.listeners.append(messaging_service.on_work_order)
+    set_messaging_service(messaging_service)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -172,4 +193,5 @@ def create_app(
     app.include_router(dashboard_router)
     app.include_router(location_router)
     app.include_router(notifications_router)
+    app.include_router(messaging_router)
     return app

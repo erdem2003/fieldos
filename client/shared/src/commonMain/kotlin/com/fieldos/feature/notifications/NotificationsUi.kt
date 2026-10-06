@@ -220,6 +220,7 @@ private fun PrefsDialog(state: NotificationsState, vm: NotificationsViewModel) {
             Triple(Res.string.ntf_pref_blocked to Res.string.ntf_pref_blocked_hint, prefs.blockedReview) { v -> prefs.copy(blockedReview = v) },
             Triple(Res.string.ntf_pref_critical to Res.string.ntf_pref_critical_hint, prefs.criticalUnassigned) { v -> prefs.copy(criticalUnassigned = v) },
             Triple(Res.string.ntf_pref_returned to Res.string.ntf_pref_returned_hint, prefs.returned) { v -> prefs.copy(returned = v) },
+            Triple(Res.string.ntf_pref_messages to Res.string.ntf_pref_messages_hint, prefs.messages) { v -> prefs.copy(messages = v) },
         )
         rows.forEachIndexed { i, (labels, on, set) ->
             if (i > 0) FosDivider()

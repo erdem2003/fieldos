@@ -109,6 +109,11 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Backend: `GET /v1/approvals` (dashboard module); rejected work now counts as open and shows up as a decision; blocked work resumes at the step it stopped (BLOCKED → ACCEPTED allowed); sending back from review needs a note
 - Web: decision list with tabs + detail (facts, note, history, team picker with the server's suggestion first); dashboard “Tümünü gör” links here
 
+## Messages (branch `feature/work-orders`)
+- Figma page **Mesajlar** approved (2026-10-06): web team chat + job chat, mobile chat entry on Görevlerim, chat list, chat. Old draft frames removed
+- Backend `modules/messaging`: conversations per team and per work order (access derived from teams / assignment), messages with seq counters, read markers, system lines from work order changes, push via the `messages` preference group, SSE hints
+- Web: Mesajlar page (thread list with tabs, conversation, context panel); mobile: chat button with unread badge on the task list, chat list, chat, “Sohbet” on task detail
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
@@ -118,10 +123,11 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Notifications: push texts are Turkish only; tapping an Android notification opens the app but not yet the specific job; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
 - Map: Android/iOS show a notice instead of a map (technician map not designed yet); wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
 - Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
-- Workforce: “Call” / “Message” actions from the design wait for phone numbers and messaging (F18); team deletion not offered
+- Workforce: “Call” action waits for phone numbers; team deletion not offered
+- Messages: text only (photos come with Storage); tapping a message push opens the app, not the chat; no web sidebar unread count; supervisors only get message pushes in chats they took part in
 - Presence uses the organization time zone on the server; the client shows times in fixed UTC+3
 - Team leaders are not yet restricted to their own team (needs teams)
 
 ## Next
-1. Remaining web pages (Messages, Assets, Vehicles, AI assistant, Reports, Settings) — design first (MapLibre) and dashboard
+1. Remaining web pages (Assets, Vehicles, AI assistant, Reports, Settings) — design first (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

@@ -72,6 +72,7 @@ class PrefsModel(BaseModel):
     blocked_review: bool = True
     critical_unassigned: bool = True
     returned: bool = True
+    messages: bool = True
 
 
 class DeviceIn(BaseModel):

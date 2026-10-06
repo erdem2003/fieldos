@@ -39,7 +39,8 @@ class Group:
     BLOCKED_REVIEW = "blocked_review"
     CRITICAL_UNASSIGNED = "critical_unassigned"
     RETURNED = "returned"
-    ALL = (ASSIGNED, SLA, BLOCKED_REVIEW, CRITICAL_UNASSIGNED, RETURNED)
+    MESSAGES = "messages"  # chat messages: phone push only, never listed in the notification center
+    ALL = (ASSIGNED, SLA, BLOCKED_REVIEW, CRITICAL_UNASSIGNED, RETURNED, MESSAGES)
 
 
 # type → preference group
@@ -175,6 +176,18 @@ class NotificationService:
 
     def unregister_device(self, principal: Principal, token: str) -> None:
         self.repo.remove_tokens(principal.require_organization(), principal.uid, [token])
+
+    def push_message(self, org_id: str, uids: list[str], title: str, body: str, conv_id: str) -> None:
+        """Chat message push (Group.MESSAGES); the notification center does not list messages."""
+        people = self.repo.recipients(org_id)
+        for uid in uids:
+            person = people.get(uid)
+            if person and person.tokens and person.prefs.get(Group.MESSAGES, True):
+                dead = self.push.send(
+                    person.tokens, title, body, {"type": "message", "conversationId": conv_id}, False
+                )
+                if dead:
+                    self.repo.remove_tokens(org_id, uid, dead)
 
     # ---- events -------------------------------------------------------------------------------
 

@@ -6,6 +6,7 @@ from app.core.realtime import InMemoryBroker
 from app.main import create_app
 from app.modules.dashboard.service import DashboardService
 from app.modules.location.service import LocationService
+from app.modules.messaging.service import MessagingService, NotificationPeople
 from app.modules.notifications.service import NotificationService
 from app.modules.organizations.service import OrganizationService
 from app.modules.workforce.service import MemberView, WorkforceService
@@ -16,6 +17,7 @@ from tests.fakes import (
     FakePush,
     InMemoryDashboardRepository,
     InMemoryLocationRepository,
+    InMemoryMessagingRepository,
     InMemoryNotificationRepository,
     InMemoryOrganizationRepository,
     InMemoryWorkforceRepository,
@@ -128,7 +130,13 @@ def broker():
 
 
 @pytest.fixture
-def app(repo, claims, wo_repo, wf_repo, loc_repo, geocoder, notif_repo, push, broker):
+def msg_repo():
+    return InMemoryMessagingRepository()
+
+
+@pytest.fixture
+def app(repo, claims, wo_repo, wf_repo, loc_repo, geocoder, notif_repo, push, broker, msg_repo):
+    notifications = NotificationService(notif_repo, push, broker)
     return create_app(
         Settings(environment="test", sla_check_seconds=0),
         verifier=FakeVerifier(),
@@ -139,7 +147,10 @@ def app(repo, claims, wo_repo, wf_repo, loc_repo, geocoder, notif_repo, push, br
         location_service=LocationService(
             loc_repo, wf_repo, InMemoryDashboardRepository(wo_repo), broker=broker
         ),
-        notification_service=NotificationService(notif_repo, push, broker),
+        notification_service=notifications,
+        messaging_service=MessagingService(
+            msg_repo, wf_repo, wo_repo, NotificationPeople(wf_repo, notifications), broker=broker
+        ),
         broker=broker,
     )
 

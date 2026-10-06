@@ -58,7 +58,7 @@ fun TaskListScreen(viewModel: TaskListViewModel, bell: @Composable () -> Unit = 
                 Text(stringResource(Res.string.tasks_title), style = FosTheme.typography.h2, color = FosTheme.colors.textPrimary)
                 if (!state.loading) Text(stringResource(Res.string.tasks_active, state.activeCount), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
             }
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
                 FosIconButton(FosIcons.Sync, stringResource(Res.string.action_retry), viewModel::refresh, style = FosButtonStyle.Ghost)
                 bell()
             }
@@ -124,7 +124,7 @@ private fun TaskCard(wo: WorkOrder, now: kotlin.time.Instant, highlighted: Boole
 /** Figma: Mobile / Görev detayı. The primary action follows the status; reject/block need a reason. */
 @OptIn(ExperimentalTime::class)
 @Composable
-fun TaskDetailScreen(viewModel: TaskDetailViewModel, onBack: () -> Unit) {
+fun TaskDetailScreen(viewModel: TaskDetailViewModel, onBack: () -> Unit, onChat: (() -> Unit)? = null) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val now by rememberNow()
     val uriHandler = LocalUriHandler.current
@@ -132,7 +132,8 @@ fun TaskDetailScreen(viewModel: TaskDetailViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(c.bgCanvas)) {
         Row(Modifier.fillMaxWidth().padding(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
             FosIconButton(FosIcons.ChevronLeft, stringResource(Res.string.wiz_back), onBack, style = FosButtonStyle.Ghost)
-            Text(state.workOrder?.number.orEmpty(), style = FosTheme.typography.mono, color = c.textSecondary)
+            Text(state.workOrder?.number.orEmpty(), Modifier.weight(1f), style = FosTheme.typography.mono, color = c.textSecondary)
+            if (onChat != null) FosButton(stringResource(Res.string.msg_open_chat), onChat, style = FosButtonStyle.Ghost, size = FosButtonSize.Small, icon = FosIcons.Message)
         }
         val wo = state.workOrder
         val error = state.error

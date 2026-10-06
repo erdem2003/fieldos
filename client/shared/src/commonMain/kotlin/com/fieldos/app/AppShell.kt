@@ -48,6 +48,11 @@ import com.fieldos.designsystem.theme.FosTheme
 import com.fieldos.feature.gallery.ComponentGalleryScreen
 import com.fieldos.feature.placeholder.PlaceholderScreen
 import com.fieldos.feature.approvals.ApprovalsScreen
+import com.fieldos.feature.messaging.ChatButton
+import com.fieldos.feature.messaging.ChatListScreen
+import com.fieldos.feature.messaging.ChatScreen
+import com.fieldos.feature.messaging.MessagesScreen
+import com.fieldos.feature.messaging.MessagesViewModel
 import com.fieldos.feature.approvals.ApprovalsViewModel
 import com.fieldos.feature.workorders.CreateWorkOrderViewModel
 import com.fieldos.feature.workorders.CreateWorkOrderWizard
@@ -141,6 +146,7 @@ private fun WebShell(compactSidebar: Boolean) {
                                 onAllTeams = { nav.navigateSingleTop(WebDestination.Teams.name) },
                                 onAllPending = { nav.navigateSingleTop(WebDestination.Approvals.name) },
                             )
+                            WebDestination.Messages -> MessagesScreen(koinViewModel<MessagesViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Approvals -> ApprovalsScreen(koinViewModel<ApprovalsViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.OperationsMap -> OperationsMapScreen(koinViewModel<OperationsMapViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Teams -> TeamsScreen(koinViewModel<TeamsViewModel>()) { id -> nav.navigate("teams/$id") }
@@ -243,6 +249,11 @@ private fun MobileShell() {
     var selected by remember { mutableStateOf(MobileDestination.Tasks) }
     var openTask by remember { mutableStateOf<String?>(null) }
     var showNotifications by remember { mutableStateOf(false) }
+    // Chats: the list (from the tasks header) and an open conversation (from the list or a task).
+    var showChats by remember { mutableStateOf(false) }
+    var chatOpen by remember { mutableStateOf(false) }
+    val messages = koinViewModel<MessagesViewModel>()
+    val msg by messages.uiState.collectAsStateWithLifecycle()
     val notifications = koinViewModel<NotificationsViewModel>()
     val ntf by notifications.uiState.collectAsStateWithLifecycle()
     val location = koinViewModel<LocationSharingViewModel>()
@@ -257,16 +268,27 @@ private fun MobileShell() {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             val taskId = openTask
             when {
+                chatOpen -> ChatScreen(messages, onBack = { chatOpen = false; messages.open(null) }) { id ->
+                    chatOpen = false; showChats = false; selected = MobileDestination.Tasks; openTask = id
+                }
+                showChats -> ChatListScreen(messages, onBack = { showChats = false }) { id -> messages.open(id); chatOpen = true }
                 showNotifications -> NotificationsScreen(ntf, notifications, onBack = { showNotifications = false }) { id ->
                     showNotifications = false
                     selected = MobileDestination.Tasks
                     openTask = id
                 }
                 selected == MobileDestination.Tasks && taskId != null ->
-                    TaskDetailScreen(koinViewModel<TaskDetailViewModel>(key = "task-$taskId") { parametersOf(taskId) }, onBack = { openTask = null })
+                    TaskDetailScreen(
+                        koinViewModel<TaskDetailViewModel>(key = "task-$taskId") { parametersOf(taskId) },
+                        onBack = { openTask = null },
+                        onChat = { messages.open("wo-$taskId"); chatOpen = true },
+                    )
                 selected == MobileDestination.Tasks -> {
                     val tasks = koinViewModel<TaskListViewModel>()
-                    TaskListScreen(tasks, bell = { NotificationBell(ntf.unread) { showNotifications = true } }) { id -> openTask = id }
+                    TaskListScreen(tasks, bell = {
+                        ChatButton(msg.unreadTotal) { showChats = true }
+                        NotificationBell(ntf.unread) { showNotifications = true }
+                    }) { id -> openTask = id }
                 }
                 selected == MobileDestination.Profile -> ComponentGalleryScreen()
                 else -> PlaceholderScreen(stringResource(selected.label))

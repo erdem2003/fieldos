@@ -30,6 +30,10 @@ import com.fieldos.feature.notifications.NotificationsViewModel
 import com.fieldos.core.dashboard.HttpDashboardApi
 import com.fieldos.feature.dashboard.DashboardViewModel
 import com.fieldos.feature.approvals.ApprovalsViewModel
+import com.fieldos.core.messaging.HttpMessagingApi
+import com.fieldos.core.messaging.MessagingApi
+import com.fieldos.core.session.SessionState
+import com.fieldos.feature.messaging.MessagesViewModel
 import com.fieldos.core.workforce.WorkforceApi
 import com.fieldos.feature.workforce.EmployeeDetailViewModel
 import com.fieldos.feature.workforce.EmployeesViewModel
@@ -76,6 +80,8 @@ val coreModule = module {
     viewModel { NotificationsViewModel(get(), get()) }
     viewModel { DashboardViewModel(get(), get(), get(), get()) }
     viewModel { ApprovalsViewModel(get(), get(), get()) }
+    single<MessagingApi> { HttpMessagingApi(get()) }
+    viewModel { MessagesViewModel(get(), get<LiveUpdates>().messageHints, get(), me = { (get<SessionManager>().session.value as? SessionState.Ready)?.me?.uid }) }
     viewModel { TeamsViewModel(get(), get(), get(), get()) }
     viewModel { (id: String) -> TeamDetailViewModel(id, get(), get(), get(), get()) }
     viewModel { EmployeesViewModel(get(), get(), get()) }

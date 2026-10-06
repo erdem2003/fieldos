@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.coroutineScope
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -23,10 +25,13 @@ import kotlin.time.Duration.Companion.seconds
 class LiveUpdates(private val api: ApiClient, private val changes: WorkOrderChanges) {
     private val location = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val notifications = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val messages = MutableSharedFlow<String>(extraBufferCapacity = 16)
     private val connectedState = MutableStateFlow(false)
 
     val locationHints: SharedFlow<Unit> get() = location
     val notificationHints: SharedFlow<Unit> get() = notifications
+    /** Conversation id of a new message or read marker; empty after a reconnect (reload everything). */
+    val messageHints: SharedFlow<String> get() = messages
     /** True while the stream is open; screens can relax their fallback polling. */
     val connected: StateFlow<Boolean> = connectedState.asStateFlow()
 
@@ -36,7 +41,7 @@ class LiveUpdates(private val api: ApiClient, private val changes: WorkOrderChan
         var pendingChange: Job? = null
         while (true) {
             try {
-                api.events("v1/stream") { type, _ ->
+                api.events("v1/stream") { type, data ->
                     connectedState.value = true
                     backoff = 2.seconds
                     when (type) {
@@ -47,6 +52,7 @@ class LiveUpdates(private val api: ApiClient, private val changes: WorkOrderChan
                         }
                         "location" -> location.tryEmit(Unit)
                         "notifications" -> notifications.tryEmit(Unit)
+                        "message", "message_read" -> messages.tryEmit(conversationId(data))
                     }
                 }
             } catch (e: CancellationException) {
@@ -61,6 +67,11 @@ class LiveUpdates(private val api: ApiClient, private val changes: WorkOrderChan
             // Anything may have changed while disconnected.
             changes.notifyChanged()
             notifications.tryEmit(Unit)
+            messages.tryEmit("")
         }
     }
+
+    private fun conversationId(data: String): String = runCatching {
+        ApiClient.ApiJson.parseToJsonElement(data).jsonObject["conversation_id"]?.jsonPrimitive?.content
+    }.getOrNull().orEmpty()
 }
