@@ -58,6 +58,7 @@ class FcmService : FirebaseMessagingService() {
         val channel = n.channelId ?: PushChannels.WORK
         val open = packageManager.getLaunchIntentForPackage(packageName)?.apply {
             message.data["workOrderId"]?.let { putExtra("workOrderId", it) }
+            message.data["conversationId"]?.let { putExtra("conversationId", it) }
         }?.let { PendingIntent.getActivity(this, message.messageId.hashCode(), it, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT) }
         val notification = NotificationCompat.Builder(this, channel)
             .setSmallIcon(android.R.drawable.ic_dialog_info)

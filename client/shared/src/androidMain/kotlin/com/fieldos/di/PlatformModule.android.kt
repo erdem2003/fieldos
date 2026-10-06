@@ -45,3 +45,11 @@ actual fun platformModule(): Module = module {
     single<LocationSharing> { AndroidLocationSharing(androidContext()) }
     single<PushTokens> { get<FirebaseApp>(); FcmPushTokens() }
 }
+
+/**
+ * Firebase is configured in code (no google-services.json), so its automatic start-up fails. Call
+ * from Application.onCreate after Koin so pushes and notification taps find it ready.
+ */
+fun startFirebase() {
+    org.koin.core.context.GlobalContext.get().get<FirebaseApp>()
+}

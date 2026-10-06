@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.ui.backhandler.BackHandler
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -27,6 +28,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,6 +55,8 @@ import com.fieldos.designsystem.icon.FosIcons
 import com.fieldos.designsystem.theme.FosTheme
 import com.fieldos.feature.gallery.ComponentGalleryScreen
 import com.fieldos.feature.placeholder.PlaceholderScreen
+import com.fieldos.core.notifications.OpenRequests
+import com.fieldos.core.notifications.OpenTarget
 import com.fieldos.core.notifications.RequestNotificationPermission
 import com.fieldos.feature.approvals.ApprovalsScreen
 import com.fieldos.feature.reports.ReportsScreen
@@ -290,10 +294,20 @@ private fun MobileShell() {
     val sharing by location.uiState.collectAsStateWithLifecycle()
     val askPermission = rememberLocationPermissionRequest(location::permissionResult)
     if (sharing.showRationale) {
-        Box(Modifier.fillMaxSize().statusBarsPadding()) { LocationRationaleScreen(onAllow = askPermission, onLater = location::decline) }
+        Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) { LocationRationaleScreen(onAllow = askPermission, onLater = location::decline) }
         return
     }
     // imePadding: the keyboard shrinks the screen instead of pushing it (chat composer, forms).
+    // A tapped notification opens its job or chat.
+    val openTarget by OpenRequests.target.collectAsStateWithLifecycle()
+    LaunchedEffect(openTarget) {
+        when (val t = openTarget) {
+            is OpenTarget.WorkOrder -> { showChats = false; chatOpen = false; showNotifications = false; selected = MobileDestination.Tasks; openTask = t.id }
+            is OpenTarget.Conversation -> { showNotifications = false; messages.open(t.id); chatOpen = true }
+            null -> return@LaunchedEffect
+        }
+        OpenRequests.consume()
+    }
     // System back steps out of the innermost open screen instead of leaving the app.
     val canGoBack = chatOpen || showChats || showNotifications || openTask != null || scannedCode != null
     BackHandler(enabled = canGoBack) {
