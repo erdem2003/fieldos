@@ -11,9 +11,11 @@ from app.modules.messaging.service import MessagingService, NotificationPeople
 from app.modules.notifications.service import NotificationService
 from app.modules.organizations.service import OrganizationService
 from app.modules.reports.service import ReportService
+from app.modules.settings.service import OrgSettingsCache, SettingsService
 from app.modules.workforce.service import MemberView, WorkforceService
 from app.modules.workorders.service import WorkOrderService
 from tests.fakes import (
+    FakeAuthAdmin,
     FakeClaims,
     FakeGeocoder,
     FakePush,
@@ -24,6 +26,7 @@ from tests.fakes import (
     InMemoryNotificationRepository,
     InMemoryOrganizationRepository,
     InMemoryReportRepository,
+    InMemorySettingsRepository,
     InMemoryWorkforceRepository,
     InMemoryWorkOrderRepository,
 )
@@ -139,7 +142,30 @@ def msg_repo():
 
 
 @pytest.fixture
-def app(repo, claims, wo_repo, wf_repo, loc_repo, geocoder, notif_repo, push, broker, msg_repo):
+def settings_repo():
+    return InMemorySettingsRepository()
+
+
+@pytest.fixture
+def auth_admin():
+    return FakeAuthAdmin()
+
+
+@pytest.fixture
+def app(
+    repo,
+    claims,
+    wo_repo,
+    wf_repo,
+    loc_repo,
+    geocoder,
+    notif_repo,
+    push,
+    broker,
+    msg_repo,
+    settings_repo,
+    auth_admin,
+):
     notifications = NotificationService(notif_repo, push, broker)
     work_orders = WorkOrderService(wo_repo, geocoder=geocoder)
     return create_app(
@@ -149,6 +175,9 @@ def app(repo, claims, wo_repo, wf_repo, loc_repo, geocoder, notif_repo, push, br
         work_order_service=work_orders,
         asset_service=AssetService(InMemoryAssetRepository(wo_repo), work_orders),
         report_service=ReportService(InMemoryReportRepository(wo_repo), wf_repo),
+        settings_service=SettingsService(
+            settings_repo, auth_admin, cache=OrgSettingsCache(settings_repo, ttl_seconds=0)
+        ),
         workforce_service=WorkforceService(wf_repo),
         dashboard_service=DashboardService(InMemoryDashboardRepository(wo_repo), wf_repo),
         location_service=LocationService(

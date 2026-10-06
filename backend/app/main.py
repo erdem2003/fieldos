@@ -33,6 +33,9 @@ from app.modules.organizations.service import FirebaseClaimsWriter, Organization
 from app.modules.reports.api import router as reports_router
 from app.modules.reports.api import set_report_service
 from app.modules.reports.service import ReportService
+from app.modules.settings.api import router as settings_router
+from app.modules.settings.api import set_settings_service
+from app.modules.settings.service import FirebaseAuthAdmin, OrgSettingsCache, SettingsService
 from app.modules.workforce.api import router as workforce_router
 from app.modules.workforce.api import set_workforce_service
 from app.modules.workforce.service import WorkforceService
@@ -55,6 +58,7 @@ def create_app(
     messaging_service: MessagingService | None = None,
     asset_service: AssetService | None = None,
     report_service: ReportService | None = None,
+    settings_service: SettingsService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -68,7 +72,8 @@ def create_app(
         )
     set_notification_service(notification_service, broker)
     configure_logging(settings.log_level)
-    set_token_verifier(verifier or FirebaseTokenVerifier(settings.firebase_project_id))
+    verifier = verifier or FirebaseTokenVerifier(settings.firebase_project_id)
+    set_token_verifier(verifier)
     if organization_service is None:
         from app.core.firebase import firestore_client
         from app.modules.organizations.repository import FirestoreOrganizationRepository
@@ -155,6 +160,21 @@ def create_app(
         db = firestore_client(settings.firebase_project_id)
         report_service = ReportService(FirestoreReportRepository(db), FirestoreWorkforceRepository(db))
     set_report_service(report_service)
+    if settings_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.settings.repository import FirestoreSettingsRepository
+
+        settings_repo = FirestoreSettingsRepository(firestore_client(settings.firebase_project_id))
+        settings_service = SettingsService(
+            settings_repo,
+            FirebaseAuthAdmin(),
+            forget_session=getattr(verifier, "forget", lambda uid: None),
+            cache=OrgSettingsCache(settings_repo),
+        )
+    if settings_service.cache is not None:
+        work_order_service.sla_hours = settings_service.cache.sla_hours
+        location_service.org_policy = settings_service.cache.location
+    set_settings_service(settings_service)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -221,4 +241,5 @@ def create_app(
     app.include_router(messaging_router)
     app.include_router(assets_router)
     app.include_router(reports_router)
+    app.include_router(settings_router)
     return app

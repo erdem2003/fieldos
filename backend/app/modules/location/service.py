@@ -11,6 +11,7 @@ Firestore layout:
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -26,6 +27,7 @@ S = WorkOrderStatus
 SHARER_ROLES = frozenset({Role.FIELD_TECHNICIAN, Role.TEAM_LEADER})
 VIEWER_ROLES = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER, Role.TEAM_LEADER})
 SHARE_STATUSES = frozenset({"ON_THE_WAY", "IN_PROGRESS"})
+logger = logging.getLogger(__name__)
 INTERVAL_SECONDS = 30
 HISTORY_TTL = timedelta(days=7)
 # A fix older than this is shown faded on the map and no longer counts as "live".
@@ -135,6 +137,8 @@ class LocationService:
         broker: Broker | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
+        # Organization's (interval seconds, retention days) from Settings; built-in defaults when unset.
+        self.org_policy: Callable[[str], tuple[int, int]] | None = None
         self.repo = repo
         self.workforce = workforce
         self.work = work
@@ -148,7 +152,7 @@ class LocationService:
         state = self.repo.states(org_id).get(principal.uid)
         paused_at = state.paused_at if state else None
         reason = self._reason(org_id, principal, paused_at)
-        return Policy(reason == Reason.SHARING, reason, INTERVAL_SECONDS, paused_at)
+        return Policy(reason == Reason.SHARING, reason, self._settings(org_id)[0], paused_at)
 
     def _reason(self, org_id: str, principal: Principal, paused_at: datetime | None) -> str:
         if principal.role not in SHARER_ROLES:
@@ -185,7 +189,12 @@ class LocationService:
         if at > now + MAX_CLOCK_SKEW or at < now - MAX_FIX_AGE:
             raise LocationError("invalid", "Location time is out of range")
         org_id = principal.require_organization()
-        self.repo.save_fix(org_id, principal.uid, Fix(lat, lng, accuracy_m, at), at + HISTORY_TTL)
+        self.repo.save_fix(
+            org_id,
+            principal.uid,
+            Fix(lat, lng, accuracy_m, at),
+            at + timedelta(days=self._settings(org_id)[1]),
+        )
         self.broker.publish(org_id, {"type": "location", "uid": principal.uid})
         return policy
 
@@ -229,3 +238,11 @@ class LocationService:
                 )
             )
         return members, open_work
+
+    def _settings(self, org_id: str) -> tuple[int, int]:
+        try:
+            if self.org_policy:
+                return self.org_policy(org_id)
+        except Exception:  # noqa: BLE001 - settings unreadable: built-in defaults
+            logger.warning("Organization settings unavailable; using default location policy")
+        return INTERVAL_SECONDS, HISTORY_TTL.days

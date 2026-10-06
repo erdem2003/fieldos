@@ -113,7 +113,7 @@ fun FosPriority(priority: Priority, modifier: Modifier = Modifier) {
     }
 }
 
-enum class FosAvatarSize(val dp: Dp) { Small(24.dp), Medium(32.dp), Large(40.dp) }
+enum class FosAvatarSize(val dp: Dp) { Small(24.dp), Medium(32.dp), Large(40.dp), XLarge(72.dp) }
 
 /** Figma: Badges & Indicators / Avatar. */
 @Composable
@@ -127,7 +127,11 @@ fun FosAvatar(initials: String, modifier: Modifier = Modifier, size: FosAvatarSi
             .background(if (brand) c.bgBrand else c.bgBrandSubtle, CircleShape),
         contentAlignment = Alignment.Center,
     ) {
-        val style = if (size == FosAvatarSize.Large) FosTheme.typography.bodySmall else FosTheme.typography.caption
+        val style = when (size) {
+            FosAvatarSize.XLarge -> FosTheme.typography.h3
+            FosAvatarSize.Large -> FosTheme.typography.bodySmall
+            else -> FosTheme.typography.caption
+        }
         Text(initials, style = style.copy(fontWeight = FontWeight.SemiBold), color = if (brand) c.textOnBrand else c.textBrand)
     }
 }

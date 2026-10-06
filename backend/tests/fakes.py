@@ -439,3 +439,109 @@ class InMemoryReportRepository:
 
     def asset_names(self, org_id):
         return {}
+
+
+class InMemorySettingsRepository:
+    _KEYS = {
+        "displayName": "display_name",
+        "phone": "phone",
+        "photoVersion": "photo_version",
+        "role": "role",
+        "disabled": "disabled",
+        "name": "name",
+        "timeZone": "time_zone",
+        "slaHours": "sla_hours",
+        "locationIntervalSeconds": "location_interval_seconds",
+        "locationRetentionDays": "location_retention_days",
+        "logoVersion": "logo_version",
+    }
+
+    def __init__(self) -> None:
+        from app.modules.settings.service import OrgSettings, Profile
+
+        self.people = {
+            "org-a": {
+                "u-admin-a": Profile(
+                    "u-admin-a", "Selin Kaya", "admin@bogazici-elektrik.com.tr", "company_admin"
+                ),
+                "u-ops-a": Profile(
+                    "u-ops-a", "Selin Aydın", "selin@bogazici-elektrik.com.tr", "operations_manager"
+                ),
+                "u-tech-a": Profile(
+                    "u-tech-a", "Elif Demir", "elif@bogazici-elektrik.com.tr", "field_technician"
+                ),
+                "u-tech-a2": Profile(
+                    "u-tech-a2", "Can Şahin", "can@bogazici-elektrik.com.tr", "field_technician"
+                ),
+            }
+        }
+        self.orgs = {"org-a": OrgSettings(name="Boğaziçi Elektrik")}
+        self.images = {}
+        self.invites = {}
+
+    def profile(self, org_id, uid):
+        import copy
+
+        return copy.deepcopy(self.people.get(org_id, {}).get(uid))
+
+    def profiles(self, org_id):
+        import copy
+
+        return copy.deepcopy(list(self.people.get(org_id, {}).values()))
+
+    def update_profile(self, org_id, uid, values):
+        p = self.people[org_id][uid]
+        for k, v in values.items():
+            if k in self._KEYS:
+                setattr(p, self._KEYS[k], v)
+
+    def org(self, org_id):
+        import copy
+
+        from app.modules.settings.service import OrgSettings
+
+        return copy.deepcopy(self.orgs.get(org_id) or OrgSettings(name=org_id))
+
+    def update_org(self, org_id, values):
+        from app.modules.settings.service import OrgSettings
+
+        o = self.orgs.setdefault(org_id, OrgSettings(name=org_id))
+        for k, v in values.items():
+            setattr(o, self._KEYS[k], v)
+
+    def save_image(self, org_id, key, data, version):
+        self.images[(org_id, key)] = data
+
+    def image(self, org_id, key):
+        return self.images.get((org_id, key))
+
+    def delete_image(self, org_id, key):
+        self.images.pop((org_id, key), None)
+
+    def pending_invites(self, org_id):
+        from app.modules.settings.service import PendingInvite
+
+        return [
+            PendingInvite(c, i["email"], i["role"], i["expires_at"])
+            for c, i in self.invites.items()
+            if i["org"] == org_id and i["status"] == "pending"
+        ]
+
+    def cancel_invite(self, org_id, code):
+        i = self.invites.get(code)
+        if not i or i["org"] != org_id or i["status"] != "pending":
+            return False
+        i["status"] = "cancelled"
+        return True
+
+
+class FakeAuthAdmin:
+    def __init__(self) -> None:
+        self.roles = {}
+        self.disabled = {}
+
+    def set_role(self, uid, org_id, role):
+        self.roles[uid] = role.value
+
+    def set_disabled(self, uid, disabled):
+        self.disabled[uid] = disabled

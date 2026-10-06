@@ -22,6 +22,13 @@ import com.fieldos.designsystem.component.FosStateBlock
 import com.fieldos.designsystem.component.FosStateType
 import com.fieldos.designsystem.icon.FosIcons
 import com.fieldos.designsystem.theme.FosTheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.key
+import com.fieldos.core.settings.AppPreferences
+import com.fieldos.core.settings.LocalAppLocale
+import com.fieldos.core.settings.SystemBarsTheme
+import com.fieldos.core.settings.ThemeMode
 import com.fieldos.feature.auth.AuthFlowScreen
 import com.fieldos.feature.auth.AuthFlowViewModel
 import com.fieldos.feature.auth.AuthScreen
@@ -33,7 +40,24 @@ import org.koin.core.parameter.parametersOf
 
 @Composable
 fun App() {
-    FosTheme {
+    // Ayarlar / Dil ve görünüm: device-local language and theme.
+    val prefs = koinInject<AppPreferences>()
+    val theme by prefs.themeMode.collectAsStateWithLifecycle()
+    val language by prefs.languageCode.collectAsStateWithLifecycle()
+    val dark = when (theme) {
+        ThemeMode.Light -> false
+        ThemeMode.Dark -> true
+        ThemeMode.System -> isSystemInDarkTheme()
+    }
+    SystemBarsTheme(dark)
+    CompositionLocalProvider(LocalAppLocale provides language) {
+        key(language) { AppContent(dark) }
+    }
+}
+
+@Composable
+private fun AppContent(dark: Boolean) {
+    FosTheme(darkTheme = dark) {
         val sessionManager = koinInject<SessionManager>()
         val session by sessionManager.session.collectAsStateWithLifecycle()
         Box(Modifier.fillMaxSize().background(FosTheme.colors.bgCanvas)) {

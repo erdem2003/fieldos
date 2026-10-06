@@ -43,6 +43,7 @@ actual fun platformModule(): Module = module {
         }
     }
     single<LocationSharing> { AndroidLocationSharing(androidContext()) }
+    single<com.fieldos.core.settings.KeyValueStore> { com.fieldos.core.settings.SharedPreferencesStore(androidContext()) }
     single<PushTokens> { get<FirebaseApp>(); FcmPushTokens() }
 }
 

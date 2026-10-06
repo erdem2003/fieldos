@@ -75,6 +75,8 @@ data class ChatThread(
     val messages: List<ChatMessage> = emptyList(),
     val reads: List<ReadMarker> = emptyList(),
     val names: Map<String, String> = emptyMap(),
+    /** uid → photo version for MemberAvatar. */
+    val photos: Map<String, Long> = emptyMap(),
 )
 
 interface MessagingApi {

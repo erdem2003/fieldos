@@ -15,6 +15,7 @@ import org.koin.dsl.module
 // TODO(ios): needs an iOS Firebase app API key and Keychain session storage; built only on macOS.
 actual fun platformModule(): Module = module {
     single<LocationSharing> { NoLocationSharing }
+    single<com.fieldos.core.settings.KeyValueStore> { com.fieldos.core.settings.UserDefaultsStore() }
     single<com.fieldos.core.notifications.PushTokens> { com.fieldos.core.notifications.NoPushTokens }
     single { HttpClient(Darwin) }
     single<AuthService> { FirebaseRestAuthService(ClientConfig.FIREBASE_WEB_API_KEY, InMemoryAuthSessionStore(), get(), get()) }

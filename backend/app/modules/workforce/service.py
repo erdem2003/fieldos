@@ -66,6 +66,8 @@ class MemberView:
     schedule: list[Shift | None] = field(default_factory=list)
     availability: str = AvailabilityMode.SCHEDULE
     availability_until: datetime | None = None
+    phone: str | None = None
+    photo_version: int | None = None  # set when the member uploaded a photo (Settings)
     # Filled by the service:
     team_id: str | None = None
     active_work_orders: int = 0
@@ -160,6 +162,8 @@ class FirestoreWorkforceRepository:
                     schedule=[Shift(s["start"], s["end"]) if s else None for s in (m.get("schedule") or [])],
                     availability=m.get("availability", AvailabilityMode.SCHEDULE),
                     availability_until=m.get("availabilityUntil"),
+                    phone=m.get("phone"),
+                    photo_version=m.get("photoVersion"),
                 )
             )
         return out

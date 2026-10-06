@@ -203,7 +203,7 @@ fun NotificationsScreen(state: NotificationsState, vm: NotificationsViewModel, o
 }
 
 @Composable
-private fun PrefsDialog(state: NotificationsState, vm: NotificationsViewModel) {
+fun PrefsDialog(state: NotificationsState, vm: NotificationsViewModel) {
     val initial = state.prefs ?: NotificationPrefs()
     var prefs by remember(state.prefs) { mutableStateOf(initial) }
     WorkforceDialog(

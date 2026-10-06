@@ -59,39 +59,49 @@ class FirebaseTokenVerifier:
         ensure_firebase_app(project_id)
         self._ttl = revocation_ttl_seconds
         self._lock = threading.Lock()
-        # uid -> (checked_at monotonic, tokens_valid_after epoch seconds, disabled)
-        self._users: dict[str, tuple[float, float, bool]] = {}
+        # uid -> (checked_at monotonic, tokens_valid_after epoch seconds, disabled, custom claims)
+        self._users: dict[str, tuple[float, float, bool, dict | None]] = {}
 
     def verify(self, id_token: str) -> dict:
         from firebase_admin import auth
 
         claims = auth.verify_id_token(id_token, check_revoked=False)
-        valid_after, disabled = self._revocation_state(claims["uid"])
+        valid_after, disabled, current = self._revocation_state(claims["uid"])
         if disabled:
             raise auth.UserDisabledError("User is disabled")
         if claims.get("iat", 0) < valid_after:
             raise auth.RevokedIdTokenError("Token has been revoked")
+        if current and "role" in current:
+            # A role changed in Settings applies within the cache window, without waiting up to an
+            # hour for the client's token to be refreshed with the new claims.
+            claims = {**claims, "role": current["role"], "org": current.get("org", claims.get("org"))}
         return claims
 
-    def _revocation_state(self, uid: str) -> tuple[float, bool]:
+    def forget(self, uid: str) -> None:
+        """Drop the cached state, e.g. right after this instance changed the user's role."""
+        with self._lock:
+            self._users.pop(uid, None)
+
+    def _revocation_state(self, uid: str) -> tuple[float, bool, dict | None]:
         from firebase_admin import auth
 
         now = time.monotonic()
         with self._lock:
             cached = self._users.get(uid)
         if cached and now - cached[0] < self._ttl:
-            return cached[1], cached[2]
+            return cached[1], cached[2], cached[3]
         try:
             user = auth.get_user(uid)
         except auth.UserNotFoundError:
             raise
         except Exception:  # noqa: BLE001 - Firebase unreachable: the signature was still verified locally
             logger.warning("Revocation check unavailable; using last known state")
-            return (cached[1], cached[2]) if cached else (0.0, False)
+            return (cached[1], cached[2], cached[3]) if cached else (0.0, False, None)
         valid_after = (user.tokens_valid_after_timestamp or 0) / 1000
+        current = getattr(user, "custom_claims", None)
         with self._lock:
-            self._users[uid] = (now, valid_after, user.disabled)
-        return valid_after, user.disabled
+            self._users[uid] = (now, valid_after, user.disabled, current)
+        return valid_after, user.disabled, current
 
 
 _bearer = HTTPBearer(auto_error=False)

@@ -125,6 +125,12 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Backend `modules/reports`: `/v1/reports` computed from work orders created / completed in the range plus open work; previous-period comparison
 - Web: period (this week / this month / last 30 days / custom), team and region filters, KPI cards, daily chart, team and employee performance, category and asset distribution, overdue list; every table downloads as CSV (UTF-8 BOM, `;` for Excel); “Yazdır / PDF” opens a printable HTML report
 
+## Settings (branch `feature/work-orders`)
+- Figma page **Ayarlar** approved (2026-10-06): web profile, organization, users and roles, language and appearance; mobile profile tab
+- Backend `modules/settings`: profile + photo, organization settings + logo, user roles / disable / invite cancel (company admin only). Images are 256 px JPEGs in Firestore because Cloud Storage needs the paid Blaze plan. Role and disable changes reach the API at once (custom claims are read with the cached account lookup)
+- Web: Ayarlar with four sections; photos replace initials in employees, teams and chat. Language (Türkçe / English / device) and theme (light / dark / system) are stored on the device; changing language rebuilds the UI and returns to Settings
+- Mobile: Profil tab (photo, name, phone, language, theme, notification preferences, sign out)
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
@@ -140,7 +146,8 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Messages: text only (photos come with Storage); no web sidebar unread count; supervisors only get message pushes in chats they took part in
 - Presence uses the organization time zone on the server; the client shows times in fixed UTC+3
 - Team leaders are not yet restricted to their own team (needs teams)
+- Settings: iOS photo picker not implemented; map markers still show initials; push texts ignore the chosen app language
 
 ## Next
-1. Remaining web pages (Vehicles, AI assistant, Settings) — design first (MapLibre) and dashboard
+1. Remaining web pages (Vehicles, AI assistant) — design first (MapLibre) and dashboard
 3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border

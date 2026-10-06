@@ -133,7 +133,7 @@ fun MessageList(thread: ChatThread, me: String?, hasOlder: Boolean, onOlder: () 
                 when {
                     m.isSystem -> Chip(systemText(m), time = m.at.hhmm())
                     m.senderUid == me -> OwnBubble(m, if (m.seq == lastOwn) receipt(thread, m, me, compact) else null)
-                    else -> OtherBubble(m, thread.names[m.senderUid])
+                    else -> OtherBubble(m, thread.names[m.senderUid], thread.photos[m.senderUid])
                 }
             }
         }
@@ -171,10 +171,10 @@ private fun OwnBubble(m: ChatMessage, receipt: String?) {
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun OtherBubble(m: ChatMessage, name: String?) {
+private fun OtherBubble(m: ChatMessage, name: String?, photo: Long?) {
     val c = FosTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.Bottom) {
-        FosAvatar((name ?: "?").initials(), size = FosAvatarSize.Small)
+        com.fieldos.core.settings.MemberAvatar(m.senderUid.orEmpty(), name ?: "?", photo, size = FosAvatarSize.Small)
         Column(verticalArrangement = Arrangement.spacedBy(FosTheme.space.s4)) {
             Text(name ?: stringResource(Res.string.someone), style = FosTheme.typography.caption, color = c.textSecondary)
             Text(

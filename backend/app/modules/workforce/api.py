@@ -55,6 +55,8 @@ class MemberOut(BaseModel):
     team_id: str | None
     active_work_orders: int
     presence: str
+    phone: str | None = None
+    photo_version: int | None = None
 
     @classmethod
     def of(cls, m: MemberView) -> "MemberOut":
@@ -70,6 +72,8 @@ class MemberOut(BaseModel):
             team_id=m.team_id,
             active_work_orders=m.active_work_orders,
             presence=m.presence,
+            phone=m.phone,
+            photo_version=m.photo_version,
         )
 
 

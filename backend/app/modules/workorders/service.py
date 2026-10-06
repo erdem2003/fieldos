@@ -51,6 +51,8 @@ class WorkOrderService:
     ) -> None:
         self.repo = repo
         self.geocoder = geocoder or NoGeocoder()
+        # Organization's default SLA hours per priority (Settings); built-in defaults when unset.
+        self.sla_hours: Callable[[str], dict[str, int]] | None = None
         # Notified after every successful change (notifications, real-time updates).
         self.listeners = listeners or []
         self.now = now
@@ -139,7 +141,7 @@ class WorkOrderService:
             priority=priority,
             status=status,
             location=location,
-            sla_due_at=sla_due_at or now + DEFAULT_SLA[priority],
+            sla_due_at=sla_due_at or now + self._default_sla(org_id, priority),
             created_at=now,
             created_by=principal.uid,
             updated_at=now,
@@ -212,6 +214,13 @@ class WorkOrderService:
         return saved
 
     # ---- helpers
+
+    def _default_sla(self, org_id: str, priority: Priority) -> timedelta:
+        try:
+            hours = self.sla_hours(org_id).get(priority.value) if self.sla_hours else None
+        except Exception:  # noqa: BLE001 - settings unreadable: fall back to the built-in default
+            hours = None
+        return timedelta(hours=hours) if hours else DEFAULT_SLA[priority]
 
     def _save(self, principal, wo, to, expected_version, event_type, before, reason, data=None) -> WorkOrder:
         now = self.now()

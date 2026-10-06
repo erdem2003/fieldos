@@ -194,7 +194,7 @@ fun TeamDetailScreen(viewModel: TeamDetailViewModel, onBack: () -> Unit, onOpenW
                             horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
-                                FosAvatar(m.displayName.initials(), brand = m.uid == team.leaderUid)
+                                com.fieldos.core.settings.MemberAvatar(m.uid, m.displayName, m.photoVersion, brand = m.uid == team.leaderUid)
                                 Column {
                                     Text(m.displayName, style = FosTheme.typography.bodyStrong, color = c.textPrimary)
                                     Text(if (m.uid == team.leaderUid) stringResource(Res.string.wf_team_lead) else roleLabel(m.role), style = FosTheme.typography.caption, color = c.textSecondary)

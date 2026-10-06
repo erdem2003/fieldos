@@ -58,7 +58,11 @@ import com.fieldos.feature.placeholder.PlaceholderScreen
 import com.fieldos.core.notifications.OpenRequests
 import com.fieldos.core.notifications.OpenTarget
 import com.fieldos.core.notifications.RequestNotificationPermission
+import com.fieldos.core.settings.AppPreferences
 import com.fieldos.feature.approvals.ApprovalsScreen
+import com.fieldos.feature.settings.MobileProfileScreen
+import com.fieldos.feature.settings.SettingsScreen
+import com.fieldos.feature.settings.SettingsViewModel
 import com.fieldos.feature.reports.ReportsScreen
 import com.fieldos.feature.reports.ReportsViewModel
 import com.fieldos.feature.assets.AssetDetailScreen
@@ -103,6 +107,7 @@ import com.fieldos.feature.workforce.TeamDetailScreen
 import com.fieldos.feature.workforce.TeamDetailViewModel
 import com.fieldos.feature.workforce.TeamsScreen
 import com.fieldos.feature.workforce.TeamsViewModel
+import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 import fieldos.shared.generated.resources.*
@@ -135,6 +140,8 @@ private const val AssetDetailRoute = "assets/{id}"
 @Composable
 private fun WebShell(compactSidebar: Boolean) {
     val nav = rememberNavController()
+    val prefs = koinInject<AppPreferences>()
+    val start = remember { if (prefs.takeReopenSettings()) WebDestination.Settings else WebDestination.Dashboard }
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     // Detail pages keep their parent section highlighted in the sidebar.
     val current = when (route) {
@@ -154,7 +161,7 @@ private fun WebShell(compactSidebar: Boolean) {
             var panelOpen by remember { mutableStateOf(false) }
             Topbar(onNewWorkOrder = { wizardOpen = true }) { NotificationBell(ntf.unread) { panelOpen = !panelOpen } }
             if (panelOpen) NotificationPanel(ntf, notifications, { panelOpen = false }) { id -> nav.navigate("workorders/$id") }
-            NavHost(nav, startDestination = WebDestination.Dashboard.name, modifier = Modifier.weight(1f)) {
+            NavHost(nav, startDestination = start.name, modifier = Modifier.weight(1f)) {
                 WebDestination.entries.forEach { dest ->
                     composable(dest.name) {
                         when (dest) {
@@ -167,6 +174,7 @@ private fun WebShell(compactSidebar: Boolean) {
                                 onAllTeams = { nav.navigateSingleTop(WebDestination.Teams.name) },
                                 onAllPending = { nav.navigateSingleTop(WebDestination.Approvals.name) },
                             )
+                            WebDestination.Settings -> SettingsScreen(koinViewModel<SettingsViewModel>())
                             WebDestination.Reports -> ReportsScreen(koinViewModel<ReportsViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Assets -> AssetsScreen(koinViewModel<AssetsViewModel>()) { nav.navigate("assets/$it") }
                             WebDestination.Messages -> MessagesScreen(koinViewModel<MessagesViewModel>()) { nav.navigate("workorders/$it") }
@@ -279,7 +287,8 @@ private fun Topbar(onNewWorkOrder: () -> Unit, bell: @Composable () -> Unit) {
 private fun MobileShell() {
     // Pushes (new task, SLA, messages) are only shown with this permission on Android 13+.
     RequestNotificationPermission()
-    var selected by remember { mutableStateOf(MobileDestination.Tasks) }
+    val prefs = koinInject<AppPreferences>()
+    var selected by remember { mutableStateOf(if (prefs.takeReopenSettings()) MobileDestination.Profile else MobileDestination.Tasks) }
     var openTask by remember { mutableStateOf<String?>(null) }
     var showNotifications by remember { mutableStateOf(false) }
     // Chats: the list (from the tasks header) and an open conversation (from the list or a task).
@@ -351,7 +360,7 @@ private fun MobileShell() {
                 selected == MobileDestination.Scan -> scannedCode?.let { code ->
                     MobileAssetScreen(koinViewModel<AssetDetailViewModel>(key = "scan-$code") { parametersOf(code, true) }, onBack = { scannedCode = null })
                 } ?: ScanScreen { scannedCode = it.trim() }
-                selected == MobileDestination.Profile -> ComponentGalleryScreen()
+                selected == MobileDestination.Profile -> MobileProfileScreen(koinViewModel<SettingsViewModel>(), notifications, teamName = null)
                 else -> PlaceholderScreen(stringResource(selected.label))
             }
         }

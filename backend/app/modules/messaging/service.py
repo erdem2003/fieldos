@@ -124,6 +124,9 @@ class NotificationPeople:
     def names(self, org_id: str) -> dict[str, str]:
         return {m.uid: m.display_name for m in self.workforce.members(org_id)}
 
+    def photos(self, org_id: str) -> dict[str, int]:
+        return {m.uid: m.photo_version for m in self.workforce.members(org_id) if m.photo_version}
+
     def push_message(self, org_id: str, uids: list[str], title: str, body: str, conv_id: str) -> None:
         self.notifications.push_message(org_id, uids, title, body, conv_id)
 
@@ -145,6 +148,7 @@ class Thread:
     messages: list[Message]
     reads: list[Read]
     names: dict[str, str]  # display names of participants, senders and readers
+    photos: dict[str, int] = field(default_factory=dict)  # uid → photo version (Settings)
 
 
 class MessagingService:
@@ -213,7 +217,14 @@ class MessagingService:
         reads = self.repo.reads(org_id, conv_id)
         uids = set(view.participants) | {m.sender_uid for m in msgs if m.sender_uid} | {r.uid for r in reads}
         names = self.people.names(org_id)
-        return Thread(view, msgs, reads, {u: names[u] for u in uids if u in names})
+        photos = getattr(self.people, "photos", lambda _org: {})(org_id)
+        return Thread(
+            view,
+            msgs,
+            reads,
+            {u: names[u] for u in uids if u in names},
+            {u: photos[u] for u in uids if u in photos},
+        )
 
     # ---- commands -----------------------------------------------------------------------------
 

@@ -129,7 +129,7 @@ fun EmployeesScreen(viewModel: EmployeesViewModel, onOpen: (String) -> Unit) {
                                 horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
-                                    FosAvatar(m.displayName.initials(), brand = m.role == UserRole.TeamLeader)
+                                    com.fieldos.core.settings.MemberAvatar(m.uid, m.displayName, m.photoVersion, brand = m.role == UserRole.TeamLeader)
                                     Column {
                                         Text(m.displayName, style = FosTheme.typography.bodyStrong, color = c.textPrimary, maxLines = 1)
                                         Text(m.email.orEmpty(), style = FosTheme.typography.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -267,7 +267,7 @@ fun EmployeeDetailScreen(viewModel: EmployeeDetailViewModel, onBack: () -> Unit,
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = FosTheme.space.s32, vertical = FosTheme.space.s24), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s20)) {
         Breadcrumb(stringResource(Res.string.wf_employees_title), m.displayName, onBack)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s16), verticalAlignment = Alignment.CenterVertically) {
-            FosAvatar(m.displayName.initials(), size = FosAvatarSize.Large, brand = false)
+            com.fieldos.core.settings.MemberAvatar(m.uid, m.displayName, m.photoVersion, size = FosAvatarSize.Large, brand = false)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s4)) {
                 Text(m.displayName, style = FosTheme.typography.h1, color = c.textPrimary)
                 Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {

@@ -109,6 +109,7 @@ class ThreadOut(BaseModel):
     messages: list[MessageOut]
     reads: list[ReadOut]
     names: dict[str, str]
+    photos: dict[str, int] = {}
 
     @classmethod
     def of(cls, t: Thread) -> "ThreadOut":
@@ -117,6 +118,7 @@ class ThreadOut(BaseModel):
             messages=[MessageOut.of(m) for m in t.messages],
             reads=[ReadOut(uid=r.uid, seq=r.seq) for r in t.reads],
             names=t.names,
+            photos=t.photos,
         )
 
 

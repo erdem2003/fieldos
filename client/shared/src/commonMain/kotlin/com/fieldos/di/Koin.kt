@@ -90,6 +90,10 @@ val coreModule = module {
     single<MessagingApi> { HttpMessagingApi(get()) }
     single<AssetsApi> { HttpAssetsApi(get()) }
     single<ReportsApi> { HttpReportsApi(get()) }
+    single<com.fieldos.core.settings.SettingsApi> { com.fieldos.core.settings.HttpSettingsApi(get()) }
+    single { com.fieldos.core.settings.AppPreferences(get()) }
+    single { com.fieldos.core.settings.ImageCache(get()) }
+    viewModel { com.fieldos.feature.settings.SettingsViewModel(get(), get(), get(), get()) }
     viewModel { ReportsViewModel(get(), get(), today = { com.fieldos.feature.assets.today() }) }
     viewModel { AssetsViewModel(get(), get()) }
     viewModel { (idOrCode: String, byCode: Boolean) -> AssetDetailViewModel(idOrCode, byCode, get(), get()) }

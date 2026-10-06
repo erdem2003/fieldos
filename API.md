@@ -79,6 +79,19 @@ Work order changes (created, assigned, status) are posted as system lines in the
 
 New work orders without coordinates are geocoded from the address (OpenStreetMap Nominatim, max 1 request/s, cached); failures leave them off the map.
 
+### Settings
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET / PUT | `/v1/me/profile` | any organization member | `{uid, display_name, email, role, phone, photo_version, disabled}`; PUT takes `display_name` (2–80) and `phone` (≤30, optional) |
+| PUT / DELETE | `/v1/me/photo` | any organization member | Raw `image/*` body (JPG or PNG, ≤5 MB). Cropped square and stored as a 256 px JPEG in Firestore (`organizations/{org}/images/{uid}`); `photo_version` changes on every upload |
+| GET | `/v1/members/{uid}/photo?v={photo_version}` | any organization member | The photo; `Cache-Control: immutable`, so clients put the version in the URL |
+| GET / PUT | `/v1/organization/settings` | read: any member; write: `company_admin` | `name`, `time_zone` (IANA), `sla_hours` {CRITICAL, HIGH, MEDIUM, LOW} each 1–720, `location_interval_seconds` 15–600, `location_retention_days` 1–90, `logo_version`. New work orders and location sharing use these values (cached ~1 minute per instance) |
+| GET / PUT / DELETE | `/v1/organization/logo` | read: any member; write: `company_admin` | Same image rules as the profile photo |
+| GET | `/v1/admin/users` | `company_admin` | `{users: [profile], invites: [{code, email, role, expires_at}]}` |
+| PUT | `/v1/admin/users/{uid}/role` | `company_admin` | `{role}`; updates the Firebase custom claims and the member record. The server reads current claims (5-minute cache, cleared on change), so it applies before the user's ID token refreshes |
+| PUT | `/v1/admin/users/{uid}/disabled` | `company_admin` | `{disabled}`; disables the Firebase account; the API rejects its tokens at once. Admins cannot change their own role or access, and the last company admin is kept (422) |
+| DELETE | `/v1/admin/invites/{code}` | `company_admin` | Cancels a pending invite |
+
 ### Workforce
 | Method | Path | Auth | Description |
 |---|---|---|---|

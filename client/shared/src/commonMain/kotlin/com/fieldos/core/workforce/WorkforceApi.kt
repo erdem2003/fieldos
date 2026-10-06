@@ -48,6 +48,9 @@ data class WorkforceMember(
     @SerialName("team_id") val teamId: String? = null,
     @SerialName("active_work_orders") val activeWorkOrders: Int = 0,
     val presence: Presence = Presence.Available,
+    val phone: String? = null,
+    /** Set when the member uploaded a photo (Settings); see MemberAvatar. */
+    @SerialName("photo_version") val photoVersion: Long? = null,
 ) {
     val availabilityUntil: Instant? get() = availabilityUntilIso?.let(Instant::parse)
 }

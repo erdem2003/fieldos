@@ -11,6 +11,7 @@ dependencies = [
     "firebase-admin>=6.5",
     "tzdata>=2026.5",
     "redis>=8.1.0",
+    "pillow>=12.3.0",
 ]
 
 [dependency-groups]
