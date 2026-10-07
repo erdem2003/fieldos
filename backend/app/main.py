@@ -17,6 +17,9 @@ from app.modules.assets.service import AssetService
 from app.modules.assistant.api import router as assistant_router
 from app.modules.assistant.api import set_assistant_service
 from app.modules.assistant.service import AssistantService
+from app.modules.customers.api import router as customers_router
+from app.modules.customers.api import set_customer_service
+from app.modules.customers.service import CustomerService
 from app.modules.dashboard.api import router as dashboard_router
 from app.modules.dashboard.api import set_dashboard_service
 from app.modules.dashboard.service import DashboardService, upkeep
@@ -71,6 +74,7 @@ def create_app(
     vehicle_service: VehicleService | None = None,
     assistant_service: AssistantService | None = None,
     inspection_service: InspectionService | None = None,
+    customer_service: CustomerService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -239,6 +243,21 @@ def create_app(
             FirestoreInspectionRepository(firestore_client(settings.firebase_project_id)), work_order_service
         )
     set_inspection_service(inspection_service)
+    if customer_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.customers.repository import FirestoreCustomerRepository
+
+        customer_service = CustomerService(
+            FirestoreCustomerRepository(firestore_client(settings.firebase_project_id)),
+            work_order_service,
+            lambda o: {},
+        )
+    # Team names and the technician's note, without the field details the customer must not see.
+    customer_service.team_names = lambda org: {t.id: t.name for t in workforce_service.repo.teams(org)}
+    customer_service.completion_note = lambda org, wo: (
+        (r := inspection_service.repo.report(org, wo)) and r.note or None
+    )
+    set_customer_service(customer_service)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -307,6 +326,7 @@ def create_app(
     app.include_router(vehicles_router)
     app.include_router(assistant_router)
     app.include_router(inspections_router)
+    app.include_router(customers_router)
     app.include_router(reports_router)
     app.include_router(settings_router)
     return app

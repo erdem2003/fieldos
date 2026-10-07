@@ -17,6 +17,10 @@ _TEXTS: dict[str, tuple[str, str]] = {  # key: (Turkish, English)
     "sla_missed": ("aşıldı", "missed"),
     "sla_hours": ("{h} sa {m} dk", "{h} h {m} min"),
     "sla_minutes": ("{m} dk", "{m} min"),
+    "request_assigned": ("Talebinize ekip atandı", "A team was assigned to your request"),
+    "request_on_the_way": ("Ekip yola çıktı", "The team is on the way"),
+    "request_completed": ("Talebiniz tamamlandı", "Your request is completed"),
+    "request_cancelled": ("Talebiniz iptal edildi", "Your request was cancelled"),
 }
 
 

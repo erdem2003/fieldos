@@ -7,6 +7,7 @@ from app.main import create_app
 from app.modules.assets.service import AssetService
 from app.modules.assistant.service import AssistantService
 from app.modules.assistant.tools import AssistantTools
+from app.modules.customers.service import CustomerService
 from app.modules.dashboard.service import DashboardService
 from app.modules.inspections.service import InspectionService
 from app.modules.location.service import LocationService
@@ -24,6 +25,7 @@ from tests.fakes import (
     FakeGeocoder,
     FakePush,
     InMemoryAssetRepository,
+    InMemoryCustomerRepository,
     InMemoryDashboardRepository,
     InMemoryInspectionRepository,
     InMemoryLocationRepository,
@@ -210,6 +212,7 @@ def app(
         vehicle_service=vehicles,
         report_service=reports,
         inspection_service=InspectionService(InMemoryInspectionRepository(), work_orders),
+        customer_service=CustomerService(InMemoryCustomerRepository(wo_repo), work_orders, lambda o: {}),
         assistant_service=AssistantService(
             AssistantTools(work_orders, workforce, assets, vehicles, reports, now=work_orders.now),
             ai_usage,

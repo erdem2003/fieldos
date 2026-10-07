@@ -55,6 +55,7 @@ TYPES = {
     "returned": Group.RETURNED,
     "cancelled": Group.RETURNED,
     "approved": Group.RETURNED,
+    "request_update": Group.ASSIGNED,
 }
 
 
@@ -259,6 +260,18 @@ class NotificationService:
                 out.append((wo.assignee_ids, "cancelled", titled("cancelled"), reason_or_title))
             elif wo.status == S.COMPLETED:
                 out.append((wo.assignee_ids, "approved", titled("approved"), fixed(wo.title)))
+
+        if wo.source == "customer" and wo.created_by in people:
+            key = {
+                "assigned": "request_assigned",
+                S.ON_THE_WAY: "request_on_the_way",
+                S.COMPLETED: "request_completed",
+                S.CANCELLED: "request_cancelled",
+            }.get("assigned" if c.kind == "assigned" else wo.status if c.kind == "status" else None)
+            if key:
+                out.append(
+                    ([wo.created_by], "request_update", titled(key), fixed(f"{wo.number} · {wo.title}"))
+                )
 
         for uids, kind, title, body in out:
             self._deliver(

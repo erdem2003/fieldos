@@ -378,6 +378,36 @@ class InMemoryMessagingRepository:
             self.read[(org_id, conv_id, read.uid)] = read
 
 
+class InMemoryCustomerRepository:
+    def __init__(self, wo_repo) -> None:
+        self.wo = wo_repo
+        self.items: dict[tuple[str, str], object] = {}
+        self.photos: dict[tuple[str, str], bytes] = {}
+
+    def extras(self, org_id, wo_id):
+        import copy
+
+        return copy.deepcopy(self.items.get((org_id, wo_id)))
+
+    def save_extras(self, org_id, extras):
+        import copy
+
+        self.items[(org_id, extras.work_order_id)] = copy.deepcopy(extras)
+
+    def requests_of(self, org_id, uid):
+        return [
+            w
+            for (o, _), w in self.wo.items.items()
+            if o == org_id and w.created_by == uid and w.source == "customer"
+        ]
+
+    def save_photo(self, org_id, key, data):
+        self.photos[(org_id, key)] = data
+
+    def photo(self, org_id, key):
+        return self.photos.get((org_id, key))
+
+
 class InMemoryInspectionRepository:
     def __init__(self) -> None:
         self.tpl: dict[str, list] = {}

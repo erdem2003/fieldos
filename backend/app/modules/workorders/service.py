@@ -153,6 +153,7 @@ class WorkOrderService:
         team_id: str | None = None,
         assignee_ids: list[str] | None = None,
         reported: bool = False,
+        source: str = "operations",
     ) -> WorkOrder:
         """`reported`: a fault reported from the field against an asset (Figma: Arıza bildir) —
         any field role may create it, unassigned, so supervisors pick it up in Approvals."""
@@ -160,7 +161,11 @@ class WorkOrderService:
         field_report = (
             reported and asset_id and not team_id and not assignee_ids and principal.role in REPORTER_ROLES
         )
-        if principal.role not in CREATOR_ROLES and not field_report:
+        # Customer requests (Figma: Müşteri portalı) arrive unassigned, like field reports.
+        customer_request = (
+            source == "customer" and principal.role == Role.CUSTOMER and not team_id and not assignee_ids
+        )
+        if principal.role not in CREATOR_ROLES and not field_report and not customer_request:
             raise WorkOrderError("forbidden", "Role cannot create work orders")
         teams = self.led_teams(principal)
         if teams is not None and team_id and team_id not in teams:
@@ -190,6 +195,7 @@ class WorkOrderService:
             asset_id=asset_id,
             team_id=team_id,
             assignee_ids=assignees,
+            source=source,
         )
         self.repo.create(
             wo,
