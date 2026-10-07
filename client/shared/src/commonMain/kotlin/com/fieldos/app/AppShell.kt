@@ -1,6 +1,7 @@
 package com.fieldos.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -254,6 +255,7 @@ private fun Sidebar(currentRoute: String?, compact: Boolean, counts: Map<WebDest
             }
             if (!compact) Text(stringResource(Res.string.app_name), style = FosTheme.typography.h3, color = c.textPrimary)
         }
+        if (!compact) SidebarCompany()
         NavGroup.entries.forEach { group ->
             if (!compact) {
                 Text(
@@ -274,8 +276,45 @@ private fun Sidebar(currentRoute: String?, compact: Boolean, counts: Map<WebDest
             }
         }
         Spacer(Modifier.weight(1f).height(FosTheme.space.s24))
-        WebDestination.entries.filter { it.group == null }.forEach { dest ->
+        // The component gallery is a developer page, not part of the product menu.
+        WebDestination.entries.filter { it.group == null && it != WebDestination.Components }.forEach { dest ->
             FosNavItem(dest.icon, stringResource(dest.label), currentRoute == dest.name, { onNavigate(dest) }, compact = compact)
+        }
+        if (!compact) SidebarUser { onNavigate(WebDestination.Settings) }
+    }
+}
+
+/** Figma: Web · Dashboard sidebar — the company (one per account, so no switcher). */
+@Composable
+private fun SidebarCompany() {
+    val api = koinInject<com.fieldos.core.settings.SettingsApi>()
+    val org = androidx.compose.runtime.produceState<com.fieldos.core.settings.OrgSettings?>(null) { value = runCatching { api.org() }.getOrNull() }.value ?: return
+    val c = FosTheme.colors
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = FosTheme.space.s8).background(c.bgSurfaceSubtle, RoundedCornerShape(FosTheme.radius.md))
+            .padding(horizontal = FosTheme.space.s12, vertical = FosTheme.space.s8),
+        horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.fieldos.core.settings.OrgLogo(org.logoVersion, 28.dp)
+        Text(org.name, Modifier.weight(1f), style = FosTheme.typography.bodyStrong, color = c.textPrimary, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+    }
+}
+
+/** Figma: Web · Dashboard sidebar — who is signed in; opens Settings. */
+@Composable
+private fun SidebarUser(onClick: () -> Unit) {
+    val api = koinInject<com.fieldos.core.settings.SettingsApi>()
+    val me = androidx.compose.runtime.produceState<com.fieldos.core.settings.Profile?>(null) { value = runCatching { api.profile() }.getOrNull() }.value ?: return
+    val c = FosTheme.colors
+    FosDivider(Modifier.padding(vertical = FosTheme.space.s8))
+    Row(
+        Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(horizontal = FosTheme.space.s8, vertical = FosTheme.space.s4),
+        horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        com.fieldos.core.settings.MemberAvatar(me.uid, me.displayName, me.photoVersion)
+        Column(Modifier.weight(1f)) {
+            Text(me.displayName, style = FosTheme.typography.bodyStrong, color = c.textPrimary, maxLines = 1)
+            me.role?.let { Text(com.fieldos.feature.workforce.roleLabel(it), style = FosTheme.typography.caption, color = c.textTertiary, maxLines = 1) }
         }
     }
 }
