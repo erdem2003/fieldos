@@ -130,6 +130,12 @@ fun shellLayoutFor(width: Dp): ShellLayout = when {
 
 @Composable
 fun AppShell() {
+    // Customers get their own small app (Figma: Müşteri portalı), on phone and web alike.
+    val session = koinInject<com.fieldos.core.session.SessionManager>().session.collectAsStateWithLifecycle().value
+    if ((session as? com.fieldos.core.session.SessionState.Ready)?.me?.role == com.fieldos.core.session.Role.Customer) {
+        com.fieldos.feature.customers.CustomerShell()
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize().background(FosTheme.colors.bgCanvas)) {
         when (val layout = shellLayoutFor(maxWidth)) {
             ShellLayout.Compact -> MobileShell()

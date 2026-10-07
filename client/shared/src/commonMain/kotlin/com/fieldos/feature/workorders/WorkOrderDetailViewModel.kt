@@ -35,6 +35,8 @@ data class WorkOrderDetailState(
     val assigning: Boolean = false,
     /** What the technician sent for review (Figma: Tamamlama raporu); null until submitted. */
     val report: com.fieldos.core.inspections.CompletionReport? = null,
+    /** Set for customer requests (Figma: Müşteri portalı). */
+    val customer: com.fieldos.core.customers.RequestExtras? = null,
 ) {
     val team: Team? get() = teams.firstOrNull { it.id == workOrder?.teamId }
     val actions: List<SupervisorAction>
@@ -48,6 +50,7 @@ class WorkOrderDetailViewModel(
     private val directory: WorkforceDirectory,
     private val changes: WorkOrderChanges,
     private val inspections: com.fieldos.core.inspections.InspectionsApi? = null,
+    private val customers: com.fieldos.core.customers.CustomerApi? = null,
 ) : ViewModel() {
 
     private val state = MutableStateFlow(WorkOrderDetailState())
@@ -70,6 +73,10 @@ class WorkOrderDetailViewModel(
                 .onFailure { e -> state.update { it.copy(loading = false, error = e.messageRes()) } }
             val report = inspections?.let { runCatching { it.checklist(id).report }.getOrNull() }
             state.update { it.copy(report = report?.takeIf { r -> r.submittedAtIso != null }) }
+            if (state.value.workOrder?.source == "customer") {
+                val extras = customers?.let { runCatching { it.extras(id) }.getOrNull() }
+                state.update { it.copy(customer = extras) }
+            }
         }
     }
 

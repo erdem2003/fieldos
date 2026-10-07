@@ -156,6 +156,12 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 ## Mobile Map tab (branch `feature/work-orders`)
 - Figma: Mobile · Harita approved (2026-10-07): the technician's open jobs as priority-coloured markers (MapLibre Native 13.6, OpenFreeMap tiles like the web, no key or fee), own position when location permission is granted, a bottom card with the next step and details. Jobs the geocoder could not place are counted with a hint; tiles need a connection
 
+## Customer portal (branch `feature/work-orders`)
+- Figma page **Müşteri portalı** approved (2026-10-07): Taleplerim, Yeni talep, Talep detayı (progress, completion note, rating)
+- Backend `modules/customers`: customers (role `customer`, joined by invite) report faults as unassigned work orders with source `customer` (urgent = CRITICAL); they see only their own requests in a reduced view (steps with times, team name, completion note, rating), add up to 3 photos until the team is on the way, rate once after completion, and are notified when a team is assigned, on the way, done or the request is cancelled
+- Client: customers get their own small app (phone and web, centred column); the company sees a "Müşteri talebi" card (urgency, photos, rating) on the work order
+- Demo: `scripts/seed_demo.py add-customer` adds `musteri@bogazici-demo.com.tr`
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational (photos are added when completing a job). No drafts

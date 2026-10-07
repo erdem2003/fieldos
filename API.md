@@ -80,6 +80,16 @@ Who is notified: assignees on assignment; company admins / operations managers /
 | GET | `/v1/work-orders/{id}/photos/{photo_id}` | whoever may see the job | The photo (`Cache-Control: immutable`) |
 | POST | `/v1/work-orders/{id}/complete` | an assignee, job `IN_PROGRESS` | `{checked: [item texts], note}` — every template item ticked and at least `min_photos` photos, else 422; saves the report and moves the job to `PENDING_REVIEW` with the note as reason |
 
+### Customer portal
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/v1/customer/requests` | customer | `{title (3–120), description, address, urgent}` — creates an unassigned work order with source `customer` (CRITICAL if urgent, else MEDIUM) |
+| GET | `/v1/customer/requests`, `/v1/customer/requests/{id}` | customer (own requests only) | `{id, number, title, description, address, urgent, step, steps [{step, at}], due_at, created_at, team_name, completion_note, photo_ids, rating, comment}`; `step` is `received` / `assigned` / `on_the_way` / `in_progress` / `completed` / `cancelled`. Technicians, chat and field photos are never included |
+| POST | `/v1/customer/requests/{id}/photos` | customer | Raw `image/*` body (≤8 MB), up to 3, until the team is on the way |
+| POST | `/v1/customer/requests/{id}/rating` | customer | `{stars 1–5, comment}` — once, after completion |
+| GET | `/v1/work-orders/{id}/customer` | whoever may see the work order | `{urgent, photo_ids, rating, comment, rated_at}` for customer requests, `null` otherwise |
+| GET | `/v1/customer-photos/{id}/{photo_id}` | the customer or whoever may see the work order | Request photo |
+
 ### Messages
 | Method | Path | Auth | Description |
 |---|---|---|---|

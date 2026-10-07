@@ -373,6 +373,28 @@ def delete() -> None:
     print("Demo organization deleted.")
 
 
+def add_customer() -> None:
+    """Adds a demo customer (Figma: Müşteri portalı) to an existing demo organization; `delete` removes it."""
+    state = json.loads(STATE.read_text(encoding="utf-8"))
+    if "musteri" in state["users"]:
+        sys.exit("Demo customer already exists")
+    ensure_firebase_app(PROJECT)
+    db = firestore_client(PROJECT)
+    orgs = OrganizationService(FirestoreOrganizationRepository(db), FirebaseClaimsWriter())
+    admin = state["users"]["selin"]
+    boss = principal(admin["uid"], state["org_id"], Role.COMPANY_ADMIN, admin["email"])
+    email = f"musteri@{DOMAIN}"
+    invite = orgs.create_invite(boss, state["org_id"], email=email, role=Role.CUSTOMER)
+    state["invites"].append(invite.code)
+    user = auth.create_user(email=email, password=state["password"], display_name="Kerem Aksoy")
+    state["users"]["musteri"] = {"uid": user.uid, "email": email}
+    try:
+        orgs.accept_invite(principal(user.uid, None, None, email), invite.code, "Kerem Aksoy")
+    finally:
+        STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Demo customer ready: {email} (same password as the other demo users).")
+
+
 def simulate() -> None:
     """Moves demo technicians: "on the way" ones approach their job, "in progress" ones stay on site.
 
@@ -423,6 +445,6 @@ def simulate() -> None:
 
 
 if __name__ == "__main__":
-    {"create": create, "delete": delete, "simulate": simulate}[
+    {"create": create, "delete": delete, "simulate": simulate, "add-customer": add_customer}[
         sys.argv[1] if len(sys.argv) > 1 else "create"
     ]()

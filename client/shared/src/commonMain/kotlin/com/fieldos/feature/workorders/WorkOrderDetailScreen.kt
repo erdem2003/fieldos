@@ -95,6 +95,7 @@ fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Uni
                 Section(Res.string.wo_description) {
                     Text(wo.description.ifBlank { stringResource(Res.string.wo_no_description) }, style = FosTheme.typography.body, color = FosTheme.colors.textSecondary)
                 }
+                state.customer?.let { x -> com.fieldos.feature.customers.CustomerExtrasCard(wo.id, x) }
                 state.report?.let { r ->
                     com.fieldos.feature.inspections.CompletionReportCard(wo.id, r, r.submittedBy?.let { uid -> state.members[uid]?.displayName })
                 }
