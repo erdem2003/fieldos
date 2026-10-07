@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import io.ktor.http.encodeURLParameter
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
@@ -210,7 +211,11 @@ private fun InviteDialog(state: EmployeesState, vm: EmployeesViewModel) {
 @Composable
 private fun InviteCreatedDialog(created: CreatedInvite, request: InviteRequest?, teamNames: Map<String, String>, onClose: () -> Unit, onAnother: () -> Unit) {
     val clipboard = LocalClipboardManager.current
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     var copied by remember { mutableStateOf(false) }
+    // No e-mail service (cost decision): the admin's own mail app or WhatsApp sends the code.
+    val message = stringResource(Res.string.wf_invite_message, created.code)
+    val subject = stringResource(Res.string.wf_invite_subject)
     WorkforceDialog(
         stringResource(Res.string.wf_invite_created), onClose,
         footer = {
@@ -237,6 +242,17 @@ private fun InviteCreatedDialog(created: CreatedInvite, request: InviteRequest?,
                 stringResource(Res.string.wf_invite_created_hint, Instant.parse(created.expiresAtIso).ddMMhhmm()),
                 style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary, textAlign = TextAlign.Center,
             )
+            Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
+                FosButton(
+                    stringResource(Res.string.wf_send_email),
+                    { uriHandler.openUri("mailto:${request?.email.orEmpty()}?subject=${subject.encodeURLParameter()}&body=${message.encodeURLParameter()}") },
+                    style = FosButtonStyle.Secondary, size = FosButtonSize.Small, icon = FosIcons.Message,
+                )
+                FosButton(
+                    stringResource(Res.string.wf_send_whatsapp), { uriHandler.openUri("https://wa.me/?text=${message.encodeURLParameter()}") },
+                    style = FosButtonStyle.Secondary, size = FosButtonSize.Small, icon = FosIcons.Message,
+                )
+            }
         }
     }
 }

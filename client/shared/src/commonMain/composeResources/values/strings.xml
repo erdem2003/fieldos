@@ -901,4 +901,8 @@
     <string name="tpl_items">Maddeler</string>
     <string name="tpl_add_item">+ Madde ekle</string>
     <string name="tpl_delete">Şablonu sil</string>
+    <string name="wf_send_email">E-postayla gönder</string>
+    <string name="wf_send_whatsapp">WhatsApp ile gönder</string>
+    <string name="wf_invite_subject">FieldOS daveti</string>
+    <string name="wf_invite_message">FieldOS'a davet edildin. Uygulamada “Davet ile katıl”a dokunup bu kodu gir: %1$s (7 gün geçerli).</string>
 </resources>

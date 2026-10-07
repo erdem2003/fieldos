@@ -895,4 +895,8 @@
     <string name="tpl_items">Items</string>
     <string name="tpl_add_item">+ Add item</string>
     <string name="tpl_delete">Delete template</string>
+    <string name="wf_send_email">Send by e-mail</string>
+    <string name="wf_send_whatsapp">Send via WhatsApp</string>
+    <string name="wf_invite_subject">FieldOS invitation</string>
+    <string name="wf_invite_message">You are invited to FieldOS. Tap “Join with invite” in the app and enter this code: %1$s (valid for 7 days).</string>
 </resources>

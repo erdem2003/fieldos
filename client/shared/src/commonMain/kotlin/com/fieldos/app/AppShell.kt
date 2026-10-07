@@ -382,7 +382,9 @@ private fun MobileShell() {
             }
         }
         // A conversation is full screen (Figma: Mobile · Ekip sohbeti).
-        if (!chatOpen) FosMobileTabBar(
+        // The keyboard needs the room (completion form, chat); the tab bar returns when it closes.
+        val keyboardOpen = WindowInsets.ime.getBottom(androidx.compose.ui.platform.LocalDensity.current) > 0
+        if (!chatOpen && !keyboardOpen) FosMobileTabBar(
             tabs = MobileDestination.entries.map { FosTab(it.icon, stringResource(it.label), it.primary) },
             selectedIndex = selected.ordinal,
             onSelect = { selected = MobileDestination.entries[it] },

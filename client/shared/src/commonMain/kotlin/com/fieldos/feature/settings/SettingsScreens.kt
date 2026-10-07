@@ -282,6 +282,8 @@ private fun UsersSection(state: SettingsState, vm: SettingsViewModel) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
                 Text(i.code, style = FosTheme.typography.mono, color = c.textPrimary)
                 Text("${i.role.label()} · ${i.email} · ${i.expiresAtIso.take(10)}", Modifier.weight(1f), style = FosTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                FosButton(stringResource(Res.string.wf_copy_code), { clipboard.setText(androidx.compose.ui.text.AnnotatedString(i.code)) }, style = FosButtonStyle.Secondary, size = FosButtonSize.Small)
                 FosButton(stringResource(Res.string.wo_cancel), { vm.cancelInvite(i.code) }, style = FosButtonStyle.Secondary, size = FosButtonSize.Small, enabled = !state.busy)
             }
         }
