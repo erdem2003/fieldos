@@ -37,6 +37,8 @@ data class OfflineState(
     val pending: Int = 0,
     /** Changes the server refused after reconnecting (the job had changed meanwhile); its state now shows. */
     val dropped: Int = 0,
+    /** Last time the server answered (Figma: Bugün · "Son senkron"). */
+    val lastOnlineEpochMs: Long? = null,
 )
 
 /**
@@ -124,7 +126,7 @@ class OfflineTasks(
 
     private suspend fun <T> online(call: suspend () -> T, fallback: (ApiException.Network) -> T): T = try {
         call().also {
-            state.update { s -> s.copy(offline = false) }
+            state.update { s -> s.copy(offline = false, lastOnlineEpochMs = nowMs()) }
             if (state.value.pending > 0) sync()
         }
     } catch (e: ApiException.Network) {
@@ -175,3 +177,6 @@ class OfflineTasks(
         const val CHECKLIST = "fieldos.offline.checklist."
     }
 }
+
+@OptIn(kotlin.time.ExperimentalTime::class)
+private fun nowMs(): Long = kotlin.time.Clock.System.now().toEpochMilliseconds()

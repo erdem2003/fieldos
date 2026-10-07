@@ -214,7 +214,7 @@ private fun InfoLine(icon: org.jetbrains.compose.resources.DrawableResource, tex
     }
 }
 
-private fun TaskAction.label() = when (this) {
+internal fun TaskAction.label() = when (this) {
     TaskAction.Accept -> Res.string.task_accept
     TaskAction.StartRoute -> Res.string.task_start_route
     TaskAction.Arrived -> Res.string.task_arrived
@@ -222,14 +222,14 @@ private fun TaskAction.label() = when (this) {
     TaskAction.Resume -> Res.string.task_resume
 }
 
-private fun TaskAction.icon() = when (this) {
+internal fun TaskAction.icon() = when (this) {
     TaskAction.StartRoute -> FosIcons.Navigation
     TaskAction.Complete -> FosIcons.CheckDouble
     else -> FosIcons.Check
 }
 
 /** Navigation is handed off to the platform's maps app (Google Maps URL works on every target). */
-private fun mapsUrl(wo: WorkOrder): String {
+internal fun mapsUrl(wo: WorkOrder): String {
     val lat = wo.location.lat
     val lng = wo.location.lng
     val destination = if (lat != null && lng != null) "$lat,$lng" else wo.location.address

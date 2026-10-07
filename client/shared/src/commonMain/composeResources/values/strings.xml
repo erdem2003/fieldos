@@ -909,4 +909,22 @@
     <string name="offline_pending">Çevrimdışısınız · %1$d değişiklik bağlantı gelince gönderilecek</string>
     <string name="offline_sending">%1$d değişiklik gönderiliyor…</string>
     <string name="offline_dropped">%1$d çevrimdışı değişiklik uygulanamadı; iş bu arada değişmişti, güncel durum gösteriliyor.</string>
+    <string name="today_next">Sıradaki görev</string>
+    <string name="today_detail">Detay</string>
+    <string name="today_list">Bugünkü görevler · %1$d</string>
+    <string name="today_all">Tümü</string>
+    <string name="today_empty_title">Bugün için görev yok</string>
+    <string name="today_empty_body">Yeni bir iş atanınca burada ve bildirimlerde görünür.</string>
+    <string name="today_on_shift_hours">Vardiyada · %1$s–%2$s</string>
+    <string name="today_on_shift">Vardiyada</string>
+    <string name="today_off_shift">Vardiya dışı</string>
+    <string name="today_on_leave">İzinde</string>
+    <string name="today_sick">Raporlu</string>
+    <string name="today_shift_unknown">Vardiya bilgisi yok</string>
+    <string name="today_sharing_on">Konum paylaşılıyor</string>
+    <string name="today_sharing_paused">Konum molada</string>
+    <string name="today_sharing_idle">Konum: aktif iş yok</string>
+    <string name="today_synced">Son senkron %1$s</string>
+    <string name="today_online">Çevrimiçi</string>
+    <string name="today_offline">Çevrimdışı</string>
 </resources>

@@ -58,11 +58,11 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-private val Weekdays = listOf(
+internal val Weekdays = listOf(
     Res.string.wf_day_mon, Res.string.wf_day_tue, Res.string.wf_day_wed, Res.string.wf_day_thu,
     Res.string.wf_day_fri, Res.string.wf_day_sat, Res.string.wf_day_sun,
 )
-private val Months = listOf(
+internal val Months = listOf(
     Res.string.month_1, Res.string.month_2, Res.string.month_3, Res.string.month_4, Res.string.month_5, Res.string.month_6,
     Res.string.month_7, Res.string.month_8, Res.string.month_9, Res.string.month_10, Res.string.month_11, Res.string.month_12,
 )

@@ -150,6 +150,9 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Technician tasks seen online are kept on the phone (KeyValueStore) and open without a connection; status changes and "Onaya gönder" made offline are queued, shown at once, and sent in order when the server answers again (on the next request or every 20 s). The server stays authoritative: a queued change it refuses is dropped, its current state shown, and the user told (Figma: Feedback States / Offline banner)
 - Photos need a connection; the cache and queue are cleared on sign-out
 
+## Mobile Today tab (branch `feature/work-orders`)
+- Figma: Mobile · Bugün (approved with the dashboard): date, shift and location sharing state, the next job (work in hand first, then nearest SLA) with its next step, today's other jobs, last sync time. The app now opens on this tab; it works offline from the saved tasks
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational (photos are added when completing a job). No drafts

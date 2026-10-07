@@ -305,7 +305,7 @@ private fun MobileShell() {
     // Pushes (new task, SLA, messages) are only shown with this permission on Android 13+.
     RequestNotificationPermission()
     val prefs = koinInject<AppPreferences>()
-    var selected by remember { mutableStateOf(if (prefs.takeReopenSettings()) MobileDestination.Profile else MobileDestination.Tasks) }
+    var selected by remember { mutableStateOf(if (prefs.takeReopenSettings()) MobileDestination.Profile else MobileDestination.Today) }
     var openTask by remember { mutableStateOf<String?>(null) }
     var showNotifications by remember { mutableStateOf(false) }
     // Chats: the list (from the tasks header) and an open conversation (from the list or a task).
@@ -377,6 +377,16 @@ private fun MobileShell() {
                 selected == MobileDestination.Scan -> scannedCode?.let { code ->
                     MobileAssetScreen(koinViewModel<AssetDetailViewModel>(key = "scan-$code") { parametersOf(code, true) }, onBack = { scannedCode = null })
                 } ?: ScanScreen { scannedCode = it.trim() }
+                selected == MobileDestination.Today -> com.fieldos.feature.today.TodayScreen(
+                    koinViewModel<com.fieldos.feature.today.TodayViewModel>(),
+                    sharing = sharing.policy?.reason,
+                    actions = {
+                        ChatButton(msg.unreadTotal) { showChats = true }
+                        NotificationBell(ntf.unread) { showNotifications = true }
+                    },
+                    onOpen = { id -> selected = MobileDestination.Tasks; openTask = id },
+                    onAllTasks = { selected = MobileDestination.Tasks },
+                )
                 selected == MobileDestination.Profile -> MobileProfileScreen(koinViewModel<SettingsViewModel>(), notifications, teamName = null)
                 else -> PlaceholderScreen(stringResource(selected.label))
             }

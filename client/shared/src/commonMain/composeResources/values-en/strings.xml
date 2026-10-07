@@ -903,4 +903,22 @@
     <string name="offline_pending">You are offline · %1$d changes will be sent when you reconnect</string>
     <string name="offline_sending">Sending %1$d changes…</string>
     <string name="offline_dropped">%1$d offline changes could not be applied; the job had changed meanwhile, its current state is shown.</string>
+    <string name="today_next">Next job</string>
+    <string name="today_detail">Details</string>
+    <string name="today_list">Today's jobs · %1$d</string>
+    <string name="today_all">All</string>
+    <string name="today_empty_title">No jobs for today</string>
+    <string name="today_empty_body">New assignments show up here and in notifications.</string>
+    <string name="today_on_shift_hours">On shift · %1$s–%2$s</string>
+    <string name="today_on_shift">On shift</string>
+    <string name="today_off_shift">Off shift</string>
+    <string name="today_on_leave">On leave</string>
+    <string name="today_sick">On sick leave</string>
+    <string name="today_shift_unknown">No shift information</string>
+    <string name="today_sharing_on">Sharing location</string>
+    <string name="today_sharing_paused">Location paused</string>
+    <string name="today_sharing_idle">Location: no active job</string>
+    <string name="today_synced">Last sync %1$s</string>
+    <string name="today_online">Online</string>
+    <string name="today_offline">Offline</string>
 </resources>
