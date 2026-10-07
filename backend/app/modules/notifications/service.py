@@ -132,13 +132,25 @@ class FcmPush:
             logger.warning("FCM send failed")
             return []
         dead = []
+        failed = 0
         for token, r in zip(tokens, result.responses, strict=False):
-            if (
-                not r.success
-                and r.exception is not None
-                and r.exception.code in ("NOT_FOUND", "UNREGISTERED", "INVALID_ARGUMENT")
+            if r.success:
+                continue
+            failed += 1
+            if r.exception is not None and r.exception.code in (
+                "NOT_FOUND",
+                "UNREGISTERED",
+                "INVALID_ARGUMENT",
             ):
                 dead.append(token)
+        if failed:
+            # Network and quota errors come back per token rather than as an exception.
+            logger.warning(
+                "FCM send failed for %d of %d devices (%d no longer registered)",
+                failed,
+                len(tokens),
+                len(dead),
+            )
         return dead
 
 
