@@ -63,6 +63,7 @@ fun TaskListScreen(viewModel: TaskListViewModel, bell: @Composable () -> Unit = 
                 bell()
             }
         }
+        OfflineBanner()
         val error = state.error
         when {
             state.loading && state.isEmpty -> FosSkeletonList(rows = 5, modifier = Modifier.padding(horizontal = FosTheme.space.s16))
@@ -145,6 +146,7 @@ fun TaskDetailScreen(viewModel: TaskDetailViewModel, onBack: () -> Unit, onChat:
             Text(state.workOrder?.number.orEmpty(), Modifier.weight(1f), style = FosTheme.typography.mono, color = c.textSecondary)
             if (onChat != null) FosButton(stringResource(Res.string.msg_open_chat), onChat, style = FosButtonStyle.Ghost, size = FosButtonSize.Small, icon = FosIcons.Message)
         }
+        OfflineBanner()
         val wo = state.workOrder
         val error = state.error
         if (wo == null) {
@@ -261,3 +263,22 @@ private fun BlockDialog(busy: Boolean, onDismiss: () -> Unit, onConfirm: (String
     }
 }
 
+
+
+/** Figma: Feedback States / Offline — shown on the technician's task screens. */
+@Composable
+fun OfflineBanner() {
+    val offline = org.koin.compose.koinInject<com.fieldos.core.offline.OfflineTasks>()
+    val s by offline.status.collectAsStateWithLifecycle()
+    when {
+        s.offline -> FosBanner(
+            if (s.pending > 0) stringResource(Res.string.offline_pending, s.pending) else stringResource(Res.string.offline_cached),
+            FosBannerTone.Offline,
+        )
+        s.pending > 0 -> FosBanner(stringResource(Res.string.offline_sending, s.pending), FosBannerTone.Info)
+        s.dropped > 0 -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            FosBanner(stringResource(Res.string.offline_dropped, s.dropped), FosBannerTone.Error, Modifier.weight(1f))
+            FosIconButton(FosIcons.Close, stringResource(Res.string.action_close), offline::dismissDropped, style = FosButtonStyle.Ghost)
+        }
+    }
+}

@@ -25,13 +25,35 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-private fun workOrder(status: WorkOrderStatus, id: String = "wo-1") = WorkOrder(
+internal fun workOrder(status: WorkOrderStatus, id: String = "wo-1") = WorkOrder(
     id = id, number = "IE-1001", title = "Trafo arızası", priority = Priority.HIGH, status = status,
     location = WorkOrderLocation("Atatürk Cd. 12"), slaDueAtIso = "2026-10-04T12:00:00Z",
     createdAtIso = "2026-10-04T08:00:00Z", updatedAtIso = "2026-10-04T08:00:00Z",
 )
 
-private class FakeWorkOrdersApi : WorkOrdersApi {
+internal class MemoryKeyValueStore : com.fieldos.core.settings.KeyValueStore {
+    private val values = mutableMapOf<String, String>()
+    override fun get(key: String) = values[key]
+    override fun set(key: String, value: String?) { if (value == null) values.remove(key) else values[key] = value }
+}
+
+internal class FakeInspectionsApi(private val api: WorkOrdersApi) : com.fieldos.core.inspections.InspectionsApi {
+    val completed = mutableListOf<String>()
+    override suspend fun templates() = emptyList<com.fieldos.core.inspections.ChecklistTemplate>()
+    override suspend fun saveTemplates(templates: List<com.fieldos.core.inspections.ChecklistTemplate>) = templates
+    override suspend fun checklist(workOrderId: String) = com.fieldos.core.inspections.Checklist()
+    override suspend fun addPhoto(workOrderId: String, bytes: ByteArray, mimeType: String) = com.fieldos.core.inspections.CompletionReport()
+    override suspend fun removePhoto(workOrderId: String, photoId: String) = com.fieldos.core.inspections.CompletionReport()
+    override suspend fun complete(workOrderId: String, checked: List<String>, note: String): WorkOrder {
+        completed += note
+        return api.transition(workOrderId, WorkOrderStatus.PENDING_REVIEW, WorkOrderStatus.IN_PROGRESS, note)
+    }
+}
+
+internal fun offlineTasks(api: WorkOrdersApi, store: MemoryKeyValueStore = MemoryKeyValueStore()) =
+    com.fieldos.core.offline.OfflineTasks(api, FakeInspectionsApi(api), store)
+
+internal class FakeWorkOrdersApi : WorkOrdersApi {
     var current = workOrder(WorkOrderStatus.ASSIGNED)
     val created = mutableListOf<CreateWorkOrderRequest>()
     val transitions = mutableListOf<Pair<WorkOrderStatus, String?>>()
@@ -80,7 +102,7 @@ class WorkOrderViewModelsTest {
 
     @Test
     fun technicianWalksTheHappyPath() = runTest {
-        val vm = TaskDetailViewModel("wo-1", api, changes)
+        val vm = TaskDetailViewModel("wo-1", offlineTasks(api), changes)
         vm.perform(TaskAction.Accept)
         vm.perform(TaskAction.StartRoute)
         vm.perform(TaskAction.Arrived)
@@ -92,7 +114,7 @@ class WorkOrderViewModelsTest {
 
     @Test
     fun conflictReloadsServerVersion() = runTest {
-        val vm = TaskDetailViewModel("wo-1", api, changes)
+        val vm = TaskDetailViewModel("wo-1", offlineTasks(api), changes)
         api.failNextTransition = ApiException.Conflict()
         api.current = api.current.copy(status = WorkOrderStatus.CANCELLED)
         vm.perform(TaskAction.Accept)

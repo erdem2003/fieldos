@@ -41,13 +41,14 @@ class CompletionViewModel(
     val workOrderId: String,
     private val api: InspectionsApi,
     private val changes: WorkOrderChanges,
+    private val tasks: com.fieldos.core.offline.OfflineTasks,
 ) : ViewModel() {
     private val state = MutableStateFlow(CompletionState())
     val uiState: StateFlow<CompletionState> = state.asStateFlow()
 
     init {
         viewModelScope.launch {
-            runCatching { api.checklist(workOrderId) }
+            runCatching { tasks.checklist(workOrderId) }
                 .onSuccess { c ->
                     // A job sent back from review keeps what was filled in before.
                     val previous = c.report?.items.orEmpty().filter { it.done }.map { it.text }.toSet()
@@ -69,7 +70,8 @@ class CompletionViewModel(
         val s = state.value
         if (!s.canSend) return
         act {
-            api.complete(workOrderId, s.template?.items.orEmpty().filter { it in s.checked }, s.note.trim())
+            // Without a connection this is queued and sent later (photos are already uploaded).
+            tasks.complete(tasks.get(workOrderId), s.template?.items.orEmpty().filter { it in s.checked }, s.note.trim())
             state.update { it.copy(done = true) }
             changes.notifyChanged()
         }

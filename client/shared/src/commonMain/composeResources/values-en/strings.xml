@@ -899,4 +899,8 @@
     <string name="wf_send_whatsapp">Send via WhatsApp</string>
     <string name="wf_invite_subject">FieldOS invitation</string>
     <string name="wf_invite_message">You are invited to FieldOS. Tap “Join with invite” in the app and enter this code: %1$s (valid for 7 days).</string>
+    <string name="offline_cached">You are offline · showing saved tasks</string>
+    <string name="offline_pending">You are offline · %1$d changes will be sent when you reconnect</string>
+    <string name="offline_sending">Sending %1$d changes…</string>
+    <string name="offline_dropped">%1$d offline changes could not be applied; the job had changed meanwhile, its current state is shown.</string>
 </resources>

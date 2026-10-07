@@ -905,4 +905,8 @@
     <string name="wf_send_whatsapp">WhatsApp ile gönder</string>
     <string name="wf_invite_subject">FieldOS daveti</string>
     <string name="wf_invite_message">FieldOS'a davet edildin. Uygulamada “Davet ile katıl”a dokunup bu kodu gir: %1$s (7 gün geçerli).</string>
+    <string name="offline_cached">Çevrimdışısınız · kayıtlı görevler gösteriliyor</string>
+    <string name="offline_pending">Çevrimdışısınız · %1$d değişiklik bağlantı gelince gönderilecek</string>
+    <string name="offline_sending">%1$d değişiklik gönderiliyor…</string>
+    <string name="offline_dropped">%1$d çevrimdışı değişiklik uygulanamadı; iş bu arada değişmişti, güncel durum gösteriliyor.</string>
 </resources>

@@ -146,10 +146,14 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Backend `modules/inspections`: checklist templates per category ("Genel" fallback), photos (JPEG ≤1280 px in Firestore, no Blaze plan needed), report stored per work order; completing checks the template and sends the job to review
 - Mobile: "İşi tamamla" opens the form (checklist, photos from the photo picker, note); a job sent back keeps what was filled in. Web: the report card on the work order detail; Ayarlar → Kontrol listeleri (company admins)
 
+## Offline (branch `feature/work-orders`)
+- Technician tasks seen online are kept on the phone (KeyValueStore) and open without a connection; status changes and "Onaya gönder" made offline are queued, shown at once, and sent in order when the server answers again (on the next request or every 20 s). The server stays authoritative: a queued change it refuses is dropped, its current state shown, and the user told (Figma: Feedback States / Offline banner)
+- Photos need a connection; the cache and queue are cleared on sign-out
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational (photos are added when completing a job). No drafts
-- Completion photos come from the photo picker (no in-app camera yet); not offline
+- Completion photos come from the photo picker (no in-app camera yet) and need a connection
 - List search filters the loaded page only (server-side search later)
 - Notifications: push verified on a phone (Android 14) after the app asks for the notification permission; notifications are written in the language the phone registered with (Turkish / English); the notification icon is the FieldOS "F"; tapping an Android notification opens its job or chat; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
 - Map: Android/iOS show a notice instead of a map (technician map not designed yet); wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented

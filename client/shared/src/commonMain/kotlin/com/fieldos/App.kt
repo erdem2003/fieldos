@@ -77,9 +77,17 @@ private fun AppContent(dark: Boolean) {
                 is SessionState.Ready -> {
                     val live = koinInject<LiveUpdates>()
                     val push = koinInject<PushRegistration>()
+                    val offline = koinInject<com.fieldos.core.offline.OfflineTasks>()
                     LaunchedEffect(s.me.uid) {
-                        sessionManager.onSignOut { push.unregister() }
+                        sessionManager.onSignOut { push.unregister(); offline.clear() }
                         push.register()
+                    }
+                    LaunchedEffect(s.me.uid) {
+                        // Queued offline changes go out as soon as the server answers again.
+                        while (true) {
+                            if (offline.status.value.pending > 0) runCatching { offline.sync() }
+                            kotlinx.coroutines.delay(20_000)
+                        }
                     }
                     val settingsApi = koinInject<com.fieldos.core.settings.SettingsApi>()
                     LaunchedEffect(s.me.uid) {

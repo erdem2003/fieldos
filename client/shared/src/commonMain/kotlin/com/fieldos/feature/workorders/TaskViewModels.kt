@@ -38,7 +38,7 @@ data class TaskListState(
 }
 
 /** The server limits technicians to work orders assigned to them, so no assignee filter is sent. */
-class TaskListViewModel(private val api: WorkOrdersApi, changes: WorkOrderChanges) : ViewModel() {
+class TaskListViewModel(private val tasks: com.fieldos.core.offline.OfflineTasks, changes: WorkOrderChanges) : ViewModel() {
     private val state = MutableStateFlow(TaskListState())
     val uiState: StateFlow<TaskListState> = state.asStateFlow()
 
@@ -52,7 +52,7 @@ class TaskListViewModel(private val api: WorkOrdersApi, changes: WorkOrderChange
         state.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             val all = TaskGroup.entries.flatMap { it.statuses }.toSet()
-            runCatching { api.list(WorkOrderFilter(statuses = all), limit = 100).items }
+            runCatching { tasks.list(WorkOrderFilter(statuses = all), limit = 100) }
                 .onSuccess { items ->
                     val groups = TaskGroup.entries.associateWith { g -> items.filter { it.status in g.statuses }.sortedBy { it.slaDueAt } }
                     state.update { TaskListState(groups = groups, loading = false) }
@@ -94,7 +94,7 @@ data class TaskDetailState(
 
 class TaskDetailViewModel(
     private val id: String,
-    private val api: WorkOrdersApi,
+    private val tasks: com.fieldos.core.offline.OfflineTasks,
     private val changes: WorkOrderChanges,
 ) : ViewModel() {
     private val state = MutableStateFlow(TaskDetailState())
@@ -105,7 +105,7 @@ class TaskDetailViewModel(
     fun load() {
         state.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
-            runCatching { api.get(id) }
+            runCatching { tasks.get(id) }
                 .onSuccess { wo -> state.update { it.copy(workOrder = wo, loading = false) } }
                 .onFailure { e -> state.update { it.copy(loading = false, error = e.messageRes()) } }
         }
@@ -126,7 +126,7 @@ class TaskDetailViewModel(
         if (state.value.busy) return
         state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
-            runCatching { api.transition(wo.id, to, expected = wo.status, reason = reason?.trim()?.ifBlank { null }) }
+            runCatching { tasks.transition(wo, to, reason?.trim()?.ifBlank { null }) }
                 .onSuccess { updated ->
                     state.update { it.copy(workOrder = updated, busy = false, sheet = null) }
                     changes.notifyChanged()

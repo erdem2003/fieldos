@@ -72,9 +72,13 @@ val coreModule = module {
     single { WorkOrderChanges() }
     viewModel { WorkOrderListViewModel(get(), get(), get()) }
     viewModel { (id: String) -> WorkOrderDetailViewModel(id, get(), get(), get(), get()) }
-    viewModel { (id: String) -> com.fieldos.feature.inspections.CompletionViewModel(id, get(), get()) }
+    viewModel { (id: String) -> com.fieldos.feature.inspections.CompletionViewModel(id, get(), get(), get()) }
     viewModel { com.fieldos.feature.inspections.ChecklistTemplatesViewModel(get()) }
     viewModel { CreateWorkOrderViewModel(get(), get(), get(), assets = { get<AssetsApi>().list() }) }
+    single {
+        val changes = get<com.fieldos.feature.workorders.WorkOrderChanges>()
+        com.fieldos.core.offline.OfflineTasks(get(), get(), get()) { changes.notifyChanged() }
+    }
     viewModel { TaskListViewModel(get(), get()) }
     viewModel { (id: String) -> TaskDetailViewModel(id, get(), get()) }
 
