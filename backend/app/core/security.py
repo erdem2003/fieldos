@@ -8,6 +8,7 @@ enforced here and again in each module — never only at the gateway.
 import logging
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Protocol
@@ -106,6 +107,13 @@ class FirebaseTokenVerifier:
 
 _bearer = HTTPBearer(auto_error=False)
 _verifier: TokenVerifier | None = None
+# org id -> suspended?  Set by the app (platform module); None = no suspensions.
+_suspended: "Callable[[str], bool] | None" = None
+
+
+def set_suspension_check(check: "Callable[[str], bool] | None") -> None:
+    global _suspended
+    _suspended = check
 
 
 def set_token_verifier(verifier: TokenVerifier) -> None:
@@ -134,12 +142,22 @@ def get_principal(
             status.HTTP_401_UNAUTHORIZED, "Invalid token", {"WWW-Authenticate": "Bearer"}
         ) from exc
     role = claims.get("role")
-    return Principal(
+    principal = Principal(
         uid=claims["uid"],
         email=claims.get("email"),
         organization_id=claims.get("org"),
         role=Role(role) if role in Role._value2member_map_ else None,
     )
+    if (
+        principal.organization_id
+        and principal.role != Role.SUPER_ADMIN
+        and _suspended
+        and _suspended(principal.organization_id)
+    ):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, {"code": "suspended", "message": "This organization is suspended"}
+        )
+    return principal
 
 
 CurrentPrincipal = Annotated[Principal, Depends(get_principal)]

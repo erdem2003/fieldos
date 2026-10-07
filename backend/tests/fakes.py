@@ -378,6 +378,38 @@ class InMemoryMessagingRepository:
             self.read[(org_id, conv_id, read.uid)] = read
 
 
+class InMemoryPlatformRepository:
+    def __init__(self) -> None:
+        from app.modules.platform.service import OrgSummary
+
+        self.orgs = {
+            "org-a": OrgSummary("org-a", "Boğaziçi Elektrik", users=4, open_work_orders=3),
+            "org-b": OrgSummary("org-b", "Anadolu Enerji", users=1),
+        }
+
+    def organizations(self):
+        import copy
+
+        return copy.deepcopy(list(self.orgs.values()))
+
+    def organization(self, org_id):
+        import copy
+
+        return copy.deepcopy(self.orgs.get(org_id))
+
+    def set_suspended(self, org_id, suspended):
+        self.orgs[org_id].suspended = suspended
+
+    def set_plan(self, org_id, plan):
+        self.orgs[org_id].plan = plan
+
+    def is_suspended(self, org_id):
+        return bool(self.orgs.get(org_id) and self.orgs[org_id].suspended)
+
+    def ping(self):
+        pass
+
+
 class InMemoryCustomerRepository:
     def __init__(self, wo_repo) -> None:
         self.wo = wo_repo

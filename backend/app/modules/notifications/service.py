@@ -113,6 +113,17 @@ class NoPush:
 
 
 class FcmPush:
+    def __init__(self) -> None:
+        # Monotonic times of failed sends, for the platform health page.
+        self.failures: list[float] = []
+
+    def recent_failures(self, window_seconds: float = 3600) -> int:
+        import time
+
+        cutoff = time.monotonic() - window_seconds
+        self.failures = [t for t in self.failures if t >= cutoff]
+        return len(self.failures)
+
     def send(self, tokens: list[str], title: str, body: str, data: dict[str, str], high: bool) -> list[str]:
         if not tokens:
             return []
@@ -130,7 +141,10 @@ class FcmPush:
         try:
             result = messaging.send_each_for_multicast(message)
         except Exception:  # noqa: BLE001 - push is best effort; the notification is stored anyway
+            import time
+
             logger.warning("FCM send failed")
+            self.failures.append(time.monotonic())
             return []
         dead = []
         failed = 0
@@ -145,6 +159,9 @@ class FcmPush:
             ):
                 dead.append(token)
         if failed:
+            import time
+
+            self.failures.extend([time.monotonic()] * failed)
             # Network and quota errors come back per token rather than as an exception.
             logger.warning(
                 "FCM send failed for %d of %d devices (%d no longer registered)",

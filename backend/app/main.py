@@ -1,6 +1,7 @@
 import asyncio
 import contextlib
 import logging
+import time
 import uuid
 
 from fastapi import FastAPI, Request
@@ -10,7 +11,7 @@ from fastapi.responses import JSONResponse
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_var
 from app.core.realtime import Broker, create_broker
-from app.core.security import FirebaseTokenVerifier, TokenVerifier, set_token_verifier
+from app.core.security import FirebaseTokenVerifier, TokenVerifier, set_suspension_check, set_token_verifier
 from app.modules.assets.api import router as assets_router
 from app.modules.assets.api import set_asset_service
 from app.modules.assets.service import AssetService
@@ -39,6 +40,9 @@ from app.modules.notifications.service import FcmPush, NotificationService
 from app.modules.organizations.api import router as organizations_router
 from app.modules.organizations.api import set_organization_service
 from app.modules.organizations.service import FirebaseClaimsWriter, OrganizationService
+from app.modules.platform.api import router as platform_router
+from app.modules.platform.api import set_platform_service
+from app.modules.platform.service import PlatformService
 from app.modules.reports.api import router as reports_router
 from app.modules.reports.api import set_report_service
 from app.modules.reports.service import ReportService
@@ -75,6 +79,7 @@ def create_app(
     assistant_service: AssistantService | None = None,
     inspection_service: InspectionService | None = None,
     customer_service: CustomerService | None = None,
+    platform_service: PlatformService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -258,6 +263,40 @@ def create_app(
         (r := inspection_service.repo.report(org, wo)) and r.note or None
     )
     set_customer_service(customer_service)
+    if platform_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.platform.repository import FirestorePlatformRepository
+        from app.modules.platform.service import HealthCheck, SuspensionCache
+
+        platform_repo = FirestorePlatformRepository(firestore_client(settings.firebase_project_id))
+        push = notification_service.push
+
+        def firestore_check() -> HealthCheck:
+            started = time.monotonic()
+            platform_repo.ping()
+            return HealthCheck("firestore", True, "ok", f"{int((time.monotonic() - started) * 1000)} ms")
+
+        def push_check() -> HealthCheck:
+            failed = push.recent_failures() if hasattr(push, "recent_failures") else 0
+            return HealthCheck("push", failed == 0, "ok" if failed == 0 else "warning", str(failed))
+
+        def live_check() -> HealthCheck:
+            return HealthCheck("live", True, "ok", "redis" if settings.redis_url else "memory")
+
+        def ai_check() -> HealthCheck:
+            ok = assistant_service.configured
+            return HealthCheck("ai", ok, "ok" if ok else "not_configured", "")
+
+        def auth_check() -> HealthCheck:
+            return HealthCheck("auth", True, "ok", "")
+
+        platform_service = PlatformService(
+            platform_repo,
+            SuspensionCache(platform_repo),
+            [firestore_check, auth_check, push_check, live_check, ai_check],
+        )
+    set_platform_service(platform_service)
+    set_suspension_check(platform_service.suspension)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -327,6 +366,7 @@ def create_app(
     app.include_router(assistant_router)
     app.include_router(inspections_router)
     app.include_router(customers_router)
+    app.include_router(platform_router)
     app.include_router(reports_router)
     app.include_router(settings_router)
     return app

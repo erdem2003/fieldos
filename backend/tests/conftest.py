@@ -14,6 +14,7 @@ from app.modules.location.service import LocationService
 from app.modules.messaging.service import MessagingService, NotificationPeople
 from app.modules.notifications.service import NotificationService
 from app.modules.organizations.service import OrganizationService
+from app.modules.platform.service import PlatformService, SuspensionCache
 from app.modules.reports.service import ReportService
 from app.modules.settings.service import OrgSettingsCache, SettingsService
 from app.modules.vehicles.service import VehicleService
@@ -32,6 +33,7 @@ from tests.fakes import (
     InMemoryMessagingRepository,
     InMemoryNotificationRepository,
     InMemoryOrganizationRepository,
+    InMemoryPlatformRepository,
     InMemoryReportRepository,
     InMemorySettingsRepository,
     InMemoryUsageRepository,
@@ -79,6 +81,7 @@ TOKENS = {
         "org": "org-a",
         "role": "team_leader",
     },
+    "owner": {"uid": "u-owner", "email": "owner@fieldos.app", "role": "super_admin"},
     "customer-a": {"uid": "u-cust-a", "email": "musteri@abone.com.tr", "org": "org-a", "role": "customer"},
     "no-org": {"uid": "u-new", "email": "new@yeni-sirket.com.tr"},
     "invitee": {"uid": "u-invitee", "email": "elif.demir@bogazici-elektrik.com.tr"},
@@ -212,6 +215,9 @@ def app(
         vehicle_service=vehicles,
         report_service=reports,
         inspection_service=InspectionService(InMemoryInspectionRepository(), work_orders),
+        platform_service=PlatformService(
+            platform_repo := InMemoryPlatformRepository(), SuspensionCache(platform_repo, ttl_seconds=0)
+        ),
         customer_service=CustomerService(InMemoryCustomerRepository(wo_repo), work_orders, lambda o: {}),
         assistant_service=AssistantService(
             AssistantTools(work_orders, workforce, assets, vehicles, reports, now=work_orders.now),
