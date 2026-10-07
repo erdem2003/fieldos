@@ -64,6 +64,8 @@ class OrganizationService:
         self.repo = repo
         self.claims = claims
         self.now = now
+        # org id -> room for one more user on the plan? Set by the app (billing); None = unlimited.
+        self.seats: Callable[[str], bool] | None = None
 
     def create_organization(
         self, principal: Principal, *, name: str, sector: str, team_size: str, time_zone: str, admin_name: str
@@ -103,6 +105,8 @@ class OrganizationService:
         inviter = self.repo.get_member(organization_id, principal.uid)
         if org is None or inviter is None:
             raise OrganizationError("not_found", "Organization not found")
+        if role != Role.CUSTOMER and self.seats and not self.seats(organization_id):
+            raise OrganizationError("plan_limit", "The plan's user limit is reached")
         if team_id:
             team_name = self.repo.team_name(organization_id, team_id)
             if team_name is None:
@@ -154,6 +158,8 @@ class OrganizationService:
             raise OrganizationError("not_found", "Invite not found")
         if principal.organization_id or self.repo.find_membership(principal.uid):
             raise OrganizationError("conflict", "User already belongs to an organization")
+        if invite.role != Role.CUSTOMER and self.seats and not self.seats(invite.organization_id):
+            raise OrganizationError("plan_limit", "The plan's user limit is reached")
         now = self.now()
         member = Member(
             principal.uid,

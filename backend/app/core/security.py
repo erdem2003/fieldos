@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Protocol
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 logger = logging.getLogger(__name__)
@@ -116,6 +116,17 @@ def set_suspension_check(check: "Callable[[str], bool] | None") -> None:
     _suspended = check
 
 
+# org id -> read-only (trial over, no paid plan)?  Set by the app (billing module).
+_read_only: "Callable[[str], bool] | None" = None
+# Writes that stay open for a read-only company: paying, and the user's own device / notification state.
+_READ_ONLY_OPEN = ("/v1/billing", "/v1/me", "/v1/notifications")
+
+
+def set_read_only_check(check: "Callable[[str], bool] | None") -> None:
+    global _read_only
+    _read_only = check
+
+
 def set_token_verifier(verifier: TokenVerifier) -> None:
     global _verifier
     _verifier = verifier
@@ -128,6 +139,7 @@ def get_token_verifier() -> TokenVerifier:
 
 
 def get_principal(
+    request: Request,
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(_bearer)],
     verifier: Annotated[TokenVerifier, Depends(get_token_verifier)],
 ) -> Principal:
@@ -156,6 +168,18 @@ def get_principal(
     ):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN, {"code": "suspended", "message": "This organization is suspended"}
+        )
+    if (
+        principal.organization_id
+        and principal.role != Role.SUPER_ADMIN
+        and request.method not in ("GET", "HEAD", "OPTIONS")
+        and not request.url.path.startswith(_READ_ONLY_OPEN)
+        and _read_only
+        and _read_only(principal.organization_id)
+    ):
+        raise HTTPException(
+            status.HTTP_402_PAYMENT_REQUIRED,
+            {"code": "read_only", "message": "The trial has ended; choose a plan to make changes"},
         )
     return principal
 

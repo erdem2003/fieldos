@@ -22,8 +22,14 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-4.1-mini"
     # Any OpenAI-compatible Chat Completions endpoint (also a local stub for UI tests).
     openai_base_url: str = "https://api.openai.com/v1"
-    # Questions per organization per day (cost cap).
-    ai_daily_limit: int = 50
+    # Questions per organization per day: platform-wide cost cap; the plan's own limit applies below it.
+    ai_daily_limit: int = 200
+    # Subscriptions: Stripe TEST mode only (sk_test_...). Empty: the billing page says it is not set up.
+    stripe_secret_key: str = ""
+    # Signing secret of the webhook endpoint (whsec_...), e.g. from `stripe listen`.
+    stripe_webhook_secret: str = ""
+    # Where Stripe sends the browser back after Checkout / the billing portal.
+    app_url: str = "http://127.0.0.1:8090"
 
     @property
     def cors_origin_list(self) -> list[str]:

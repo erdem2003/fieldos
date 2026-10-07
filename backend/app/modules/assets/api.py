@@ -25,7 +25,7 @@ def get_service() -> AssetService:
 
 
 Service = Annotated[AssetService, Depends(get_service)]
-_STATUS = {"forbidden": 403, "not_found": 404, "invalid": 422, "conflict": 409}
+_STATUS = {"plan_limit": 402, "forbidden": 403, "not_found": 404, "invalid": 422, "conflict": 409}
 
 
 def _fail(e: AssetError | WorkOrderError) -> HTTPException:

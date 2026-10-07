@@ -24,7 +24,7 @@ def get_service() -> OrganizationService:
 
 Service = Annotated[OrganizationService, Depends(get_service)]
 
-_STATUS = {"conflict": 409, "forbidden": 403, "not_found": 404, "invalid": 422}
+_STATUS = {"plan_limit": 402, "conflict": 409, "forbidden": 403, "not_found": 404, "invalid": 422}
 
 
 def _raise(err: OrganizationError) -> None:

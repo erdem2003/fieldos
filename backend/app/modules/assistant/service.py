@@ -75,6 +75,9 @@ class AssistantService:
         self.usage = usage
         self.model = model
         self.daily_limit = daily_limit
+        # org id -> questions per day on the plan. Set by the app (billing); [daily_limit] stays the
+        # platform-wide cost cap on top of it.
+        self.limit_for: Callable[[str], int] | None = None
         self.time_zone = time_zone
         # (org_id, uid) -> display name, so answers can address the user.
         self.names = names
@@ -86,7 +89,10 @@ class AssistantService:
 
     def status(self, principal: Principal) -> tuple[int, int]:
         org_id = self._org(principal)
-        return self.usage.used(org_id, self._day()), self.daily_limit
+        return self.usage.used(org_id, self._day()), self._limit(org_id)
+
+    def _limit(self, org_id: str) -> int:
+        return min(self.limit_for(org_id), self.daily_limit) if self.limit_for else self.daily_limit
 
     def ask(self, principal: Principal, messages: list[dict]) -> Answer:
         org_id = self._org(principal)
@@ -94,7 +100,7 @@ class AssistantService:
             raise AssistantError("unavailable", "The AI assistant is not configured")
         history = self._clean(messages)
         day = self._day()
-        if self.usage.used(org_id, day) >= self.daily_limit:
+        if self.usage.used(org_id, day) >= self._limit(org_id):
             raise AssistantError("limit", "Daily question limit reached")
         now = self.now()
         name = self.names(org_id, principal.uid) if self.names else ""
@@ -147,7 +153,7 @@ class AssistantService:
             raise AssistantError("provider", "The assistant could not finish the answer")
         used = self.usage.add(org_id, day)
         linked = [seen[n] for n in dict.fromkeys(WO_NUMBER.findall(text)) if n in seen]
-        return Answer(text, linked, sources, now, used, self.daily_limit)
+        return Answer(text, linked, sources, now, used, self._limit(org_id))
 
     def _org(self, principal: Principal) -> str:
         org_id = principal.require_organization()

@@ -7,6 +7,7 @@ from app.main import create_app
 from app.modules.assets.service import AssetService
 from app.modules.assistant.service import AssistantService
 from app.modules.assistant.tools import AssistantTools
+from app.modules.billing.service import BillingService
 from app.modules.customers.service import CustomerService
 from app.modules.dashboard.service import DashboardService
 from app.modules.inspections.service import InspectionService
@@ -23,9 +24,11 @@ from app.modules.workorders.service import WorkOrderService
 from tests.fakes import (
     FakeAuthAdmin,
     FakeClaims,
+    FakeGateway,
     FakeGeocoder,
     FakePush,
     InMemoryAssetRepository,
+    InMemoryBillingRepository,
     InMemoryCustomerRepository,
     InMemoryDashboardRepository,
     InMemoryInspectionRepository,
@@ -182,7 +185,13 @@ def ai_usage():
 
 
 @pytest.fixture
+def billing():
+    return BillingService(InMemoryBillingRepository(), FakeGateway(), ttl_seconds=0)
+
+
+@pytest.fixture
 def app(
+    billing,
     repo,
     claims,
     wo_repo,
@@ -238,6 +247,7 @@ def app(
         messaging_service=MessagingService(
             msg_repo, wf_repo, wo_repo, NotificationPeople(wf_repo, notifications), broker=broker
         ),
+        billing_service=billing,
         broker=broker,
     )
 

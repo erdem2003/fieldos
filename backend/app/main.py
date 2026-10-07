@@ -11,13 +11,22 @@ from fastapi.responses import JSONResponse
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_var
 from app.core.realtime import Broker, create_broker
-from app.core.security import FirebaseTokenVerifier, TokenVerifier, set_suspension_check, set_token_verifier
+from app.core.security import (
+    FirebaseTokenVerifier,
+    TokenVerifier,
+    set_read_only_check,
+    set_suspension_check,
+    set_token_verifier,
+)
 from app.modules.assets.api import router as assets_router
 from app.modules.assets.api import set_asset_service
 from app.modules.assets.service import AssetService
 from app.modules.assistant.api import router as assistant_router
 from app.modules.assistant.api import set_assistant_service
 from app.modules.assistant.service import AssistantService
+from app.modules.billing.api import router as billing_router
+from app.modules.billing.api import set_billing_service
+from app.modules.billing.service import BillingService
 from app.modules.customers.api import router as customers_router
 from app.modules.customers.api import set_customer_service
 from app.modules.customers.service import CustomerService
@@ -80,6 +89,7 @@ def create_app(
     inspection_service: InspectionService | None = None,
     customer_service: CustomerService | None = None,
     platform_service: PlatformService | None = None,
+    billing_service: BillingService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -297,6 +307,24 @@ def create_app(
         )
     set_platform_service(platform_service)
     set_suspension_check(platform_service.suspension)
+    if billing_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.billing.repository import FirestoreBillingRepository
+        from app.modules.billing.stripe import StripeGateway
+
+        billing_service = BillingService(
+            FirestoreBillingRepository(firestore_client(settings.firebase_project_id)),
+            StripeGateway(settings.stripe_secret_key, settings.stripe_webhook_secret)
+            if settings.stripe_secret_key
+            else None,
+            app_url=settings.app_url,
+        )
+    billing_service.ai_used_today = lambda org: assistant_service.usage.used(org, assistant_service._day())
+    organization_service.seats = lambda org: billing_service.can_add(org, "users")
+    asset_service.quota = lambda org: billing_service.can_add(org, "assets")
+    assistant_service.limit_for = billing_service.ai_limit
+    set_billing_service(billing_service)
+    set_read_only_check(billing_service.read_only)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -367,6 +395,7 @@ def create_app(
     app.include_router(inspections_router)
     app.include_router(customers_router)
     app.include_router(platform_router)
+    app.include_router(billing_router)
     app.include_router(reports_router)
     app.include_router(settings_router)
     return app

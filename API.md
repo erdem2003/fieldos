@@ -99,6 +99,16 @@ Who is notified: assignees on assignment; company admins / operations managers /
 | PUT | `/v1/platform/organizations/{id}/plan` | `super_admin` | `{plan}`: `trial` / `starter` / `pro` / `enterprise` |
 | GET | `/v1/platform/health` | `super_admin` | `[{name, ok, state, detail}]` for api, firestore, auth, push, live, ai; `state` is `ok` / `warning` / `not_configured` / `down` |
 
+### Subscriptions (Stripe test mode)
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/billing` | `company_admin` | `{plan, status, trial_ends_at, period_end, cancel_at_period_end, has_payment_method, read_only, configured, test_mode, users, assets, ai_today, limits, plans[]}`; a plan is `{id, price_minor, currency, users, assets, ai_daily}` (`null` = unlimited) |
+| POST | `/v1/billing/checkout` | `company_admin` | `{plan}` (`starter` / `pro` / `enterprise`) → `{url}` of Stripe Checkout; `url: null` when a running subscription was switched in place. The plan changes only when the webhook arrives |
+| POST | `/v1/billing/portal` | `company_admin` | `{url}` of the Stripe billing portal (invoices, card, cancel); 404 before the first payment |
+| POST | `/v1/billing/webhook` | Stripe (`Stripe-Signature`) | `checkout.session.completed`, `customer.subscription.created/updated/deleted` |
+
+Plan limits answer 402 `plan_limit` (invites without customers, new assets) or 429 `limit` (AI questions). After a 14-day trial without a paid plan every write except `/v1/billing`, `/v1/me/*` and `/v1/notifications/*` answers 402 `read_only`.
+
 ### Messages
 | Method | Path | Auth | Description |
 |---|---|---|---|

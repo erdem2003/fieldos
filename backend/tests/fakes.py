@@ -693,3 +693,56 @@ class FakeAuthAdmin:
 
     def set_disabled(self, uid, disabled):
         self.disabled[uid] = disabled
+
+
+class InMemoryBillingRepository:
+    def __init__(self) -> None:
+        self.accounts: dict[str, object] = {}
+        self.usage: dict[str, tuple[int, int]] = {}
+
+    def account(self, org_id: str):
+        return self.accounts.get(org_id)
+
+    def org_for_customer(self, customer_id: str):
+        return next((o for o, a in self.accounts.items() if a.customer_id == customer_id), None)
+
+    def update(self, org_id: str, fields: dict) -> None:
+        from app.modules.billing.service import Account
+
+        a = self.accounts.setdefault(org_id, Account(org_id))
+        names = {
+            "plan": "plan",
+            "stripeCustomerId": "customer_id",
+            "stripeSubscriptionId": "subscription_id",
+            "subscriptionStatus": "status",
+            "currentPeriodEnd": "period_end",
+            "cancelAtPeriodEnd": "cancel_at_period_end",
+        }
+        for k, v in fields.items():
+            setattr(a, names[k], v)
+
+    def counts(self, org_id: str) -> tuple[int, int]:
+        return self.usage.get(org_id, (0, 0))
+
+
+class FakeGateway:
+    def __init__(self) -> None:
+        self.changed: list[tuple[str, str]] = []
+
+    def checkout(self, plan, org_id, email, customer_id, return_url) -> str:
+        return f"https://checkout.stripe.test/{org_id}/{plan.id}"
+
+    def change_plan(self, subscription_id, plan) -> None:
+        self.changed.append((subscription_id, plan.id))
+
+    def portal(self, customer_id, return_url) -> str:
+        return f"https://billing.stripe.test/{customer_id}"
+
+    def parse_event(self, payload: bytes, signature: str) -> dict:
+        import json
+
+        from app.modules.billing.service import BillingError
+
+        if signature != "good":
+            raise BillingError("signature", "Invalid signature")
+        return json.loads(payload)

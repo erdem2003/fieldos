@@ -113,6 +113,8 @@ class AssetService:
         self.repo = repo
         self.work_orders = work_orders
         self.now = now
+        # org id -> room for one more asset on the plan? Set by the app (billing); None = unlimited.
+        self.quota: Callable[[str], bool] | None = None
 
     # ---- queries ------------------------------------------------------------------------------
 
@@ -148,6 +150,8 @@ class AssetService:
 
     def create(self, principal: Principal, data: dict) -> Asset:
         org_id = self._manager(principal)
+        if self.quota and not self.quota(org_id):
+            raise AssetError("plan_limit", "The plan's asset limit is reached")
         now = self.now()
         asset = Asset(
             id=uuid.uuid4().hex, organization_id=org_id, code=self._new_code(org_id), name="", category=""
