@@ -8,6 +8,7 @@ from app.modules.assets.service import AssetService
 from app.modules.assistant.service import AssistantService
 from app.modules.assistant.tools import AssistantTools
 from app.modules.dashboard.service import DashboardService
+from app.modules.inspections.service import InspectionService
 from app.modules.location.service import LocationService
 from app.modules.messaging.service import MessagingService, NotificationPeople
 from app.modules.notifications.service import NotificationService
@@ -24,6 +25,7 @@ from tests.fakes import (
     FakePush,
     InMemoryAssetRepository,
     InMemoryDashboardRepository,
+    InMemoryInspectionRepository,
     InMemoryLocationRepository,
     InMemoryMessagingRepository,
     InMemoryNotificationRepository,
@@ -207,6 +209,7 @@ def app(
         asset_service=assets,
         vehicle_service=vehicles,
         report_service=reports,
+        inspection_service=InspectionService(InMemoryInspectionRepository(), work_orders),
         assistant_service=AssistantService(
             AssistantTools(work_orders, workforce, assets, vehicles, reports, now=work_orders.now),
             ai_usage,

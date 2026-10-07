@@ -79,6 +79,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                 when (state.section) {
                     SettingsSection.Profile -> ProfileSection(state, viewModel)
                     SettingsSection.Organization -> state.org?.let { OrganizationSection(it, state, viewModel) } ?: FosSkeletonList(rows = 3)
+                    SettingsSection.Checklists -> com.fieldos.feature.inspections.ChecklistTemplatesSection(org.koin.compose.viewmodel.koinViewModel())
                     SettingsSection.Users -> UsersSection(state, viewModel)
                     SettingsSection.Appearance -> AppearanceSection(state, viewModel)
                 }
@@ -90,6 +91,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
 private fun SettingsSection.title(): StringResource = when (this) {
     SettingsSection.Profile -> Res.string.set_profile
     SettingsSection.Organization -> Res.string.set_org
+    SettingsSection.Checklists -> Res.string.tpl_title_short
     SettingsSection.Users -> Res.string.set_users
     SettingsSection.Appearance -> Res.string.set_appearance
 }
@@ -98,6 +100,7 @@ private fun SettingsSection.title(): StringResource = when (this) {
 private fun sectionHint(s: SettingsSection, state: SettingsState): String = when (s) {
     SettingsSection.Profile -> stringResource(Res.string.set_profile_hint)
     SettingsSection.Organization -> stringResource(Res.string.set_org_hint)
+    SettingsSection.Checklists -> stringResource(Res.string.tpl_section_hint)
     SettingsSection.Users -> stringResource(Res.string.set_users_hint, state.users?.users?.size ?: 0, state.users?.invites?.size ?: 0)
     SettingsSection.Appearance -> "${languageLabel(state.language)} · ${stringResource(state.theme.label())}"
 }

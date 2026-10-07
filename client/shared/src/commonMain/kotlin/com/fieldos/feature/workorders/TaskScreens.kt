@@ -126,6 +126,16 @@ private fun TaskCard(wo: WorkOrder, now: kotlin.time.Instant, highlighted: Boole
 @Composable
 fun TaskDetailScreen(viewModel: TaskDetailViewModel, onBack: () -> Unit, onChat: (() -> Unit)? = null) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val completing = state.workOrder?.takeIf { state.sheet == TaskSheet.Complete }
+    if (completing != null) {
+        com.fieldos.feature.inspections.CompleteTaskScreen(
+            org.koin.compose.viewmodel.koinViewModel(key = "complete-${completing.id}") { org.koin.core.parameter.parametersOf(completing.id) },
+            completing.number,
+            onBack = { viewModel.openSheet(null) },
+            onDone = { viewModel.openSheet(null); viewModel.load() },
+        )
+        return
+    }
     val now by rememberNow()
     val uriHandler = LocalUriHandler.current
     val c = FosTheme.colors
@@ -190,8 +200,7 @@ fun TaskDetailScreen(viewModel: TaskDetailViewModel, onBack: () -> Unit, onChat:
     when (state.sheet) {
         TaskSheet.Reject -> ReasonDialog(stringResource(Res.string.reject_title), requireReason = true, busy = state.busy, onDismiss = { viewModel.openSheet(null) }) { viewModel.reject(it.orEmpty()) }
         TaskSheet.Block -> BlockDialog(state.busy, onDismiss = { viewModel.openSheet(null) }, onConfirm = viewModel::block)
-        TaskSheet.Complete -> CompleteDialog(state.workOrder?.number.orEmpty(), state.busy, onDismiss = { viewModel.openSheet(null) }, onConfirm = viewModel::complete)
-        null -> {}
+        TaskSheet.Complete, null -> {}
     }
 }
 
@@ -252,19 +261,3 @@ private fun BlockDialog(busy: Boolean, onDismiss: () -> Unit, onConfirm: (String
     }
 }
 
-@Composable
-private fun CompleteDialog(number: String, busy: Boolean, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var note by remember { mutableStateOf("") }
-    Dialog(onDismissRequest = onDismiss) {
-        FosCard(Modifier.widthIn(max = 440.dp)) {
-            Column(Modifier.padding(FosTheme.space.s24), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
-                Text(stringResource(Res.string.complete_title, number), style = FosTheme.typography.h3, color = FosTheme.colors.textPrimary)
-                FosTextField(note, { note = it }, stringResource(Res.string.complete_note), Modifier.fillMaxWidth(), singleLine = false, helper = stringResource(Res.string.complete_note_hint))
-                FosBanner(stringResource(Res.string.complete_later), FosBannerTone.Info)
-                Box(Modifier.fillMaxWidth()) {
-                    FosButton(stringResource(Res.string.complete_send), { onConfirm(note) }, Modifier.fillMaxWidth(), icon = FosIcons.CheckDouble, enabled = !busy)
-                }
-            }
-        }
-    }
-}

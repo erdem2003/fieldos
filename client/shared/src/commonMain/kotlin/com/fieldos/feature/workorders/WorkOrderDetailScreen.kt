@@ -95,6 +95,9 @@ fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Uni
                 Section(Res.string.wo_description) {
                     Text(wo.description.ifBlank { stringResource(Res.string.wo_no_description) }, style = FosTheme.typography.body, color = FosTheme.colors.textSecondary)
                 }
+                state.report?.let { r ->
+                    com.fieldos.feature.inspections.CompletionReportCard(wo.id, r, r.submittedBy?.let { uid -> state.members[uid]?.displayName })
+                }
                 Section(Res.string.wo_recent) {
                     state.history.asReversed().forEach { e -> HistoryRow(e, state.members[e.actorUid]) }
                 }

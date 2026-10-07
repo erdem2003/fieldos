@@ -21,6 +21,9 @@ from app.modules.dashboard.api import router as dashboard_router
 from app.modules.dashboard.api import set_dashboard_service
 from app.modules.dashboard.service import DashboardService, upkeep
 from app.modules.identity.api import router as identity_router
+from app.modules.inspections.api import router as inspections_router
+from app.modules.inspections.api import set_inspection_service
+from app.modules.inspections.service import InspectionService
 from app.modules.location.api import router as location_router
 from app.modules.location.api import set_location_service
 from app.modules.location.service import LocationService
@@ -67,6 +70,7 @@ def create_app(
     settings_service: SettingsService | None = None,
     vehicle_service: VehicleService | None = None,
     assistant_service: AssistantService | None = None,
+    inspection_service: InspectionService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
@@ -227,6 +231,14 @@ def create_app(
             names=lambda org, uid: next((m.display_name for m in people.members(org) if m.uid == uid), ""),
         )
     set_assistant_service(assistant_service)
+    if inspection_service is None:
+        from app.core.firebase import firestore_client
+        from app.modules.inspections.repository import FirestoreInspectionRepository
+
+        inspection_service = InspectionService(
+            FirestoreInspectionRepository(firestore_client(settings.firebase_project_id)), work_order_service
+        )
+    set_inspection_service(inspection_service)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -294,6 +306,7 @@ def create_app(
     app.include_router(assets_router)
     app.include_router(vehicles_router)
     app.include_router(assistant_router)
+    app.include_router(inspections_router)
     app.include_router(reports_router)
     app.include_router(settings_router)
     return app

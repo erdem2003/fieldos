@@ -33,6 +33,8 @@ data class WorkOrderDetailState(
     val error: StringResource? = null,
     val pendingAction: SupervisorAction? = null,
     val assigning: Boolean = false,
+    /** What the technician sent for review (Figma: Tamamlama raporu); null until submitted. */
+    val report: com.fieldos.core.inspections.CompletionReport? = null,
 ) {
     val team: Team? get() = teams.firstOrNull { it.id == workOrder?.teamId }
     val actions: List<SupervisorAction>
@@ -45,6 +47,7 @@ class WorkOrderDetailViewModel(
     private val api: WorkOrdersApi,
     private val directory: WorkforceDirectory,
     private val changes: WorkOrderChanges,
+    private val inspections: com.fieldos.core.inspections.InspectionsApi? = null,
 ) : ViewModel() {
 
     private val state = MutableStateFlow(WorkOrderDetailState())
@@ -65,6 +68,8 @@ class WorkOrderDetailViewModel(
             runCatching { api.get(id) to api.history(id) }
                 .onSuccess { (wo, history) -> state.update { it.copy(workOrder = wo, history = history, loading = false) } }
                 .onFailure { e -> state.update { it.copy(loading = false, error = e.messageRes()) } }
+            val report = inspections?.let { runCatching { it.checklist(id).report }.getOrNull() }
+            state.update { it.copy(report = report?.takeIf { r -> r.submittedAtIso != null }) }
         }
     }
 

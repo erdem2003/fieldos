@@ -378,6 +378,42 @@ class InMemoryMessagingRepository:
             self.read[(org_id, conv_id, read.uid)] = read
 
 
+class InMemoryInspectionRepository:
+    def __init__(self) -> None:
+        self.tpl: dict[str, list] = {}
+        self.reports: dict[tuple[str, str], object] = {}
+        self.photos: dict[tuple[str, str], bytes] = {}
+
+    def templates(self, org_id):
+        import copy
+
+        return copy.deepcopy(self.tpl.get(org_id))
+
+    def set_templates(self, org_id, templates):
+        import copy
+
+        self.tpl[org_id] = copy.deepcopy(templates)
+
+    def report(self, org_id, wo_id):
+        import copy
+
+        return copy.deepcopy(self.reports.get((org_id, wo_id)))
+
+    def save_report(self, org_id, report):
+        import copy
+
+        self.reports[(org_id, report.work_order_id)] = copy.deepcopy(report)
+
+    def save_photo(self, org_id, key, data):
+        self.photos[(org_id, key)] = data
+
+    def photo(self, org_id, key):
+        return self.photos.get((org_id, key))
+
+    def delete_photo(self, org_id, key):
+        self.photos.pop((org_id, key), None)
+
+
 class InMemoryUsageRepository:
     def __init__(self) -> None:
         self.counts: dict[tuple[str, str], int] = {}

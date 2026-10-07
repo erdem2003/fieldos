@@ -71,7 +71,9 @@ val coreModule = module {
     single { WorkforceDirectory(get()) }
     single { WorkOrderChanges() }
     viewModel { WorkOrderListViewModel(get(), get(), get()) }
-    viewModel { (id: String) -> WorkOrderDetailViewModel(id, get(), get(), get()) }
+    viewModel { (id: String) -> WorkOrderDetailViewModel(id, get(), get(), get(), get()) }
+    viewModel { (id: String) -> com.fieldos.feature.inspections.CompletionViewModel(id, get(), get()) }
+    viewModel { com.fieldos.feature.inspections.ChecklistTemplatesViewModel(get()) }
     viewModel { CreateWorkOrderViewModel(get(), get(), get(), assets = { get<AssetsApi>().list() }) }
     viewModel { TaskListViewModel(get(), get()) }
     viewModel { (id: String) -> TaskDetailViewModel(id, get(), get()) }
@@ -92,6 +94,7 @@ val coreModule = module {
     viewModel { ApprovalsViewModel(get(), get(), get()) }
     single<MessagingApi> { HttpMessagingApi(get()) }
     single<AssetsApi> { HttpAssetsApi(get()) }
+    single<com.fieldos.core.inspections.InspectionsApi> { com.fieldos.core.inspections.HttpInspectionsApi(get()) }
     single<com.fieldos.core.assistant.AssistantApi> { com.fieldos.core.assistant.HttpAssistantApi(get()) }
     single<com.fieldos.core.vehicles.VehiclesApi> { com.fieldos.core.vehicles.HttpVehiclesApi(get()) }
     single<ReportsApi> { HttpReportsApi(get()) }

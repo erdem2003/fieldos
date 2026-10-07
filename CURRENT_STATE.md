@@ -141,10 +141,15 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Web: AI Asistan page; answers link the work orders they mention and name their sources; the conversation lives in the browser only
 - Needs `FIELDOS_OPENAI_API_KEY` in `backend/.env`; without it the page says the assistant is not set up
 
+## Completion report (branch `feature/work-orders`)
+- Figma: Mobile · İşi tamamla (approved earlier), Web · İş emri detayı · Tamamlama raporu and Web · Ayarlar · Kontrol listeleri approved (2026-10-07)
+- Backend `modules/inspections`: checklist templates per category ("Genel" fallback), photos (JPEG ≤1280 px in Firestore, no Blaze plan needed), report stored per work order; completing checks the template and sends the job to review
+- Mobile: "İşi tamamla" opens the form (checklist, photos from the photo picker, note); a job sent back keeps what was filled in. Web: the report card on the work order detail; Ayarlar → Kontrol listeleri (company admins)
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
-- Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
-- Completion sends a note only; checklist and photos come with the inspection module
+- Wizard attachments step is informational (photos are added when completing a job). No drafts
+- Completion photos come from the photo picker (no in-app camera yet); not offline
 - List search filters the loaded page only (server-side search later)
 - Notifications: push verified on a phone (Android 14) after the app asks for the notification permission; notifications are written in the language the phone registered with (Turkish / English); the notification icon is the FieldOS "F"; tapping an Android notification opens its job or chat; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
 - Map: Android/iOS show a notice instead of a map (technician map not designed yet); wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented

@@ -84,12 +84,10 @@ class WorkOrderViewModelsTest {
         vm.perform(TaskAction.Accept)
         vm.perform(TaskAction.StartRoute)
         vm.perform(TaskAction.Arrived)
-        vm.perform(TaskAction.Complete) // opens the form, no transition yet
+        assertEquals(WorkOrderStatus.IN_PROGRESS, vm.uiState.value.workOrder?.status)
+        vm.perform(TaskAction.Complete) // opens the completion form (checklist, photos, note); no transition yet
         assertEquals(TaskSheet.Complete, vm.uiState.value.sheet)
-        vm.complete("  Sigorta değiştirildi ")
-        assertEquals(WorkOrderStatus.PENDING_REVIEW, vm.uiState.value.workOrder?.status)
-        assertNull(vm.uiState.value.sheet)
-        assertEquals("Sigorta değiştirildi", api.transitions.last().second)
+        assertEquals(WorkOrderStatus.IN_PROGRESS, vm.uiState.value.workOrder?.status)
     }
 
     @Test

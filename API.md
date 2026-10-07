@@ -71,6 +71,15 @@ Who is notified: assignees on assignment; company admins / operations managers /
 | GET | `/v1/assistant/status` | admin, operations manager, team leader | `{configured, used, limit}` — `configured` is false without `FIELDOS_OPENAI_API_KEY`; `used` / `limit` are today's questions for the organization |
 | POST | `/v1/assistant/ask` | admin, operations manager, team leader | `{messages: [{role: user / assistant, content}]}` — the conversation kept by the client (last 12 turns, 2000 characters each; the last turn must be the question). The model may call read-only tools (`work_orders`, `teams`, `people`, `assets`, `vehicles`, `performance`) that go through the regular services with the caller's permissions; it never changes data. Returns `{answer, work_orders (those the answer mentions by number), sources (tools used), as_of, used, limit}`. 429 when the daily limit (`FIELDOS_AI_DAILY_LIMIT`, default 50) is reached, 503 when not configured, 502 when the provider fails (failed questions are not counted). Nothing of the conversation is stored |
 
+### Completion report (checklist, photos)
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET / PUT | `/v1/checklist-templates` | read: any member; write: admin, operations manager | `{templates: [{category, items (1–30, ≤200 chars), min_photos (0–6)}]}` (≤50, distinct categories). A job uses the template whose category matches its own (case-insensitive), else "Genel". Without saved templates a default "Genel" list applies |
+| GET | `/v1/work-orders/{id}/checklist` | whoever may see the job | `{template, report}` — the template that applies and the report so far (`items` [{text, done}], `note`, `photo_ids`, `submitted_by`, `submitted_at`) |
+| POST / DELETE | `/v1/work-orders/{id}/photos`, `/v1/work-orders/{id}/photos/{photo_id}` | an assignee, job `IN_PROGRESS` | Raw `image/*` body (≤8 MB); stored as a JPEG of at most 1280 px without metadata; at most 6 per job. Returns the report |
+| GET | `/v1/work-orders/{id}/photos/{photo_id}` | whoever may see the job | The photo (`Cache-Control: immutable`) |
+| POST | `/v1/work-orders/{id}/complete` | an assignee, job `IN_PROGRESS` | `{checked: [item texts], note}` — every template item ticked and at least `min_photos` photos, else 422; saves the report and moves the job to `PENDING_REVIEW` with the note as reason |
+
 ### Messages
 | Method | Path | Auth | Description |
 |---|---|---|---|

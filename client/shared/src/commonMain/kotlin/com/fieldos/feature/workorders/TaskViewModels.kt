@@ -120,7 +120,6 @@ class TaskDetailViewModel(
 
     fun reject(reason: String) = transition(WorkOrderStatus.REJECTED, reason)
     fun block(reason: String) = transition(BLOCKED, reason)
-    fun complete(note: String) = transition(PENDING_REVIEW, note)
 
     private fun transition(to: WorkOrderStatus, reason: String?) {
         val wo = state.value.workOrder ?: return
