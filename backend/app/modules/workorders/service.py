@@ -56,6 +56,32 @@ class WorkOrderService:
         # Notified after every successful change (notifications, real-time updates).
         self.listeners = listeners or []
         self.now = now
+        # (org_id, uid) -> ids of the teams the person leads or belongs to. Team leaders only see
+        # their own teams' work and work without a team; None = no restriction (tests, scripts).
+        self.team_scope: Callable[[str, str], set[str]] | None = None
+
+    def led_teams(self, principal: Principal) -> set[str] | None:
+        """Teams a team leader is limited to; None for every other role."""
+        if principal.role != Role.TEAM_LEADER or self.team_scope is None:
+            return None
+        return self.team_scope(principal.require_organization(), principal.uid)
+
+    def visible_to(self, principal: Principal, wo: WorkOrder) -> bool:
+        """Read access; the other modules filter work orders with this too."""
+        if principal.role in (Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER):
+            return True
+        if principal.role == Role.TEAM_LEADER:
+            teams = self.led_teams(principal)
+            return (
+                teams is None or wo.team_id is None or wo.team_id in teams or principal.uid in wo.assignee_ids
+            )
+        return principal.role == Role.FIELD_TECHNICIAN and principal.uid in wo.assignee_ids
+
+    def _manageable(self, principal: Principal, wo: WorkOrder) -> None:
+        """Team leaders change only their own teams' work (assigning unassigned work is checked in assign)."""
+        teams = self.led_teams(principal)
+        if teams is not None and wo.team_id not in teams:
+            raise WorkOrderError("forbidden", "Only your team's work orders can be changed")
 
     def _emit(self, change: WorkOrderChange) -> None:
         for listener in self.listeners:
@@ -66,7 +92,7 @@ class WorkOrderService:
     def get(self, principal: Principal, wo_id: str) -> WorkOrder:
         org_id = principal.require_organization()
         wo = self.repo.get(org_id, wo_id)
-        if wo is None or not self._can_view(principal, wo):
+        if wo is None or not self.visible_to(principal, wo):
             raise WorkOrderError("not_found", "Work order not found")
         return wo
 
@@ -77,7 +103,10 @@ class WorkOrderService:
             query.assignee_id = principal.uid
         elif principal.role not in SUPERVISOR_ROLES:
             raise WorkOrderError("forbidden", "Role cannot list work orders")
-        return self.repo.list(org_id, query)
+        items, cursor = self.repo.list(org_id, query)
+        if self.led_teams(principal) is not None:
+            items = [w for w in items if self.visible_to(principal, w)]
+        return items, cursor
 
     def summary(self, principal: Principal) -> dict[str, int]:
         """Counts for the list tabs. SLA risk = open work due within the next 2 hours (or overdue)."""
@@ -85,6 +114,16 @@ class WorkOrderService:
         mine = principal.uid if principal.role == Role.FIELD_TECHNICIAN else None
         if mine is None and principal.role not in SUPERVISOR_ROLES:
             raise WorkOrderError("forbidden", "Role cannot list work orders")
+        if self.led_teams(principal) is not None:
+            open_work, _ = self.repo.list(org_id, WorkOrderQuery(statuses=sorted(OPEN_STATUSES), limit=1000))
+            open_work = [w for w in open_work if self.visible_to(principal, w)]
+            due = self.now() + SLA_RISK_WINDOW
+            return {
+                "open": len(open_work),
+                "sla_risk": sum(1 for w in open_work if w.sla_due_at <= due),
+                "unassigned": sum(1 for w in open_work if w.status == S.CREATED),
+                "pending_review": sum(1 for w in open_work if w.status == S.PENDING_REVIEW),
+            }
         return {
             "open": self.repo.count(org_id, list(OPEN_STATUSES), assignee_id=mine),
             "sla_risk": self.repo.count(
@@ -123,6 +162,9 @@ class WorkOrderService:
         )
         if principal.role not in CREATOR_ROLES and not field_report:
             raise WorkOrderError("forbidden", "Role cannot create work orders")
+        teams = self.led_teams(principal)
+        if teams is not None and team_id and team_id not in teams:
+            raise WorkOrderError("forbidden", "Team leaders create work for their own team")
         assignees = self._validated_assignees(org_id, assignee_ids or [])
         if location.lat is None or location.lng is None:
             # Best effort: without coordinates the work order is simply not on the map.
@@ -172,6 +214,10 @@ class WorkOrderService:
         wo = self.get(principal, wo_id)
         if not team_id and not assignee_ids:
             raise WorkOrderError("invalid", "Assign a team or at least one person")
+        teams = self.led_teams(principal)
+        if teams is not None and (team_id not in teams or (wo.team_id and wo.team_id not in teams)):
+            # A leader takes unassigned work into their own team, never into or out of another one.
+            raise WorkOrderError("forbidden", "Team leaders assign work to their own team only")
         self._check_transition(wo.status, S.ASSIGNED)
         before = wo.status
         previous = list(wo.assignee_ids)
@@ -203,6 +249,8 @@ class WorkOrderService:
                 raise WorkOrderError("forbidden", "Not allowed to make this change")
         elif principal.role not in SUPERVISOR_ROLES:
             raise WorkOrderError("forbidden", "Not allowed to make this change")
+        elif principal.uid not in wo.assignee_ids:
+            self._manageable(principal, wo)
         # Sent back from review: the team needs to know why.
         returning = wo.status == S.PENDING_REVIEW and to == S.IN_PROGRESS
         if (to in REASON_REQUIRED or returning) and not (reason and reason.strip()):
@@ -255,9 +303,3 @@ class WorkOrderService:
         if unique and self.repo.member_ids(org_id, unique) != set(unique):
             raise WorkOrderError("invalid", "Assignees must be members of the organization")
         return unique
-
-    @staticmethod
-    def _can_view(principal: Principal, wo: WorkOrder) -> bool:
-        if principal.role in SUPERVISOR_ROLES:
-            return True
-        return principal.role == Role.FIELD_TECHNICIAN and principal.uid in wo.assignee_ids

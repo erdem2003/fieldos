@@ -69,6 +69,12 @@ TOKENS = {
         "org": "org-a",
         "role": "operations_manager",
     },
+    "lead-a": {
+        "uid": "u-lead-a",
+        "email": "murat@bogazici-elektrik.com.tr",
+        "org": "org-a",
+        "role": "team_leader",
+    },
     "customer-a": {"uid": "u-cust-a", "email": "musteri@abone.com.tr", "org": "org-a", "role": "customer"},
     "no-org": {"uid": "u-new", "email": "new@yeni-sirket.com.tr"},
     "invitee": {"uid": "u-invitee", "email": "elif.demir@bogazici-elektrik.com.tr"},
@@ -104,6 +110,7 @@ def wf_repo():
         MemberView("u-admin-a", "Selin Kaya", "admin@bogazici-elektrik.com.tr", "company_admin"),
         MemberView("u-tech-a", "Elif Demir", "elif@bogazici-elektrik.com.tr", "field_technician"),
         MemberView("u-tech-a2", "Can Şahin", "can@bogazici-elektrik.com.tr", "field_technician"),
+        MemberView("u-lead-a", "Murat Kaya", "murat@bogazici-elektrik.com.tr", "team_leader"),
     ]
     return InMemoryWorkforceRepository(members={"org-a": members})
 

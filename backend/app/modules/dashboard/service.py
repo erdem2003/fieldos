@@ -177,6 +177,15 @@ class DashboardService:
         self.now = now
         # Set by the app once the asset and vehicle services exist; None = no upkeep card.
         self.upkeep: Callable[[Principal], Upkeep] | None = None
+        # Work order read rules (team leaders: own teams + work without a team); set by the app.
+        self.scope = None
+
+    def _visible(self, principal: Principal, items: list[WorkOrder]) -> list[WorkOrder]:
+        return [w for w in items if self.scope.visible_to(principal, w)] if self.scope else items
+
+    def _own_teams(self, principal: Principal, teams: list[Team]) -> list[Team]:
+        led = self.scope.led_teams(principal) if self.scope else None
+        return teams if led is None else [t for t in teams if t.id in led]
 
     def dashboard(self, principal: Principal, period: str = "today") -> Dashboard:
         org_id = principal.require_organization()
@@ -189,20 +198,22 @@ class DashboardService:
         midnight = local.replace(hour=0, minute=0, second=0, microsecond=0).astimezone(UTC)
         since = midnight - timedelta(days=PERIOD_DAYS[period])
 
-        open_work = self.repo.open_work(org_id, MAX_OPEN)
+        open_work = self._visible(principal, self.repo.open_work(org_id, MAX_OPEN))
         at_risk = [
             w for w in open_work if w.status != S.PENDING_REVIEW and w.sla_due_at < now + SLA_RISK_WINDOW
         ]
-        completed = self.repo.completed_since(org_id, since)
+        completed = self._visible(principal, self.repo.completed_since(org_id, since))
         done_today = [w for w in completed if w.completed_at and w.completed_at >= midnight]
-        accepted = [w for w in self.repo.accepted_since(org_id, since) if w.accepted_at]
+        accepted = [
+            w for w in self._visible(principal, self.repo.accepted_since(org_id, since)) if w.accepted_at
+        ]
         avg = (
             int(sum((w.accepted_at - w.created_at).total_seconds() for w in accepted) / len(accepted) // 60)
             if accepted
             else None
         )
 
-        teams = self._teams(org_id, open_work)
+        teams = self._own_teams(principal, self._teams(org_id, open_work))
         cards = [self._card(t, open_work, done_today) for t in teams]
         members = {m.uid: m for m in self.workforce.members(org_id)}
         me = members.get(principal.uid)
@@ -227,8 +238,9 @@ class DashboardService:
         org_id = principal.require_organization()
         if principal.role not in VIEWER_ROLES:
             raise DashboardError("forbidden", "Role cannot review decisions")
-        open_work = self.repo.open_work(org_id, MAX_OPEN)
-        items = self._pending(org_id, open_work, self._teams(org_id, open_work), limit=None)
+        open_work = self._visible(principal, self.repo.open_work(org_id, MAX_OPEN))
+        teams = self._own_teams(principal, self._teams(org_id, open_work))
+        items = self._pending(org_id, open_work, teams, limit=None)
         counts = {"all": len(items), "review": 0, "blocked": 0, "unassigned": 0}
         for i in items:
             counts["unassigned" if i.kind == "rejected" else i.kind] += 1

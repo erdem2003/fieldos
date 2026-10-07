@@ -96,7 +96,7 @@ def test_technician_can_read_but_not_manage(client):
 
 def test_members_are_tenant_scoped(client):
     names = [m["display_name"] for m in client.get("/v1/members", headers=auth("ops-a")).json()]
-    assert names == ["Can Şahin", "Elif Demir", "Selin Kaya"]
+    assert names == ["Can Şahin", "Elif Demir", "Murat Kaya", "Selin Kaya"]
     assert client.get("/v1/members", headers=auth("admin-b")).json() == []
     assert client.get("/v1/members/u-tech-a", headers=auth("admin-b")).status_code == 404
 

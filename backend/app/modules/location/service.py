@@ -143,6 +143,8 @@ class LocationService:
         self.workforce = workforce
         self.work = work
         self.now = now
+        # Work order read rules (team leaders: own teams + work without a team); set by the app.
+        self.scope = None
         self.broker = broker or NullBroker()
 
     # ---- phone side ----------------------------------------------------------------------------
@@ -216,11 +218,17 @@ class LocationService:
         now = self.now()
         open_work = self.work.open_work(org_id, 500)
         team_of = {uid: t.id for t in self.workforce.teams(org_id) for uid in t.member_uids}
+        led = self.scope.led_teams(principal) if self.scope else None
+        if led is not None:
+            # Team leaders see their own teams' people and the work they may see.
+            open_work = [w for w in open_work if self.scope.visible_to(principal, w)]
         names = {m.uid: m.display_name for m in self.workforce.members(org_id)}
         field = {S.ON_THE_WAY: 0, S.IN_PROGRESS: 1}
         members = []
         for uid, state in self.repo.states(org_id).items():
             if state.last is None or uid not in names or now - state.last.at > HISTORY_TTL:
+                continue
+            if led is not None and team_of.get(uid) not in led and uid != principal.uid:
                 continue
             mine = sorted(
                 (w for w in open_work if uid in w.assignee_ids and w.status in field),

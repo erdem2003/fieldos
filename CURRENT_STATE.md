@@ -156,7 +156,7 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Assets: no asset photos/documents; iOS has manual code entry only (no scanner); asset location is not on the map
 - Messages: text only (photos come with Storage); no web sidebar unread count; supervisors only get message pushes in chats they took part in
 - Presence uses the organization time zone on the server; the client shows times in fixed UTC+3
-- Team leaders are not yet restricted to their own team (needs teams)
+- Team leaders see and manage their own teams' work plus work without a team (list, detail, dashboard, approvals, reports, map); the team and people directories stay visible to everyone
 - Vehicles: no mobile view (technicians do not see their team's vehicle yet); date warnings are not pushed as notifications
 - Settings: iOS photo picker not implemented; map markers and popups show initials (photo URLs need the session token, which map popups cannot send)
 - Dashboard: "Bakım ve belgeler" card shows overdue / due equipment maintenance and vehicle dates, linked to their pages

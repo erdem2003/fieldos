@@ -97,6 +97,8 @@ class ReportService:
         self.repo = repo
         self.workforce = workforce
         self.now = now
+        # Work order read rules (team leaders: own teams + work without a team); set by the app.
+        self.scope = None
 
     def report(
         self,
@@ -123,10 +125,16 @@ class ReportService:
             )
 
         region_key = (region or "").strip().lower()
+        # Team leaders report on their own teams only.
+        led = self.scope.led_teams(principal) if self.scope else None
+        if led is not None and team_id and team_id not in led:
+            raise ReportError("forbidden", "Team leaders see their own team's report")
 
         def keep(w: WorkOrder) -> bool:
-            return (not team_id or w.team_id == team_id) and (
-                not region_key or (w.location.region or "").strip().lower() == region_key
+            return (
+                (not team_id or w.team_id == team_id)
+                and (led is None or w.team_id in led)
+                and (not region_key or (w.location.region or "").strip().lower() == region_key)
             )
 
         lo, hi = bounds(start, end)

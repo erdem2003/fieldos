@@ -180,6 +180,13 @@ def create_app(
         db = firestore_client(settings.firebase_project_id)
         report_service = ReportService(FirestoreReportRepository(db), FirestoreWorkforceRepository(db))
     set_report_service(report_service)
+    # Team leaders: own teams' work plus work without a team, everywhere work orders are read.
+    teams_repo_for_scope = workforce_service.repo
+    work_order_service.team_scope = lambda org, uid: {
+        t.id for t in teams_repo_for_scope.teams(org) if t.leader_uid == uid or uid in t.member_uids
+    }
+    for scoped in (dashboard_service, report_service, location_service):
+        scoped.scope = work_order_service
     if settings_service is None:
         from app.core.firebase import firestore_client
         from app.modules.settings.repository import FirestoreSettingsRepository
