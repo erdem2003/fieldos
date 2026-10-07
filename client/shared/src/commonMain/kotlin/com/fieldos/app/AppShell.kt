@@ -43,6 +43,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.fieldos.designsystem.component.FosCountBadge
 import com.fieldos.designsystem.component.FosButton
 import com.fieldos.designsystem.component.FosButtonSize
 import com.fieldos.designsystem.component.FosDivider
@@ -157,7 +158,10 @@ private fun WebShell(compactSidebar: Boolean) {
     }
     var wizardOpen by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxSize()) {
-        Sidebar(current, compactSidebar) { dest -> nav.navigateSingleTop(dest.name) }
+        // Unread chat messages next to "Mesajlar" (Figma: Dashboard sidebar).
+        val chats = koinViewModel<MessagesViewModel>()
+        val unread = chats.uiState.collectAsStateWithLifecycle().value.unreadTotal
+        Sidebar(current, compactSidebar, mapOf(WebDestination.Messages to unread)) { dest -> nav.navigateSingleTop(dest.name) }
         Box(Modifier.width(1.dp).fillMaxHeight().background(FosTheme.colors.borderDefault))
         Column(Modifier.weight(1f).fillMaxHeight()) {
             val notifications = koinViewModel<NotificationsViewModel>()
@@ -178,6 +182,7 @@ private fun WebShell(compactSidebar: Boolean) {
                                 onAllTeams = { nav.navigateSingleTop(WebDestination.Teams.name) },
                                 onAllPending = { nav.navigateSingleTop(WebDestination.Approvals.name) },
                                 onAssets = { nav.navigateSingleTop(WebDestination.Assets.name) },
+                                onMessages = { nav.navigateSingleTop(WebDestination.Messages.name) },
                                 onVehicles = { nav.navigateSingleTop(WebDestination.Vehicles.name) },
                             )
                             WebDestination.Settings -> SettingsScreen(koinViewModel<SettingsViewModel>())
@@ -230,7 +235,7 @@ private fun WebShell(compactSidebar: Boolean) {
 }
 
 @Composable
-private fun Sidebar(currentRoute: String?, compact: Boolean, onNavigate: (WebDestination) -> Unit) {
+private fun Sidebar(currentRoute: String?, compact: Boolean, counts: Map<WebDestination, Int>, onNavigate: (WebDestination) -> Unit) {
     val c = FosTheme.colors
     Column(
         Modifier.fillMaxHeight().width(if (compact) 64.dp else 248.dp).background(c.bgSurface)
@@ -261,7 +266,11 @@ private fun Sidebar(currentRoute: String?, compact: Boolean, onNavigate: (WebDes
                 Spacer(Modifier.height(FosTheme.space.s12))
             }
             WebDestination.entries.filter { it.group == group }.forEach { dest ->
-                FosNavItem(dest.icon, stringResource(dest.label), currentRoute == dest.name, { onNavigate(dest) }, compact = compact)
+                val count = counts[dest] ?: 0
+                FosNavItem(
+                    dest.icon, stringResource(dest.label), currentRoute == dest.name, { onNavigate(dest) }, compact = compact,
+                    trailing = if (count > 0 && !compact) ({ FosCountBadge(count) }) else null,
+                )
             }
         }
         Spacer(Modifier.weight(1f).height(FosTheme.space.s24))

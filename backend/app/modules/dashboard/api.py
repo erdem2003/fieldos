@@ -66,6 +66,7 @@ class TeamRef(BaseModel):
     id: str
     name: str
     region: str | None
+    leader_uid: str | None = None
     member_uids: list[str]
     active_work_orders: int
 
@@ -85,6 +86,7 @@ class TeamCardOut(BaseModel):
                 id=t.id,
                 name=t.name,
                 region=t.region,
+                leader_uid=t.leader_uid,
                 member_uids=t.member_uids,
                 active_work_orders=t.active_work_orders,
             ),
@@ -115,6 +117,7 @@ class PendingOut(BaseModel):
                 id=t.id,
                 name=t.name,
                 region=t.region,
+                leader_uid=t.leader_uid,
                 member_uids=t.member_uids,
                 active_work_orders=t.active_work_orders,
             )

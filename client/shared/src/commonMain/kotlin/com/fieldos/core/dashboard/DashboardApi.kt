@@ -40,6 +40,7 @@ data class TeamRef(
     val id: String,
     val name: String,
     val region: String? = null,
+    @SerialName("leader_uid") val leaderUid: String? = null,
     @SerialName("member_uids") val memberUids: List<String> = emptyList(),
     @SerialName("active_work_orders") val activeWorkOrders: Int = 0,
 )

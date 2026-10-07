@@ -866,4 +866,6 @@
     <string name="dash_upkeep_assets_due">%1$d due within 14 days</string>
     <string name="dash_upkeep_vehicles_late">%1$d past a date</string>
     <string name="dash_upkeep_vehicles_due">%1$d with a date within 30 days</string>
+    <string name="dash_call">Call</string>
+    <string name="dash_message">Message</string>
 </resources>

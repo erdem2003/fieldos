@@ -55,7 +55,15 @@ fun MessagesScreen(viewModel: MessagesViewModel, onOpenWorkOrder: (String) -> Un
         viewModel.setVisible(true)
         onDispose { viewModel.setVisible(false) }
     }
-    val needsSelection = state.selectedId == null && state.conversations.isNotEmpty()
+    val requested by com.fieldos.core.notifications.OpenRequests.target.collectAsStateWithLifecycle()
+    LaunchedEffect(requested, state.conversations.isNotEmpty()) {
+        val target = requested as? com.fieldos.core.notifications.OpenTarget.Conversation ?: return@LaunchedEffect
+        if (state.conversations.any { it.id == target.id }) {
+            viewModel.open(target.id)
+            com.fieldos.core.notifications.OpenRequests.consume()
+        }
+    }
+    val needsSelection = state.selectedId == null && state.conversations.isNotEmpty() && requested == null
     LaunchedEffect(needsSelection) {
         if (needsSelection) viewModel.open(state.visible.firstOrNull()?.id ?: state.conversations.first().id)
     }

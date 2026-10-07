@@ -81,6 +81,10 @@ private fun AppContent(dark: Boolean) {
                         sessionManager.onSignOut { push.unregister() }
                         push.register()
                     }
+                    val settingsApi = koinInject<com.fieldos.core.settings.SettingsApi>()
+                    LaunchedEffect(s.me.uid) {
+                        runCatching { settingsApi.org().utcOffsetMinutes }.getOrNull()?.let { com.fieldos.core.workorders.setDisplayOffset(it) }
+                    }
                     LaunchedEffect(s.me.uid) { live.run() }
                     AppShell()
                 }

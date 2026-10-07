@@ -105,3 +105,8 @@ def test_last_admin_is_protected(client, settings_repo):
         "/v1/admin/users/u-admin-a/role", json={"role": "operations_manager"}, headers=auth("admin-a")
     )
     assert r.status_code == 422  # … but nobody may change themselves
+
+
+def test_org_settings_report_the_current_utc_offset(client):
+    org = client.get("/v1/organization/settings", headers=auth("admin-a")).json()
+    assert org["utc_offset_minutes"] == 180  # Europe/Istanbul, no DST

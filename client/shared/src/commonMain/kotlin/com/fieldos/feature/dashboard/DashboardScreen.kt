@@ -24,6 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import com.fieldos.core.notifications.OpenRequests
+import com.fieldos.core.notifications.OpenTarget
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -74,6 +77,7 @@ fun DashboardScreen(
     onAllTeams: () -> Unit,
     onAllPending: () -> Unit,
     onAssets: () -> Unit = {},
+    onMessages: () -> Unit = {},
     onVehicles: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -133,7 +137,12 @@ fun DashboardScreen(
                 if (data.teams.isEmpty()) FosStateBlock(FosStateType.Empty, stringResource(Res.string.wf_teams_empty_title), stringResource(Res.string.wf_teams_empty_body))
                 data.teams.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
-                        row.forEach { card -> TeamCardView(card, state.names, Modifier.weight(1f).fillMaxHeight(), { onOpenTeam(card.team.id) }) }
+                        row.forEach { card ->
+                            TeamCardView(card, state.names, state.phones, Modifier.weight(1f).fillMaxHeight(), { onOpenTeam(card.team.id) }) {
+                                OpenRequests.open(OpenTarget.Conversation("team-${card.team.id}"))
+                                onMessages()
+                            }
+                        }
                         repeat(3 - row.size) { Box(Modifier.weight(1f)) }
                     }
                 }
@@ -247,8 +256,18 @@ private fun TeamState.badge() = when (this) {
 }
 
 @Composable
-private fun TeamCardView(card: TeamCard, names: Map<String, String>, modifier: Modifier, onClick: () -> Unit) {
+private fun TeamCardView(
+    card: TeamCard,
+    names: Map<String, String>,
+    phones: Map<String, String>,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    onMessage: () -> Unit,
+) {
     val c = FosTheme.colors
+    val uriHandler = LocalUriHandler.current
+    // The leader answers for the team; without a leader number, the first member who has one.
+    val phone = (listOfNotNull(card.team.leaderUid) + card.team.memberUids).firstNotNullOfOrNull { phones[it] }
     val blocked = card.state == TeamState.Blocked
     FosCard(modifier.clickable(role = Role.Button, onClick = onClick), borderColor = if (blocked) c.borderDanger else c.borderDefault) {
         Column(Modifier.padding(FosTheme.space.s16), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
@@ -272,6 +291,13 @@ private fun TeamCardView(card: TeamCard, names: Map<String, String>, modifier: M
                     }
                 }
                 Text("${card.doneToday} / ${card.plannedToday}", style = FosTheme.typography.monoSmall, color = c.textSecondary)
+            }
+            Row(Modifier.fillMaxWidth().padding(top = FosTheme.space.s4), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
+                FosButton(
+                    stringResource(Res.string.dash_call), { phone?.let { uriHandler.openUri("tel:" + it.filter { ch -> ch.isDigit() || ch == '+' }) } },
+                    Modifier.weight(1f), style = FosButtonStyle.Secondary, size = FosButtonSize.Small, icon = FosIcons.Phone, enabled = phone != null,
+                )
+                FosButton(stringResource(Res.string.dash_message), onMessage, Modifier.weight(1f), style = FosButtonStyle.Secondary, size = FosButtonSize.Small, icon = FosIcons.Message)
             }
         }
     }

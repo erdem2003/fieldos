@@ -872,4 +872,6 @@
     <string name="dash_upkeep_assets_due">%1$d bakımı 14 gün içinde</string>
     <string name="dash_upkeep_vehicles_late">%1$d aracın tarihi geçti</string>
     <string name="dash_upkeep_vehicles_due">%1$d aracın tarihi 30 gün içinde</string>
+    <string name="dash_call">Ara</string>
+    <string name="dash_message">Mesaj</string>
 </resources>

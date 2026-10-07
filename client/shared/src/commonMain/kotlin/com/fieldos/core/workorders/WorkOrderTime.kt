@@ -9,10 +9,16 @@ import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
 /**
- * Display time zone. Europe/Istanbul is a fixed UTC+3 offset (no DST), which avoids shipping a
- * time-zone database to Kotlin/Wasm. Replace with the organization's zone once settings exist.
+ * Display time zone: the organization's current UTC offset (Settings → Saat dilimi), set after sign-in.
+ * An offset rather than a zone avoids shipping a time-zone database to Kotlin/Wasm; the default is
+ * Europe/Istanbul's fixed UTC+3.
  */
-val DisplayTimeZone: TimeZone = UtcOffset(hours = 3).asTimeZone()
+var DisplayTimeZone: TimeZone = UtcOffset(hours = 3).asTimeZone()
+    private set
+
+fun setDisplayOffset(minutes: Int) {
+    DisplayTimeZone = UtcOffset(hours = minutes / 60, minutes = minutes % 60).asTimeZone()
+}
 
 @OptIn(ExperimentalTime::class)
 fun Instant.hhmm(zone: TimeZone = DisplayTimeZone): String {

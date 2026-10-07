@@ -70,7 +70,6 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 
 ## Not done yet
 - Invite emails are not sent (code returned by the API only)
-- Web TR/EN language switcher (needs runtime locale switching)
 - Interactive UI sign-in not exercised end-to-end in a browser (API path covered by the E2E script)
 - Restrict Firebase API keys in Google Cloud Console (web referrer, Android package + SHA-1)
 
@@ -147,15 +146,14 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Wizard attachments step is informational; uploads arrive with Storage + inspection module. No drafts
 - Completion sends a note only; checklist and photos come with the inspection module
 - List search filters the loaded page only (server-side search later)
-- No push notifications yet (FCM); lists refresh on in-app changes and manual refresh
 - Notifications: push verified on a phone (Android 14) after the app asks for the notification permission; notifications are written in the language the phone registered with (Turkish / English); the notification icon is the FieldOS "F"; tapping an Android notification opens its job or chat; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
 - Map: Android/iOS show a notice instead of a map (technician map not designed yet); wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
 - Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
-- Workforce: “Call” action waits for phone numbers; team deletion not offered
+- Workforce: team deletion not offered. Dashboard team cards call the leader (or the first member with a phone number) and open the team chat
 - Reports: computed on request (fine for MVP volumes; cap 5000 work orders per query); no scheduled e-mail reports
 - Assets: no asset photos/documents; iOS has manual code entry only (no scanner); asset location is not on the map
-- Messages: text only (photos come with Storage); no web sidebar unread count; supervisors only get message pushes in chats they took part in
-- Presence uses the organization time zone on the server; the client shows times in fixed UTC+3
+- Messages: text only (photos come with Storage); the web sidebar shows the unread count; supervisors only get message pushes in chats they took part in
+- Times are shown in the organization's current UTC offset (Settings → time zone; offset rather than zone because the web build has no time-zone database)
 - Team leaders see and manage their own teams' work plus work without a team (list, detail, dashboard, approvals, reports, map); the team and people directories stay visible to everyone
 - Vehicles: no mobile view (technicians do not see their team's vehicle yet); date warnings are not pushed as notifications
 - Settings: iOS photo picker not implemented; map markers and popups show initials (photo URLs need the session token, which map popups cannot send)

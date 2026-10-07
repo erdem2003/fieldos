@@ -27,6 +27,8 @@ data class DashboardState(
     val data: Dashboard? = null,
     /** uid → display name, for avatars on team cards. */
     val names: Map<String, String> = emptyMap(),
+    /** uid → phone number (Settings / Profil), for the "Ara" button. */
+    val phones: Map<String, String> = emptyMap(),
     val loading: Boolean = true,
     val busyItem: String? = null,
     val error: StringResource? = null,
@@ -65,8 +67,16 @@ class DashboardViewModel(
         loadJob = viewModelScope.launch {
             runCatching {
                 val data = async { api.dashboard(state.value.period) }
-                val names = async { runCatching { workforce.members().associate { it.uid to it.displayName } }.getOrDefault(state.value.names) }
-                state.update { it.copy(data = data.await(), names = names.await(), loading = false, error = null) }
+                val members = async { runCatching { workforce.members() }.getOrNull() }
+                val people = members.await()
+                state.update { s ->
+                    s.copy(
+                        data = data.await(),
+                        names = people?.associate { it.uid to it.displayName } ?: s.names,
+                        phones = people?.mapNotNull { m -> m.phone?.takeIf { it.isNotBlank() }?.let { m.uid to it } }?.toMap() ?: s.phones,
+                        loading = false, error = null,
+                    )
+                }
             }.onFailure { e ->
                 if (e is CancellationException) throw e // superseded by a newer refresh
                 if (!silent) state.update { it.copy(loading = false, error = e.messageRes()) }

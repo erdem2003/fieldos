@@ -93,7 +93,12 @@ class SettingsViewModel(
 
     fun signOut() = session.signOut()
 
-    fun saveOrg(org: OrgSettings) = act { api.updateOrg(org).also { o -> state.update { it.copy(org = o) } } }
+    fun saveOrg(org: OrgSettings) = act {
+        api.updateOrg(org).also { o ->
+            state.update { it.copy(org = o) }
+            o.utcOffsetMinutes?.let { com.fieldos.core.workorders.setDisplayOffset(it) }
+        }
+    }
 
     fun uploadLogo(image: PickedImage) = act(notice = null) { api.uploadLogo(image.bytes, image.mimeType).also { o -> state.update { it.copy(org = o) } } }
 

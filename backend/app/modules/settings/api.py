@@ -1,5 +1,6 @@
 from datetime import datetime
 from typing import Annotated
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
@@ -74,10 +75,16 @@ class OrgSettingsModel(BaseModel):
     location_interval_seconds: int
     location_retention_days: int
     logo_version: int | None = None
+    # Read-only: the zone's current offset, so clients without a time-zone database show local times.
+    utc_offset_minutes: int | None = None
 
     @classmethod
     def of(cls, s: OrgSettings) -> "OrgSettingsModel":
-        return cls(**s.__dict__)
+        try:
+            offset = datetime.now(ZoneInfo(s.time_zone)).utcoffset()
+        except (ZoneInfoNotFoundError, ValueError):
+            offset = None
+        return cls(**s.__dict__, utc_offset_minutes=int(offset.total_seconds() // 60) if offset else None)
 
 
 class InviteOut(BaseModel):

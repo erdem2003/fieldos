@@ -32,6 +32,8 @@ data class OrgSettings(
     @SerialName("location_interval_seconds") val locationIntervalSeconds: Int = 30,
     @SerialName("location_retention_days") val locationRetentionDays: Int = 7,
     @SerialName("logo_version") val logoVersion: Long? = null,
+    /** Read-only: current offset of [timeZone] (the web build has no time-zone database). */
+    @SerialName("utc_offset_minutes") val utcOffsetMinutes: Int? = null,
 )
 
 @Serializable
