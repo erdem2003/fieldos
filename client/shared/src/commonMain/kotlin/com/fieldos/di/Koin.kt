@@ -80,6 +80,7 @@ val coreModule = module {
         com.fieldos.core.offline.OfflineTasks(get(), get(), get()) { changes.notifyChanged() }
     }
     viewModel { TaskListViewModel(get(), get()) }
+    viewModel { com.fieldos.feature.map.MobileMapViewModel(get(), get()) }
     viewModel { com.fieldos.feature.today.TodayViewModel(get(), get(), me = { (get<SessionManager>().session.value as? SessionState.Ready)?.me?.uid }, get()) }
     viewModel { (id: String) -> TaskDetailViewModel(id, get(), get()) }
 

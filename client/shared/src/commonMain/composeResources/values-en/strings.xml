@@ -921,4 +921,7 @@
     <string name="today_synced">Last sync %1$s</string>
     <string name="today_online">Online</string>
     <string name="today_offline">Offline</string>
+    <string name="map_mine">My jobs · %1$d</string>
+    <string name="map_hint_tap">Tap a job for details.</string>
+    <string name="map_hint_unlocated">%1$d jobs could not be placed on the map; open them from Tasks.</string>
 </resources>

@@ -927,4 +927,7 @@
     <string name="today_synced">Son senkron %1$s</string>
     <string name="today_online">Çevrimiçi</string>
     <string name="today_offline">Çevrimdışı</string>
+    <string name="map_mine">Görevlerim · %1$d</string>
+    <string name="map_hint_tap">Ayrıntı için bir işe dokunun.</string>
+    <string name="map_hint_unlocated">%1$d işin adresi haritada bulunamadı; Görevler sekmesinden açabilirsiniz.</string>
 </resources>

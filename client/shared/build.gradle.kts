@@ -63,6 +63,7 @@ kotlin {
             implementation(libs.koin.android)
             implementation(libs.play.services.location)
             implementation(libs.play.services.code.scanner)
+            implementation(libs.maplibre.android)
             implementation(libs.androidx.activity.compose)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)

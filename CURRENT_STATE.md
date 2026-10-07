@@ -153,13 +153,16 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 ## Mobile Today tab (branch `feature/work-orders`)
 - Figma: Mobile · Bugün (approved with the dashboard): date, shift and location sharing state, the next job (work in hand first, then nearest SLA) with its next step, today's other jobs, last sync time. The app now opens on this tab; it works offline from the saved tasks
 
+## Mobile Map tab (branch `feature/work-orders`)
+- Figma: Mobile · Harita approved (2026-10-07): the technician's open jobs as priority-coloured markers (MapLibre Native 13.6, OpenFreeMap tiles like the web, no key or fee), own position when location permission is granted, a bottom card with the next step and details. Jobs the geocoder could not place are counted with a hint; tiles need a connection
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational (photos are added when completing a job). No drafts
 - Completion photos come from the photo picker (no in-app camera yet) and need a connection
 - List search filters the loaded page only (server-side search later)
 - Notifications: push verified on a phone (Android 14) after the app asks for the notification permission; notifications are written in the language the phone registered with (Turkish / English); the notification icon is the FieldOS "F"; tapping an Android notification opens its job or chat; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
-- Map: Android/iOS show a notice instead of a map (technician map not designed yet); wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
+- Map: iOS shows a notice instead of a map; wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
 - Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
 - Workforce: team deletion not offered. Dashboard team cards call the leader (or the first member with a phone number) and open the team chat
 - Reports: computed on request (fine for MVP volumes; cap 5000 work orders per query); no scheduled e-mail reports

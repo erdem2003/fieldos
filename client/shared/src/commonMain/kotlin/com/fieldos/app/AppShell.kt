@@ -387,6 +387,11 @@ private fun MobileShell() {
                     onOpen = { id -> selected = MobileDestination.Tasks; openTask = id },
                     onAllTasks = { selected = MobileDestination.Tasks },
                 )
+                selected == MobileDestination.Map -> com.fieldos.feature.map.MobileMapScreen(
+                    koinViewModel<com.fieldos.feature.map.MobileMapViewModel>(),
+                    sharing = sharing.policy?.reason,
+                    onOpen = { id -> selected = MobileDestination.Tasks; openTask = id },
+                )
                 selected == MobileDestination.Profile -> MobileProfileScreen(koinViewModel<SettingsViewModel>(), notifications, teamName = null)
                 else -> PlaceholderScreen(stringResource(selected.label))
             }
