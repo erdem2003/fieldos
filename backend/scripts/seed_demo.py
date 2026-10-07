@@ -395,6 +395,21 @@ def add_customer() -> None:
     print(f"Demo customer ready: {email} (same password as the other demo users).")
 
 
+def add_owner() -> None:
+    """A throwaway platform-owner account for trying the Süper Admin screens; `delete` removes it.
+    Revoke or delete it after testing: a super admin sees every company's numbers."""
+    state = json.loads(STATE.read_text(encoding="utf-8"))
+    if "owner" in state["users"]:
+        sys.exit("Demo owner already exists")
+    ensure_firebase_app(PROJECT)
+    email = f"platform@{DOMAIN}"
+    user = auth.create_user(email=email, password=state["password"], display_name="Platform (demo)")
+    auth.set_custom_user_claims(user.uid, {"role": "super_admin"})
+    state["users"]["owner"] = {"uid": user.uid, "email": email}
+    STATE.write_text(json.dumps(state, ensure_ascii=False, indent=2), encoding="utf-8")
+    print(f"Demo platform owner ready: {email}")
+
+
 def simulate() -> None:
     """Moves demo technicians: "on the way" ones approach their job, "in progress" ones stay on site.
 
@@ -445,6 +460,10 @@ def simulate() -> None:
 
 
 if __name__ == "__main__":
-    {"create": create, "delete": delete, "simulate": simulate, "add-customer": add_customer}[
-        sys.argv[1] if len(sys.argv) > 1 else "create"
-    ]()
+    {
+        "create": create,
+        "delete": delete,
+        "simulate": simulate,
+        "add-customer": add_customer,
+        "add-owner": add_owner,
+    }[sys.argv[1] if len(sys.argv) > 1 else "create"]()

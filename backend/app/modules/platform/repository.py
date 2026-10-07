@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from app.modules.platform.service import OrgSummary
+from app.modules.platform.service import PLANS, OrgSummary
 
 _OPEN = [
     "CREATED",
@@ -47,7 +47,8 @@ class FirestorePlatformRepository:
             team_size=d.get("teamSize"),
             created_at=d.get("createdAt"),
             admin_email=admin_email,
-            plan=d.get("plan") or "trial",
+            # Companies created before plans existed say "free": that is the trial.
+            plan=d.get("plan") if d.get("plan") in PLANS else "trial",
             suspended=bool(d.get("suspended")),
             users=self._count(org.collection("members")),
             open_work_orders=self._count(work.where(filter=FieldFilter("status", "in", _OPEN))),

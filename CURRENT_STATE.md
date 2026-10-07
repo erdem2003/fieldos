@@ -162,6 +162,12 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Client: customers get their own small app (phone and web, centred column); the company sees a "Müşteri talebi" card (urgency, photos, rating) on the work order
 - Demo: `scripts/seed_demo.py add-customer` adds `musteri@bogazici-demo.com.tr`
 
+## Super Admin (branch `feature/work-orders`)
+- Figma page **Süper Admin** approved (2026-10-07): company list, company dialog, system health
+- Backend `modules/platform`: the platform owner (custom claim `role: super_admin`, granted only with `scripts/make_super_admin.py`) lists companies with counts, suspends / reopens them and changes the plan; no access to work orders, messages, photos or locations
+- Client: a super admin without a company gets the Platform shell (Şirketler, Sistem sağlığı)
+- New companies start on the `trial` plan; older companies stored as `free` are shown as trial
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational (photos are added when completing a job). No drafts

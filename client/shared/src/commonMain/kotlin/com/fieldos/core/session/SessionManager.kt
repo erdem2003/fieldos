@@ -83,7 +83,8 @@ class SessionManager(
         }
         state.value = try {
             val me: Me = api.send { url("v1/me") }.body()
-            if (me.organizationId == null) SessionState.NeedsOrganization(user) else SessionState.Ready(user, me)
+            // The platform owner belongs to no company and goes straight to platform administration.
+            if (me.organizationId == null && me.role != Role.SuperAdmin) SessionState.NeedsOrganization(user) else SessionState.Ready(user, me)
         } catch (e: Exception) {
             SessionState.Unavailable(user)
         }

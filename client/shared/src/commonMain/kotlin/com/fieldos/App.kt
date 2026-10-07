@@ -74,6 +74,9 @@ private fun AppContent(dark: Boolean) {
                     }
                     AuthFlowScreen(vm)
                 }
+                is SessionState.Ready if s.me.role == com.fieldos.core.session.Role.SuperAdmin ->
+                    // Platform administration: no company stream, pushes or company settings.
+                    com.fieldos.feature.platform.PlatformShell()
                 is SessionState.Ready -> {
                     val live = koinInject<LiveUpdates>()
                     val push = koinInject<PushRegistration>()

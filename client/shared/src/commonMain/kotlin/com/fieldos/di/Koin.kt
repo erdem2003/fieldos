@@ -100,6 +100,8 @@ val coreModule = module {
     viewModel { ApprovalsViewModel(get(), get(), get()) }
     single<MessagingApi> { HttpMessagingApi(get()) }
     single<AssetsApi> { HttpAssetsApi(get()) }
+    single<com.fieldos.core.platform.PlatformApi> { com.fieldos.core.platform.HttpPlatformApi(get()) }
+    viewModel { com.fieldos.feature.platform.PlatformViewModel(get()) }
     single<com.fieldos.core.customers.CustomerApi> { com.fieldos.core.customers.HttpCustomerApi(get()) }
     single { com.fieldos.feature.customers.CustomerChanges() }
     viewModel { com.fieldos.feature.customers.CustomerRequestsViewModel(get(), get()) }

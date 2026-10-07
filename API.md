@@ -90,6 +90,15 @@ Who is notified: assignees on assignment; company admins / operations managers /
 | GET | `/v1/work-orders/{id}/customer` | whoever may see the work order | `{urgent, photo_ids, rating, comment, rated_at}` for customer requests, `null` otherwise |
 | GET | `/v1/customer-photos/{id}/{photo_id}` | the customer or whoever may see the work order | Request photo |
 
+### Platform (super admin)
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/platform/organizations` | `super_admin` | All companies: `{id, name, sector, team_size, created_at, admin_email, plan, suspended, users, open_work_orders, assets, last_activity}`. Counts only, never company content |
+| GET | `/v1/platform/organizations/{id}` | `super_admin` | Same plus `ai_questions_today` |
+| PUT | `/v1/platform/organizations/{id}/suspended` | `super_admin` | `{suspended}`; members of a suspended company get 403 `organization_suspended` (checked per request, cached 60 s) |
+| PUT | `/v1/platform/organizations/{id}/plan` | `super_admin` | `{plan}`: `trial` / `starter` / `pro` / `enterprise` |
+| GET | `/v1/platform/health` | `super_admin` | `[{name, ok, state, detail}]` for api, firestore, auth, push, live, ai; `state` is `ok` / `warning` / `not_configured` / `down` |
+
 ### Messages
 | Method | Path | Auth | Description |
 |---|---|---|---|

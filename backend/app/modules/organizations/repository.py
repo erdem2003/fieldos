@@ -22,7 +22,7 @@ class Organization:
     time_zone: str
     created_by: str
     created_at: datetime
-    plan: str = "free"
+    plan: str = "trial"
     status: str = "active"
 
 
@@ -100,7 +100,7 @@ class FirestoreOrganizationRepository:
             time_zone=d["timeZone"],
             created_by=d["createdBy"],
             created_at=d["createdAt"],
-            plan=d.get("plan", "free"),
+            plan=d.get("plan", "trial"),
             status=d.get("status", "active"),
         )
 
