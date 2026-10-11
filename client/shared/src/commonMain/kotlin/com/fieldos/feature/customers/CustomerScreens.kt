@@ -281,7 +281,7 @@ private fun RatingCard(r: CustomerRequest, state: RequestDetailState, vm: Reques
 /** Company side: what the customer added to their request (photos) and how they rated it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun CustomerExtrasCard(workOrderId: String, extras: com.fieldos.core.customers.RequestExtras) {
+fun CustomerExtrasCard(workOrderId: String, extras: com.fieldos.core.customers.RequestExtras, showPhotos: Boolean = true) {
     val c = FosTheme.colors
     FosCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(FosTheme.space.s20), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
@@ -289,14 +289,14 @@ fun CustomerExtrasCard(workOrderId: String, extras: com.fieldos.core.customers.R
                 Text(stringResource(Res.string.cust_company_title), style = FosTheme.typography.title, color = c.textPrimary)
                 if (extras.urgent) FosBadge(stringResource(Res.string.cust_urgent), FosBadgeTone.Critical)
             }
-            if (extras.photoIds.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
+            if (showPhotos && extras.photoIds.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
                 extras.photoIds.forEach { id -> com.fieldos.feature.inspections.PhotoTile(com.fieldos.core.customers.requestPhotoPath(workOrderId, id), 120.dp) }
             }
             extras.rating?.let { stars ->
                 Text(stringResource(Res.string.cust_company_rating, "★".repeat(stars) + "☆".repeat(5 - stars)), style = FosTheme.typography.body, color = c.textPrimary)
                 extras.comment?.let { Text("“$it”", style = FosTheme.typography.body, color = c.textSecondary) }
             }
-            if (extras.photoIds.isEmpty() && extras.rating == null) Text(stringResource(Res.string.cust_company_empty), style = FosTheme.typography.bodySmall, color = c.textTertiary)
+            if ((!showPhotos || extras.photoIds.isEmpty()) && extras.rating == null) Text(stringResource(Res.string.cust_company_empty), style = FosTheme.typography.bodySmall, color = c.textTertiary)
         }
     }
 }

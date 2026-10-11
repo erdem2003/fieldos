@@ -168,6 +168,12 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Client: a super admin without a company gets the Platform shell (Şirketler, Sistem sağlığı)
 - New companies start on the `trial` plan; older companies stored as `free` are shown as trial
 
+## Subscriptions (branch `feature/work-orders`)
+- Figma frame **Web · Ayarlar · Abonelik** approved (2026-10-07)
+- Backend `modules/billing`: Starter / Pro / Enterprise with limits on users (customers excluded), assets and AI questions per day; 14-day trial with Pro limits, then read-only (402) until a plan is chosen. Stripe in test mode only (`sk_test_...`), called over REST; prices are created on first use; the plan changes only from the signed webhook
+- Client: Settings → Abonelik for company admins (usage bars, plan cards, Stripe Checkout and billing portal in a new tab, polls until the webhook lands); 402 answers show "plan limit" / "trial ended" messages everywhere
+- Local setup: put `FIELDOS_STRIPE_SECRET_KEY=sk_test_...` in `backend/.env`, run `stripe listen --forward-to localhost:8077/v1/billing/webhook` and put the printed `whsec_...` in `FIELDOS_STRIPE_WEBHOOK_SECRET`
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational (photos are added when completing a job). No drafts
@@ -182,7 +188,9 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Messages: text only (photos come with Storage); the web sidebar shows the unread count; supervisors only get message pushes in chats they took part in
 - Times are shown in the organization's current UTC offset (Settings → time zone; offset rather than zone because the web build has no time-zone database)
 - Team leaders see and manage their own teams' work plus work without a team (list, detail, dashboard, approvals, reports, map); the team and people directories stay visible to everyone
-- Vehicles: no mobile view (technicians do not see their team's vehicle yet); date warnings are not pushed as notifications
+- Vehicles: technicians see their team's vehicle on the mobile Today tab (Figma: Mobil · Araç ve AI); date warnings are not pushed as notifications
+- AI assistant on mobile: supervisors open it from Profil → Zeka (technicians are refused by the server)
+- Work order detail (web) has the Figma tabs: Özet, Kontrol listesi, Ekler, Geçmiş, Sohbet (the job's own chat)
 - Settings: iOS photo picker not implemented; map markers and popups show initials (photo URLs need the session token, which map popups cannot send)
 - Dashboard: "Bakım ve belgeler" card shows overdue / due equipment maintenance and vehicle dates, linked to their pages
 

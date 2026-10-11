@@ -52,7 +52,7 @@ import fieldos.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** Figma: Ayarlar / Web · Ayarlar (Profil, Organizasyon, Kullanıcılar ve roller, Dil ve görünüm). */
+/** Figma: Ayarlar / Web · Ayarlar (Profil, Organizasyon, Kullanıcılar ve roller, Dil ve görünüm, Abonelik). */
 @Composable
 fun SettingsScreen(viewModel: SettingsViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -82,6 +82,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     SettingsSection.Checklists -> com.fieldos.feature.inspections.ChecklistTemplatesSection(org.koin.compose.viewmodel.koinViewModel())
                     SettingsSection.Users -> UsersSection(state, viewModel)
                     SettingsSection.Appearance -> AppearanceSection(state, viewModel)
+                    SettingsSection.Billing -> com.fieldos.feature.billing.BillingSection(org.koin.compose.viewmodel.koinViewModel())
                 }
             }
         }
@@ -94,6 +95,7 @@ private fun SettingsSection.title(): StringResource = when (this) {
     SettingsSection.Checklists -> Res.string.tpl_title_short
     SettingsSection.Users -> Res.string.set_users
     SettingsSection.Appearance -> Res.string.set_appearance
+    SettingsSection.Billing -> Res.string.bill_title
 }
 
 @Composable
@@ -103,6 +105,7 @@ private fun sectionHint(s: SettingsSection, state: SettingsState): String = when
     SettingsSection.Checklists -> stringResource(Res.string.tpl_section_hint)
     SettingsSection.Users -> stringResource(Res.string.set_users_hint, state.users?.users?.size ?: 0, state.users?.invites?.size ?: 0)
     SettingsSection.Appearance -> "${languageLabel(state.language)} · ${stringResource(state.theme.label())}"
+    SettingsSection.Billing -> stringResource(Res.string.bill_hint)
 }
 
 @Composable
@@ -326,7 +329,14 @@ private fun Choice(label: String, selected: Boolean, modifier: Modifier = Modifi
 
 /** Figma: Ayarlar / Mobile · Profil. */
 @Composable
-fun MobileProfileScreen(viewModel: SettingsViewModel, notifications: NotificationsViewModel, teamName: String?) {
+fun MobileProfileScreen(
+    viewModel: SettingsViewModel,
+    notifications: NotificationsViewModel,
+    teamName: String?,
+    /** Supervisors: "Bugün 12 / 50 soru" and the way into the AI assistant (Figma: Mobile · Profil · AI girişi). */
+    aiUsage: String? = null,
+    onAssistant: (() -> Unit)? = null,
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val ntf by notifications.uiState.collectAsStateWithLifecycle()
     val c = FosTheme.colors
@@ -357,6 +367,9 @@ fun MobileProfileScreen(viewModel: SettingsViewModel, notifications: Notificatio
             Item(Res.string.set_name, p.displayName) { editing = true }
             Item(Res.string.set_phone, p.phone ?: "—") { editing = true }
             Item(Res.string.set_email, p.email.orEmpty(), last = true)
+        }
+        if (onAssistant != null) Group(Res.string.set_ai) {
+            Item(Res.string.nav_ai_assistant, aiUsage, last = true, onClick = onAssistant)
         }
         Group(Res.string.set_app) {
             Item(Res.string.ntf_prefs_title, null) { notifications.openPrefs(true) }

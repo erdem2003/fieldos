@@ -12,6 +12,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.bearerAuth
 import io.ktor.client.request.request
 import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
@@ -26,6 +27,8 @@ sealed class ApiException(message: String) : Exception(message) {
     class Forbidden : ApiException("403")
     class NotFound : ApiException("404")
     class Conflict : ApiException("409")
+    /** 402: the plan's limit is reached, or the trial is over and the company is read-only. */
+    class PaymentRequired(val readOnly: Boolean) : ApiException("402")
     class Server(val status: Int) : ApiException("HTTP $status")
     class Network(cause: Throwable) : ApiException(cause.message ?: "network")
 }
@@ -65,6 +68,7 @@ class ApiClient(baseUrl: String, httpClient: HttpClient, private val auth: AuthS
                 403 -> ApiException.Forbidden()
                 404 -> ApiException.NotFound()
                 409 -> ApiException.Conflict()
+                402 -> ApiException.PaymentRequired(readOnly = "read_only" in response.bodyAsText())
                 else -> ApiException.Server(response.status.value)
             }
         }

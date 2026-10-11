@@ -166,7 +166,7 @@ class BillingService:
             gateway.change_plan(account.subscription_id, plan)
             return None
         return gateway.checkout(
-            plan, org_id, principal.email, account.customer_id, f"{self.app_url}/#/settings/billing"
+            plan, org_id, principal.email, account.customer_id, f"{self.app_url}/"
         )
 
     def portal(self, principal: Principal) -> str:
@@ -175,7 +175,7 @@ class BillingService:
         account = self.repo.account(org_id)
         if account is None or not account.customer_id:
             raise BillingError("not_found", "No payment details yet")
-        return gateway.portal(account.customer_id, f"{self.app_url}/#/settings/billing")
+        return gateway.portal(account.customer_id, f"{self.app_url}/")
 
     # --- Stripe webhook -----------------------------------------------------------------------------
 

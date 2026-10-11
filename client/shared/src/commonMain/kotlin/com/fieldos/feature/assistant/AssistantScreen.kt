@@ -65,14 +65,23 @@ private val Suggestions = listOf(
 
 /** Figma: AI Asistan / Web · AI Asistan (ilk açılış, sohbet). */
 @Composable
-fun AssistantScreen(viewModel: AssistantViewModel, onOpenWorkOrder: (String) -> Unit) {
+fun AssistantScreen(viewModel: AssistantViewModel, onOpenWorkOrder: (String) -> Unit, onBack: (() -> Unit)? = null) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val c = FosTheme.colors
-    Column(Modifier.fillMaxSize().padding(horizontal = FosTheme.space.s32, vertical = FosTheme.space.s24), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s20)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    // Mobile (Figma: Mobile · AI Asistan): back arrow, tighter margins, usage under the title.
+    val compact = onBack != null
+    Column(
+        Modifier.fillMaxSize().background(c.bgCanvas).padding(horizontal = if (compact) FosTheme.space.s16 else FosTheme.space.s32, vertical = if (compact) FosTheme.space.s12 else FosTheme.space.s24),
+        verticalArrangement = Arrangement.spacedBy(if (compact) FosTheme.space.s12 else FosTheme.space.s20),
+    ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s4), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) FosIconButton(FosIcons.ChevronLeft, stringResource(Res.string.wiz_back), onBack, style = FosButtonStyle.Ghost)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s4)) {
-                Text(stringResource(Res.string.nav_ai_assistant), style = FosTheme.typography.h1, color = c.textPrimary)
-                Text(stringResource(Res.string.asst_subtitle), style = FosTheme.typography.body, color = c.textSecondary)
+                Text(stringResource(Res.string.nav_ai_assistant), style = if (compact) FosTheme.typography.h2 else FosTheme.typography.h1, color = c.textPrimary)
+                Text(
+                    if (compact && state.limit > 0) stringResource(Res.string.asst_mobile_usage, state.used, state.limit) else stringResource(Res.string.asst_subtitle),
+                    style = if (compact) FosTheme.typography.caption else FosTheme.typography.body, color = c.textSecondary,
+                )
             }
             if (state.items.isNotEmpty()) FosButton(stringResource(Res.string.asst_new_chat), viewModel::newChat, size = FosButtonSize.Small, icon = FosIcons.Plus)
         }
@@ -88,7 +97,7 @@ fun AssistantScreen(viewModel: AssistantViewModel, onOpenWorkOrder: (String) -> 
                     }
                 }
                 state.error?.let { FosBanner(stringResource(it), FosBannerTone.Error) }
-                Composer(state, viewModel)
+                Composer(state, viewModel, showFooter = !compact)
             }
         }
     }
@@ -218,7 +227,7 @@ private fun AiAvatar(size: Int) {
 }
 
 @Composable
-private fun Composer(state: AssistantState, vm: AssistantViewModel) {
+private fun Composer(state: AssistantState, vm: AssistantViewModel, showFooter: Boolean = true) {
     val c = FosTheme.colors
     val enabled = state.configured == true && state.used < state.limit
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -248,7 +257,7 @@ private fun Composer(state: AssistantState, vm: AssistantViewModel) {
             )
             FosButton(stringResource(Res.string.asst_ask), { vm.ask() }, enabled = enabled && !state.asking && state.draft.isNotBlank(), size = FosButtonSize.Small)
         }
-        Text(
+        if (showFooter) Text(
             if (state.limit > 0) stringResource(Res.string.asst_footer, state.used, state.limit) else stringResource(Res.string.asst_disclaimer),
             style = FosTheme.typography.caption, color = c.textTertiary,
         )

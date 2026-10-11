@@ -194,7 +194,7 @@ private fun WebShell(compactSidebar: Boolean) {
                             )
                             WebDestination.Settings -> SettingsScreen(koinViewModel<SettingsViewModel>())
                             WebDestination.Reports -> ReportsScreen(koinViewModel<ReportsViewModel>()) { nav.navigate("workorders/$it") }
-                            WebDestination.Assistant -> AssistantScreen(koinViewModel<AssistantViewModel>()) { nav.navigate("workorders/$it") }
+                            WebDestination.Assistant -> AssistantScreen(koinViewModel<AssistantViewModel>(), onOpenWorkOrder = { nav.navigate("workorders/$it") })
                             WebDestination.Vehicles -> VehiclesScreen(koinViewModel<VehiclesViewModel>())
                             WebDestination.Assets -> AssetsScreen(koinViewModel<AssetsViewModel>()) { nav.navigate("assets/$it") }
                             WebDestination.Messages -> MessagesScreen(koinViewModel<MessagesViewModel>()) { nav.navigate("workorders/$it") }
@@ -357,6 +357,10 @@ private fun MobileShell() {
     var showChats by remember { mutableStateOf(false) }
     var chatOpen by remember { mutableStateOf(false) }
     var scannedCode by remember { mutableStateOf<String?>(null) }
+    var showAssistant by remember { mutableStateOf(false) }
+    // The assistant is for supervisors (the server refuses technicians).
+    val role = (koinInject<com.fieldos.core.session.SessionManager>().session.collectAsStateWithLifecycle().value as? com.fieldos.core.session.SessionState.Ready)?.me?.role
+    val supervisor = role in setOf(com.fieldos.core.session.Role.CompanyAdmin, com.fieldos.core.session.Role.OperationsManager, com.fieldos.core.session.Role.TeamLeader)
     val messages = koinViewModel<MessagesViewModel>()
     val msg by messages.uiState.collectAsStateWithLifecycle()
     val notifications = koinViewModel<NotificationsViewModel>()
@@ -380,12 +384,13 @@ private fun MobileShell() {
         OpenRequests.consume()
     }
     // System back steps out of the innermost open screen instead of leaving the app.
-    val canGoBack = chatOpen || showChats || showNotifications || openTask != null || scannedCode != null
+    val canGoBack = chatOpen || showChats || showNotifications || showAssistant || openTask != null || scannedCode != null
     BackHandler(enabled = canGoBack) {
         when {
             chatOpen -> { chatOpen = false; messages.open(null) }
             showChats -> showChats = false
             showNotifications -> showNotifications = false
+            showAssistant -> showAssistant = false
             scannedCode != null -> scannedCode = null
             else -> openTask = null
         }
@@ -437,7 +442,19 @@ private fun MobileShell() {
                     sharing = sharing.policy?.reason,
                     onOpen = { id -> selected = MobileDestination.Tasks; openTask = id },
                 )
-                selected == MobileDestination.Profile -> MobileProfileScreen(koinViewModel<SettingsViewModel>(), notifications, teamName = null)
+                selected == MobileDestination.Profile && showAssistant -> com.fieldos.feature.assistant.AssistantScreen(
+                    koinViewModel<com.fieldos.feature.assistant.AssistantViewModel>(),
+                    onOpenWorkOrder = { id -> showAssistant = false; selected = MobileDestination.Tasks; openTask = id },
+                    onBack = { showAssistant = false },
+                )
+                selected == MobileDestination.Profile -> if (supervisor) {
+                    val ai by koinViewModel<com.fieldos.feature.assistant.AssistantViewModel>().uiState.collectAsStateWithLifecycle()
+                    MobileProfileScreen(
+                        koinViewModel<SettingsViewModel>(), notifications, teamName = null,
+                        aiUsage = if (ai.limit > 0) stringResource(Res.string.asst_mobile_usage, ai.used, ai.limit) else null,
+                        onAssistant = { showAssistant = true },
+                    )
+                } else MobileProfileScreen(koinViewModel<SettingsViewModel>(), notifications, teamName = null)
                 else -> PlaceholderScreen(stringResource(selected.label))
             }
         }

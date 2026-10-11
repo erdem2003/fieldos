@@ -81,7 +81,7 @@ val coreModule = module {
     }
     viewModel { TaskListViewModel(get(), get()) }
     viewModel { com.fieldos.feature.map.MobileMapViewModel(get(), get()) }
-    viewModel { com.fieldos.feature.today.TodayViewModel(get(), get(), me = { (get<SessionManager>().session.value as? SessionState.Ready)?.me?.uid }, get()) }
+    viewModel { com.fieldos.feature.today.TodayViewModel(get(), get(), me = { (get<SessionManager>().session.value as? SessionState.Ready)?.me?.uid }, get(), get()) }
     viewModel { (id: String) -> TaskDetailViewModel(id, get(), get()) }
 
     single<WorkforceApi> { HttpWorkforceApi(get()) }
@@ -101,6 +101,8 @@ val coreModule = module {
     single<MessagingApi> { HttpMessagingApi(get()) }
     single<AssetsApi> { HttpAssetsApi(get()) }
     single<com.fieldos.core.platform.PlatformApi> { com.fieldos.core.platform.HttpPlatformApi(get()) }
+    single<com.fieldos.core.billing.BillingApi> { com.fieldos.core.billing.HttpBillingApi(get()) }
+    viewModel { com.fieldos.feature.billing.BillingViewModel(get()) }
     viewModel { com.fieldos.feature.platform.PlatformViewModel(get()) }
     single<com.fieldos.core.customers.CustomerApi> { com.fieldos.core.customers.HttpCustomerApi(get()) }
     single { com.fieldos.feature.customers.CustomerChanges() }

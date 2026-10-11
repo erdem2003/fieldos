@@ -17,6 +17,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,6 +54,7 @@ import kotlin.time.ExperimentalTime
 fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Unit) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val now by rememberNow()
+    var tab by remember { mutableStateOf(DetailTab.Summary) }
     val wo = state.workOrder
     if (wo == null) {
         Box(Modifier.fillMaxSize().padding(FosTheme.space.s32), contentAlignment = Alignment.Center) {
@@ -83,6 +89,7 @@ fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Uni
                     }
                     FosButton(stringResource(label), { viewModel.request(action) }, style = style, size = FosButtonSize.Small, enabled = !state.busy)
                 }
+                FosButton(stringResource(Res.string.wo_message), { tab = DetailTab.Chat }, style = FosButtonStyle.Secondary, size = FosButtonSize.Small, icon = FosIcons.Message)
                 if (state.canAssign) FosButton(stringResource(if (wo.teamId == null) Res.string.wo_assign else Res.string.wo_reassign), { viewModel.openAssign(true) }, size = FosButtonSize.Small, icon = FosIcons.Users, enabled = !state.busy)
             }
         }
@@ -92,15 +99,25 @@ fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Uni
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s24)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s16)) {
-                Section(Res.string.wo_description) {
-                    Text(wo.description.ifBlank { stringResource(Res.string.wo_no_description) }, style = FosTheme.typography.body, color = FosTheme.colors.textSecondary)
-                }
-                state.customer?.let { x -> com.fieldos.feature.customers.CustomerExtrasCard(wo.id, x) }
-                state.report?.let { r ->
-                    com.fieldos.feature.inspections.CompletionReportCard(wo.id, r, r.submittedBy?.let { uid -> state.members[uid]?.displayName })
-                }
-                Section(Res.string.wo_recent) {
-                    state.history.asReversed().forEach { e -> HistoryRow(e, state.members[e.actorUid]) }
+                DetailTabs(tab, state) { tab = it }
+                when (tab) {
+                    DetailTab.Summary -> {
+                        Section(Res.string.wo_description) {
+                            Text(wo.description.ifBlank { stringResource(Res.string.wo_no_description) }, style = FosTheme.typography.body, color = FosTheme.colors.textSecondary)
+                        }
+                        state.customer?.let { x -> com.fieldos.feature.customers.CustomerExtrasCard(wo.id, x, showPhotos = false) }
+                        Section(Res.string.wo_recent) {
+                            state.history.asReversed().take(RecentEvents).forEach { e -> HistoryRow(e, state.members[e.actorUid]) }
+                        }
+                    }
+                    DetailTab.Checklist -> state.report?.let { r ->
+                        com.fieldos.feature.inspections.CompletionReportCard(wo.id, r, r.submittedBy?.let { uid -> state.members[uid]?.displayName }, showPhotos = false)
+                    } ?: EmptyNote(Res.string.wo_checklist_empty)
+                    DetailTab.Attachments -> Attachments(wo.id, state)
+                    DetailTab.History -> Section(Res.string.wo_tab_history) {
+                        state.history.asReversed().forEach { e -> HistoryRow(e, state.members[e.actorUid]) }
+                    }
+                    DetailTab.Chat -> WorkOrderChat(wo.id)
                 }
             }
             Column(Modifier.width(360.dp), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s16)) {
@@ -129,6 +146,80 @@ fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Uni
         ReasonDialog(stringResource(title), requireReason = action.needsReason, busy = state.busy, onDismiss = { viewModel.request(null) }) { viewModel.perform(action, it) }
     }
     if (state.assigning) AssignDialog(state.teams, state.team, state.busy, onDismiss = { viewModel.openAssign(false) }, onAssign = viewModel::assign)
+}
+
+/** Figma: Web · İş emri detayı — Özet / Kontrol listesi / Ekler / Geçmiş / Sohbet. */
+private enum class DetailTab { Summary, Checklist, Attachments, History, Chat }
+
+private const val RecentEvents = 5
+
+@Composable
+private fun DetailTabs(selected: DetailTab, state: WorkOrderDetailState, onSelect: (DetailTab) -> Unit) {
+    val c = FosTheme.colors
+    val report = state.report
+    val attachments = (report?.photoIds?.size ?: 0) + (state.customer?.photoIds?.size ?: 0)
+    Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s20)) {
+        DetailTab.entries.forEach { t ->
+            val label = when (t) {
+                DetailTab.Summary -> stringResource(Res.string.wo_tab_summary)
+                DetailTab.Checklist -> if (report != null && report.items.isNotEmpty()) stringResource(Res.string.wo_tab_checklist_n, report.items.count { it.done }, report.items.size) else stringResource(Res.string.wo_tab_checklist)
+                DetailTab.Attachments -> if (attachments > 0) stringResource(Res.string.wo_tab_attachments_n, attachments) else stringResource(Res.string.wo_tab_attachments)
+                DetailTab.History -> stringResource(Res.string.wo_tab_history)
+                DetailTab.Chat -> stringResource(Res.string.wo_tab_chat)
+            }
+            val on = t == selected
+            Column(Modifier.width(IntrinsicSize.Max).selectable(on, role = Role.Tab) { onSelect(t) }, verticalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
+                Text(label, style = FosTheme.typography.body.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color = if (on) c.textPrimary else c.textTertiary)
+                Box(Modifier.height(2.dp).fillMaxWidth().background(if (on) c.bgBrand else Color.Transparent))
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyNote(text: StringResource) {
+    FosCard(Modifier.fillMaxWidth()) {
+        Text(stringResource(text), Modifier.padding(FosTheme.space.s20), style = FosTheme.typography.body, color = FosTheme.colors.textTertiary)
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Attachments(workOrderId: String, state: WorkOrderDetailState) {
+    val field = state.report?.photoIds.orEmpty()
+    val customer = state.customer?.photoIds.orEmpty()
+    if (field.isEmpty() && customer.isEmpty()) return EmptyNote(Res.string.wo_attachments_empty)
+    if (field.isNotEmpty()) Section(Res.string.wo_att_field) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
+            field.forEach { id -> com.fieldos.feature.inspections.PhotoTile(com.fieldos.core.inspections.completionPhotoPath(workOrderId, id), 160.dp) }
+        }
+    }
+    if (customer.isNotEmpty()) Section(Res.string.wo_att_customer) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
+            customer.forEach { id -> com.fieldos.feature.inspections.PhotoTile(com.fieldos.core.customers.requestPhotoPath(workOrderId, id), 160.dp) }
+        }
+    }
+}
+
+/** The job's own chat (`wo-{id}`), with its own view model so the Messages page keeps its selection. */
+@Composable
+private fun WorkOrderChat(workOrderId: String) {
+    val vm: com.fieldos.feature.messaging.MessagesViewModel = org.koin.compose.viewmodel.koinViewModel(key = "wo-chat-$workOrderId")
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    DisposableEffect(workOrderId) {
+        vm.open("wo-$workOrderId")
+        onDispose { vm.setVisible(false) }
+    }
+    FosCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.height(560.dp)) {
+            state.error?.let { FosBanner(stringResource(it), FosBannerTone.Error, Modifier.padding(FosTheme.space.s12)) }
+            val thread = state.thread
+            if (thread == null) Box(Modifier.weight(1f).fillMaxWidth()) { FosSkeletonList(rows = 3, modifier = Modifier.padding(FosTheme.space.s16)) }
+            else com.fieldos.feature.messaging.MessageList(thread, state.me, state.hasOlder, vm::loadOlder, Modifier.weight(1f).fillMaxWidth())
+            FosDivider()
+            com.fieldos.feature.messaging.Composer(state.draft, stringResource(Res.string.msg_placeholder_short), state.sending, vm::updateDraft, vm::send)
+        }
+    }
 }
 
 @Composable

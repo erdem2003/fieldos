@@ -46,6 +46,8 @@ import com.fieldos.feature.workorders.slaText
 import fieldos.shared.generated.resources.*
 import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.Clock
+import kotlinx.datetime.daysUntil
 import org.koin.compose.koinInject
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
@@ -120,6 +122,7 @@ fun TodayScreen(
                 }
             }
         }
+        state.vehicle?.let { TeamVehicleCard(it) }
         SyncLine()
     }
 }
@@ -150,6 +153,42 @@ private fun ShiftCard(state: TodayState, sharing: SharingReason?) {
         }
     }
 }
+
+/** Figma: Mobile · Bugün · Ekip aracı — dates within 30 days (or past) are highlighted. */
+@OptIn(ExperimentalTime::class)
+@Composable
+private fun TeamVehicleCard(v: com.fieldos.core.vehicles.Vehicle) {
+    val c = FosTheme.colors
+    val today = Clock.System.now().toLocalDateTime(DisplayTimeZone).date
+    Text(stringResource(Res.string.today_vehicle).uppercase(), style = FosTheme.typography.overline, color = c.textTertiary)
+    FosCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(FosTheme.space.s16), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
+                Text(v.plate, style = FosTheme.typography.mono, color = c.textPrimary)
+                v.makeModel?.let { Text(it, style = FosTheme.typography.bodySmall, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            }
+            listOfNotNull(
+                v.inspectionUntil?.let { Res.string.today_vehicle_inspection to it },
+                v.insuranceUntil?.let { Res.string.today_vehicle_insurance to it },
+                v.nextServiceAt?.let { Res.string.today_vehicle_service to it },
+            ).forEach { (label, date) ->
+                val days = today.daysUntil(date)
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(label), Modifier.weight(1f), style = FosTheme.typography.bodySmall, color = c.textSecondary)
+                    val text = date.dmy()
+                    when {
+                        days < 0 -> FosBadge(stringResource(Res.string.today_vehicle_overdue, text), FosBadgeTone.Critical, showDot = false)
+                        days <= 30 -> FosBadge(stringResource(Res.string.today_vehicle_due, days, text), FosBadgeTone.Warning, showDot = false)
+                        else -> Text(text, style = FosTheme.typography.bodySmall, color = c.textPrimary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun kotlinx.datetime.LocalDate.dmy() =
+    "${day.toString().padStart(2, '0')}.${month.ordinal.plus(1).toString().padStart(2, '0')}.$year"
 
 @OptIn(ExperimentalTime::class)
 @Composable

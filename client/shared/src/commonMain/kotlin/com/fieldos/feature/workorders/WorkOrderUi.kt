@@ -127,6 +127,7 @@ fun StatusStepper(status: WorkOrderStatus, modifier: Modifier = Modifier, showLa
 /** Maps API failures to user-facing messages. */
 fun Throwable.messageRes(): StringResource = when (this) {
     is ApiException.Conflict -> Res.string.error_conflict
+    is ApiException.PaymentRequired -> if (readOnly) Res.string.error_read_only else Res.string.error_plan_limit
     is ApiException.Forbidden -> Res.string.error_not_allowed
     is ApiException.Network -> Res.string.error_network
     else -> Res.string.error_unknown

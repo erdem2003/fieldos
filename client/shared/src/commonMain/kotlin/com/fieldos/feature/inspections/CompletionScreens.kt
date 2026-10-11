@@ -132,7 +132,7 @@ fun PhotoTile(path: String, size: Dp, modifier: Modifier = Modifier) {
 /** Figma: Web · İş emri detayı · Tamamlama raporu — what the technician sent for review. */
 @OptIn(ExperimentalLayoutApi::class, kotlin.time.ExperimentalTime::class)
 @Composable
-fun CompletionReportCard(workOrderId: String, report: CompletionReport, submittedBy: String?) {
+fun CompletionReportCard(workOrderId: String, report: CompletionReport, submittedBy: String?, showPhotos: Boolean = true) {
     val c = FosTheme.colors
     FosCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(FosTheme.space.s20), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
@@ -156,7 +156,7 @@ fun CompletionReportCard(workOrderId: String, report: CompletionReport, submitte
                 Text(stringResource(Res.string.complete_note), style = FosTheme.typography.bodyStrong, color = c.textPrimary)
                 Text(report.note, style = FosTheme.typography.body, color = c.textSecondary)
             }
-            if (report.photoIds.isNotEmpty()) {
+            if (showPhotos && report.photoIds.isNotEmpty()) {
                 Text(stringResource(Res.string.complete_photos, report.photoIds.size), style = FosTheme.typography.bodyStrong, color = c.textPrimary)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
                     report.photoIds.forEach { id -> PhotoTile(completionPhotoPath(workOrderId, id), 160.dp) }

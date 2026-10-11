@@ -32,6 +32,8 @@ data class TodayState(
     /** Today's working hours; null = none set (always on shift) or a day off. */
     val shift: Shift? = null,
     val presence: Presence? = null,
+    /** The technician's team's vehicle (Figma: Mobile · Bugün · Ekip aracı); null = none assigned. */
+    val vehicle: com.fieldos.core.vehicles.Vehicle? = null,
     val loading: Boolean = true,
     val busy: Boolean = false,
     val error: StringResource? = null,
@@ -45,6 +47,7 @@ class TodayViewModel(
     private val workforce: WorkforceApi,
     private val me: () -> String?,
     private val changes: WorkOrderChanges,
+    private val vehicles: com.fieldos.core.vehicles.VehiclesApi,
 ) : ViewModel() {
     private val state = MutableStateFlow(TodayState())
     val uiState: StateFlow<TodayState> = state.asStateFlow()
@@ -66,9 +69,13 @@ class TodayViewModel(
                 .onFailure { e -> if (e is CancellationException) throw e; state.update { it.copy(loading = false, error = e.messageRes()) } }
             // Shift and presence are extras: without a connection the screen still shows the jobs.
             val uid = me() ?: return@launch
-            runCatching { workforce.member(uid).member }.onSuccess { m ->
-                val today = Clock.System.now().toLocalDateTime(DisplayTimeZone).dayOfWeek.ordinal // Monday = 0
-                state.update { it.copy(shift = m.schedule.getOrNull(today), presence = m.presence) }
+            val member = runCatching { workforce.member(uid).member }.getOrNull() ?: return@launch
+            val today = Clock.System.now().toLocalDateTime(DisplayTimeZone).dayOfWeek.ordinal // Monday = 0
+            state.update { it.copy(shift = member.schedule.getOrNull(today), presence = member.presence) }
+            val team = member.teamId ?: return@launch
+            runCatching { vehicles.list() }.onSuccess { list ->
+                val mine = list.filter { it.teamId == team && it.status != com.fieldos.core.vehicles.VehicleStatus.Inactive }
+                state.update { it.copy(vehicle = mine.firstOrNull()) }
             }
         }
     }
