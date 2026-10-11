@@ -165,9 +165,7 @@ class BillingService:
         if account.subscription_id and account.status in ("active", "trialing", "past_due"):
             gateway.change_plan(account.subscription_id, plan)
             return None
-        return gateway.checkout(
-            plan, org_id, principal.email, account.customer_id, f"{self.app_url}/"
-        )
+        return gateway.checkout(plan, org_id, principal.email, account.customer_id, f"{self.app_url}/")
 
     def portal(self, principal: Principal) -> str:
         org_id = self._admin(principal)

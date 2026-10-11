@@ -76,3 +76,21 @@ def test_bad_requests_and_provider_errors(client, ai_model):
     assert client.get("/v1/assistant/status", headers=auth("ops-a")).json()["configured"] is False
     # Failed questions are not counted.
     assert client.get("/v1/assistant/status", headers=auth("ops-a")).json()["used"] == 0
+
+
+def test_work_order_summary_is_counted_once_and_cached(client, ai_model):
+    wo = create(client)
+    ai_model.replies = [ModelReply("Trafo bölgesinde kesinti; önce termal ölçüm, sonra yağ seviyesi.")]
+    url = f"/v1/assistant/work-orders/{wo['id']}/summary"
+    r = client.post(url, headers=auth("ops-a"))
+    assert r.status_code == 200, r.text
+    assert r.json()["summary"].startswith("Trafo") and r.json()["used"] == 1
+    # The model got the job as data, without tools.
+    sent = ai_model.requests[0]
+    assert sent[0]["role"] == "system" and wo["number"] in sent[1]["content"]
+    # Same version: served from the cache, no new question counted.
+    again = client.post(url, headers=auth("ops-a"))
+    assert again.json()["used"] == 1 and len(ai_model.requests) == 1
+    assert client.post(url, headers=auth("tech-a")).status_code == 403
+    assert client.post(url, headers=auth("admin-b")).status_code == 404
+    assert client.post("/v1/assistant/work-orders/nope/summary", headers=auth("ops-a")).status_code == 404

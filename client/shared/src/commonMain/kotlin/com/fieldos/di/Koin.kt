@@ -71,7 +71,7 @@ val coreModule = module {
     single { WorkforceDirectory(get()) }
     single { WorkOrderChanges() }
     viewModel { WorkOrderListViewModel(get(), get(), get()) }
-    viewModel { (id: String) -> WorkOrderDetailViewModel(id, get(), get(), get(), get(), get()) }
+    viewModel { (id: String) -> WorkOrderDetailViewModel(id, get(), get(), get(), get(), get(), get(), get()) }
     viewModel { (id: String) -> com.fieldos.feature.inspections.CompletionViewModel(id, get(), get(), get()) }
     viewModel { com.fieldos.feature.inspections.ChecklistTemplatesViewModel(get()) }
     viewModel { CreateWorkOrderViewModel(get(), get(), get(), assets = { get<AssetsApi>().list() }) }

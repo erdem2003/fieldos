@@ -195,7 +195,8 @@ class WorkOrderService:
             asset_id=asset_id,
             team_id=team_id,
             assignee_ids=assignees,
-            source=source,
+            # A field fault report says so on the work order ("Kaynak: Saha").
+            source="field" if field_report and source == "operations" else source,
         )
         self.repo.create(
             wo,

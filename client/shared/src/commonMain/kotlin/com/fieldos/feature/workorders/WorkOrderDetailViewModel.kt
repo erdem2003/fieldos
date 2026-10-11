@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import fieldos.shared.generated.resources.wo_ai_limit
+import fieldos.shared.generated.resources.Res
 import org.jetbrains.compose.resources.StringResource
 
 /** Supervisor actions offered on the web detail page; each opens a confirmation with a reason when needed. */
@@ -37,12 +39,18 @@ data class WorkOrderDetailState(
     val report: com.fieldos.core.inspections.CompletionReport? = null,
     /** Set for customer requests (Figma: Müşteri portalı). */
     val customer: com.fieldos.core.customers.RequestExtras? = null,
+    /** The work order's equipment (Figma: Konum ve ekipman); null when it has none. */
+    val asset: com.fieldos.core.assets.AssetDetail? = null,
+    /** null = AI not set up (card hidden); see [AiSummaryState]. */
+    val ai: AiSummaryState? = null,
 ) {
     val team: Team? get() = teams.firstOrNull { it.id == workOrder?.teamId }
     val actions: List<SupervisorAction>
         get() = workOrder?.let { wo -> SupervisorAction.entries.filter { wo.status.canTransitionTo(it.target) } } ?: emptyList()
     val canAssign: Boolean get() = workOrder?.status?.canTransitionTo(WorkOrderStatus.ASSIGNED) == true
 }
+
+data class AiSummaryState(val text: String? = null, val loading: Boolean = false, val error: StringResource? = null)
 
 class WorkOrderDetailViewModel(
     private val id: String,
@@ -51,6 +59,8 @@ class WorkOrderDetailViewModel(
     private val changes: WorkOrderChanges,
     private val inspections: com.fieldos.core.inspections.InspectionsApi? = null,
     private val customers: com.fieldos.core.customers.CustomerApi? = null,
+    private val assets: com.fieldos.core.assets.AssetsApi? = null,
+    private val assistant: com.fieldos.core.assistant.AssistantApi? = null,
 ) : ViewModel() {
 
     private val state = MutableStateFlow(WorkOrderDetailState())
@@ -58,6 +68,10 @@ class WorkOrderDetailViewModel(
 
     init {
         load()
+        viewModelScope.launch {
+            val configured = assistant?.let { runCatching { it.status().configured }.getOrNull() } == true
+            if (configured) state.update { it.copy(ai = it.ai ?: AiSummaryState()) }
+        }
         viewModelScope.launch {
             val teams = directory.teams()
             val members = directory.members()
@@ -73,10 +87,31 @@ class WorkOrderDetailViewModel(
                 .onFailure { e -> state.update { it.copy(loading = false, error = e.messageRes()) } }
             val report = inspections?.let { runCatching { it.checklist(id).report }.getOrNull() }
             state.update { it.copy(report = report?.takeIf { r -> r.submittedAtIso != null }) }
+            state.value.workOrder?.assetId?.let { assetId ->
+                val asset = assets?.let { runCatching { it.get(assetId) }.getOrNull() }
+                state.update { it.copy(asset = asset) }
+            }
             if (state.value.workOrder?.source == "customer") {
                 val extras = customers?.let { runCatching { it.extras(id) }.getOrNull() }
                 state.update { it.copy(customer = extras) }
             }
+        }
+    }
+
+    /** Asked for on demand: each new summary is one AI question of the day. */
+    fun summarize(language: String) {
+        val ai = state.value.ai ?: return
+        val api = assistant ?: return
+        if (ai.loading) return
+        state.update { it.copy(ai = ai.copy(loading = true, error = null)) }
+        viewModelScope.launch {
+            runCatching { api.summarize(id, language) }
+                .onSuccess { s -> state.update { it.copy(ai = AiSummaryState(text = s.summary)) } }
+                .onFailure { e ->
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    val res = if (e is ApiException.Server && e.status == 429) Res.string.wo_ai_limit else e.messageRes()
+                    state.update { it.copy(ai = AiSummaryState(error = res)) }
+                }
         }
     }
 

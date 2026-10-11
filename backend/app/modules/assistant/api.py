@@ -24,7 +24,14 @@ def get_service() -> AssistantService:
 
 
 Service = Annotated[AssistantService, Depends(get_service)]
-_STATUS = {"forbidden": 403, "invalid": 422, "limit": 429, "unavailable": 503, "provider": 502}
+_STATUS = {
+    "forbidden": 403,
+    "not_found": 404,
+    "invalid": 422,
+    "limit": 429,
+    "unavailable": 503,
+    "provider": 502,
+}
 
 
 def _fail(e: AssistantError) -> HTTPException:
@@ -79,3 +86,21 @@ def ask(body: AskIn, principal: CurrentPrincipal, service: Service):
         used=a.used,
         limit=a.limit,
     )
+
+
+class SummaryOut(BaseModel):
+    summary: str
+    as_of: datetime
+    used: int
+    limit: int
+
+
+@router.post("/work-orders/{work_order_id}/summary", response_model=SummaryOut)
+def summarize(work_order_id: str, principal: CurrentPrincipal, service: Service, lang: str = "tr"):
+    """AI summary of one work order (Figma: Web · İş emri detayı, "AI özeti"); one question of the
+    daily limit, cached until the work order changes."""
+    try:
+        s = service.summarize(principal, work_order_id, lang)
+    except AssistantError as e:
+        raise _fail(e) from e
+    return SummaryOut(summary=s.text, as_of=s.at, used=s.used, limit=s.limit)

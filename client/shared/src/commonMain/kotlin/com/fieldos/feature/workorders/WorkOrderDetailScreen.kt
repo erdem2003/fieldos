@@ -76,7 +76,8 @@ fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Uni
                 Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
                     FosPriority(wo.priority)
                     FosStatusBadge(wo.status)
-                    Text(stringResource(Res.string.wo_category_source, wo.category, stringResource(Res.string.source_operations)), style = FosTheme.typography.caption, color = FosTheme.colors.textTertiary)
+                    val source = when (wo.source) { "customer" -> Res.string.source_customer; "field" -> Res.string.source_field; else -> Res.string.source_operations }
+                    Text(stringResource(Res.string.wo_category_source, wo.category, stringResource(source)), style = FosTheme.typography.caption, color = FosTheme.colors.textTertiary)
                 }
                 Text(wo.title, style = FosTheme.typography.h1, color = FosTheme.colors.textPrimary)
             }
@@ -105,6 +106,7 @@ fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Uni
                         Section(Res.string.wo_description) {
                             Text(wo.description.ifBlank { stringResource(Res.string.wo_no_description) }, style = FosTheme.typography.body, color = FosTheme.colors.textSecondary)
                         }
+                        state.ai?.let { ai -> AiSummaryCard(ai) { viewModel.summarize(androidx.compose.ui.text.intl.Locale.current.language.takeIf { it == "en" } ?: "tr") } }
                         state.customer?.let { x -> com.fieldos.feature.customers.CustomerExtrasCard(wo.id, x, showPhotos = false) }
                         Section(Res.string.wo_recent) {
                             state.history.asReversed().take(RecentEvents).forEach { e -> HistoryRow(e, state.members[e.actorUid]) }
@@ -130,9 +132,13 @@ fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Uni
                     KeyValue(stringResource(Res.string.wo_team), state.team?.name ?: stringResource(Res.string.wo_unassigned))
                     wo.assigneeIds.forEach { uid -> PersonRow(state.members[uid]) }
                 }
-                Section(Res.string.wo_location, overline = true) {
+                Section(if (state.asset != null) Res.string.wo_location_asset else Res.string.wo_location, overline = true) {
                     Text(wo.location.address, style = FosTheme.typography.body, color = FosTheme.colors.textPrimary)
                     wo.location.region?.let { KeyValue(stringResource(Res.string.wiz_field_region), it) }
+                    state.asset?.asset?.let { a ->
+                        KeyValue(stringResource(Res.string.wo_asset), "${a.code} · ${a.name}")
+                        a.lastMaintenanceAt?.let { d -> KeyValue(stringResource(Res.string.wo_asset_last_maintenance), "${d.day.toString().padStart(2, '0')}.${d.month.ordinal.plus(1).toString().padStart(2, '0')}.${d.year}") }
+                    }
                 }
             }
         }
@@ -172,6 +178,27 @@ private fun DetailTabs(selected: DetailTab, state: WorkOrderDetailState, onSelec
                 Text(label, style = FosTheme.typography.body.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal), color = if (on) c.textPrimary else c.textTertiary)
                 Box(Modifier.height(2.dp).fillMaxWidth().background(if (on) c.bgBrand else Color.Transparent))
             }
+        }
+    }
+}
+
+/** Figma: "AI özeti" — written on request (each one is an AI question of the day). */
+@Composable
+private fun AiSummaryCard(ai: AiSummaryState, onSummarize: () -> Unit) {
+    val c = FosTheme.colors
+    Column(
+        Modifier.fillMaxWidth().background(c.bgBrandSubtle, RoundedCornerShape(FosTheme.radius.md)).padding(horizontal = FosTheme.space.s16, vertical = FosTheme.space.s12),
+        verticalArrangement = Arrangement.spacedBy(FosTheme.space.s4),
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
+            com.fieldos.designsystem.icon.FosIcon(FosIcons.Sparkle, c.iconBrand, size = 14.dp)
+            Text(stringResource(Res.string.wo_ai_title), Modifier.weight(1f), style = FosTheme.typography.bodySmall, color = c.textSecondary)
+            if (ai.text == null) FosButton(stringResource(if (ai.loading) Res.string.wo_ai_working else Res.string.wo_ai_make), onSummarize, style = FosButtonStyle.Ghost, size = FosButtonSize.Small, enabled = !ai.loading)
+        }
+        when {
+            ai.text != null -> Text(ai.text, style = FosTheme.typography.body, color = c.textPrimary)
+            ai.error != null -> Text(stringResource(ai.error), style = FosTheme.typography.bodySmall, color = c.textDanger)
+            else -> Text(stringResource(Res.string.wo_ai_hint), style = FosTheme.typography.bodySmall, color = c.textTertiary)
         }
     }
 }

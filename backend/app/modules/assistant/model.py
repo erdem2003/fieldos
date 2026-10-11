@@ -44,9 +44,10 @@ class OpenAIChatModel:
         body = {
             "model": self.model,
             "messages": messages,
-            "tools": [{"type": "function", "function": t} for t in tools],
             "temperature": 0.2,
         }
+        if tools:
+            body["tools"] = [{"type": "function", "function": t} for t in tools]
         try:
             r = httpx.post(
                 self.url,

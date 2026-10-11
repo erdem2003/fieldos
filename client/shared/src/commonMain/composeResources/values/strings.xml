@@ -1065,4 +1065,14 @@
     <string name="today_vehicle_overdue">Geçti · %1$s</string>
     <string name="set_ai">Zeka</string>
     <string name="asst_mobile_usage">Bugün %1$d / %2$d soru</string>
+    <string name="source_customer">Müşteri</string>
+    <string name="source_field">Saha</string>
+    <string name="wo_location_asset">Konum ve ekipman</string>
+    <string name="wo_asset">Ekipman</string>
+    <string name="wo_asset_last_maintenance">Son bakım</string>
+    <string name="wo_ai_title">AI özeti</string>
+    <string name="wo_ai_make">Özet çıkar</string>
+    <string name="wo_ai_working">Yazılıyor…</string>
+    <string name="wo_ai_hint">İşin ve ekipmanın geçmişinden kısa bir özet ve önerilen kontrol sırası. Günlük AI sorusu hakkından bir soru kullanır.</string>
+    <string name="wo_ai_limit">Bugünkü AI sorusu sınırına ulaşıldı.</string>
 </resources>

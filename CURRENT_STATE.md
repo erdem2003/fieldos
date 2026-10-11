@@ -191,6 +191,7 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Vehicles: technicians see their team's vehicle on the mobile Today tab (Figma: Mobil · Araç ve AI); date warnings are not pushed as notifications
 - AI assistant on mobile: supervisors open it from Profil → Zeka (technicians are refused by the server)
 - Work order detail (web) has the Figma tabs: Özet, Kontrol listesi, Ekler, Geçmiş, Sohbet (the job's own chat)
+- Work order detail: AI summary on request (Özet tab), equipment and its last maintenance in "Konum ve ekipman", source shown as Operasyon / Saha (field fault report) / Müşteri; no map thumbnail yet
 - Settings: iOS photo picker not implemented; map markers and popups show initials (photo URLs need the session token, which map popups cannot send)
 - Dashboard: "Bakım ve belgeler" card shows overdue / due equipment maintenance and vehicle dates, linked to their pages
 
