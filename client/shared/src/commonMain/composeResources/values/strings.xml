@@ -1075,4 +1075,6 @@
     <string name="wo_ai_working">Yazılıyor…</string>
     <string name="wo_ai_hint">İşin ve ekipmanın geçmişinden kısa bir özet ve önerilen kontrol sırası. Günlük AI sorusu hakkından bir soru kullanır.</string>
     <string name="wo_ai_limit">Bugünkü AI sorusu sınırına ulaşıldı.</string>
+    <string name="ntf_pref_upkeep">Araç tarihleri</string>
+    <string name="ntf_pref_upkeep_hint">Muayene, sigorta ve bakım tarihi 30 ve 7 gün kala, bir de geçince.</string>
 </resources>

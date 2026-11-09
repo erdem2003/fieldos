@@ -178,7 +178,7 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational (photos are added when completing a job). No drafts
 - Completion photos come from the photo picker (no in-app camera yet) and need a connection
-- List search filters the loaded page only (server-side search later)
+- Work order search runs on the server (`searchTokens`, word prefixes without Turkish letters); run `scripts/backfill_search_tokens.py` once for older data
 - Notifications: push verified on a phone (Android 14) after the app asks for the notification permission; notifications are written in the language the phone registered with (Turkish / English); the notification icon is the FieldOS "F"; tapping an Android notification opens its job or chat; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
 - Map: iOS shows a notice instead of a map; wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
 - Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
@@ -188,7 +188,7 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Messages: text only (photos come with Storage); the web sidebar shows the unread count; supervisors only get message pushes in chats they took part in
 - Times are shown in the organization's current UTC offset (Settings → time zone; offset rather than zone because the web build has no time-zone database)
 - Team leaders see and manage their own teams' work plus work without a team (list, detail, dashboard, approvals, reports, map); the team and people directories stay visible to everyone
-- Vehicles: technicians see their team's vehicle on the mobile Today tab (Figma: Mobil · Araç ve AI); date warnings are not pushed as notifications
+- Vehicles: technicians see their team's vehicle on the mobile Today tab (Figma: Mobil · Araç ve AI); date alerts are sent to admins, operations managers and the team leader 30 and 7 days ahead and once overdue (checked every 6 hours; preference "Araç tarihleri")
 - AI assistant on mobile: supervisors open it from Profil → Zeka (technicians are refused by the server)
 - Work order detail (web) has the Figma tabs: Özet, Kontrol listesi, Ekler, Geçmiş, Sohbet (the job's own chat)
 - Work order detail: AI summary on request (Özet tab), equipment and its last maintenance in "Konum ve ekipman", source shown as Operasyon / Saha (field fault report) / Müşteri; no map thumbnail yet

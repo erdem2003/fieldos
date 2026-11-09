@@ -5,6 +5,12 @@ LANGUAGES = ("tr", "en")
 
 _TEXTS: dict[str, tuple[str, str]] = {  # key: (Turkish, English)
     "assigned": ("Yeni görev", "New job"),
+    "vehicle_due": ("{p}: {what} {days} gün sonra", "{p}: {what} in {days} days"),
+    "vehicle_overdue": ("{p}: {what} tarihi geçti", "{p}: {what} is overdue"),
+    "vehicle_inspection": ("muayene", "inspection"),
+    "vehicle_insurance": ("sigorta", "insurance"),
+    "vehicle_service": ("bakım", "service"),
+    "vehicle_body": ("Son tarih {d}", "Due {d}"),
     "assigned_critical": ("Yeni kritik görev", "New critical job"),
     "critical_unassigned": ("Kritik iş atanmadı", "Critical job unassigned"),
     "blocked": ("{n} engellendi", "{n} is blocked"),

@@ -17,7 +17,7 @@ All endpoints except `/healthz` require `Authorization: Bearer <Firebase ID toke
 ### Work orders
 | Method | Path | Auth | Description |
 |---|---|---|---|
-| GET | `/v1/work-orders` | supervisors; technicians see only their own | Paged list ordered by SLA due time. Query: `status` (repeatable), `priority`, `team_id`, `limit` (≤100), `cursor` → `{items, next_cursor}` |
+| GET | `/v1/work-orders` | supervisors; technicians see only their own | Paged list ordered by SLA due time. Query: `status` (repeatable), `priority`, `team_id`, `limit` (≤100), `cursor`, `q` (search in number, title, category, address and region; Turkish letters optional; one page, no cursor) → `{items, next_cursor}` |
 | POST | `/v1/work-orders` | `company_admin`, `operations_manager`, `team_leader` | Creates `WO-NNNN` (per-organization counter). Starts `ASSIGNED` when a team/assignee is given, else `CREATED`. SLA defaults by priority: CRITICAL 4h, HIGH 8h, MEDIUM 24h, LOW 72h |
 | GET | `/v1/work-orders/summary` | as above | Tab counts: `open`, `sla_risk` (open and due within 2 h or overdue), `unassigned`, `pending_review` (technicians: own work only) |
 | GET | `/v1/work-orders/{id}` | as above | Single work order (404 if not visible) |

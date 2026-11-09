@@ -69,6 +69,7 @@ from app.modules.workorders.api import set_work_order_service
 from app.modules.workorders.service import WorkOrderService
 
 logger = logging.getLogger("fieldos")
+VEHICLE_CHECK_SECONDS = 6 * 3600
 
 
 def create_app(
@@ -326,6 +327,19 @@ def create_app(
     set_billing_service(billing_service)
     set_read_only_check(billing_service.read_only)
 
+    vehicle_checked = [float("-inf")]
+
+    def vehicle_dates() -> None:
+        """Vehicle inspection / insurance / service alerts, at most every 6 hours per instance."""
+        if time.monotonic() - vehicle_checked[0] < VEHICLE_CHECK_SECONDS:
+            return
+        vehicle_checked[0] = time.monotonic()
+        vehicle_service.check_dates(
+            lambda a: notification_service.notify_vehicle_date(
+                a.vehicle.organization_id, a.vehicle.team_id, a.vehicle.plate, a.kind, a.stage, a.due
+            )
+        )
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
         task = None
@@ -338,6 +352,10 @@ def create_app(
                         await asyncio.to_thread(notification_service.check_sla)
                     except Exception:  # noqa: BLE001 - keep the loop alive
                         logger.exception("SLA check failed")
+                    try:
+                        await asyncio.to_thread(vehicle_dates)
+                    except Exception:  # noqa: BLE001 - keep the loop alive
+                        logger.exception("Vehicle date check failed")
 
             task = asyncio.create_task(sla_loop())
         yield

@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 import kotlin.time.Clock
@@ -42,12 +43,8 @@ data class WorkOrderListState(
     val loading: Boolean = true,
     val error: StringResource? = null,
 ) {
-    /** Client-side search over the loaded page (server search arrives with the search service). */
-    val visible: List<WorkOrder>
-        get() = if (query.isBlank()) items else items.filter {
-            val q = query.trim().lowercase()
-            it.number.lowercase().contains(q) || it.title.lowercase().contains(q) || it.location.address.lowercase().contains(q)
-        }
+    /** The server searches ([query]); results are already filtered. */
+    val visible: List<WorkOrder> get() = items
 }
 
 @OptIn(ExperimentalTime::class)
@@ -83,7 +80,19 @@ class WorkOrderListViewModel(
         refresh()
     }
 
-    fun search(query: String) = state.update { it.copy(query = query) }
+    private var searchJob: Job? = null
+
+    /** Searches on the server once typing pauses. */
+    fun search(query: String) {
+        state.update { it.copy(query = query) }
+        searchJob?.cancel()
+        searchJob = viewModelScope.launch {
+            delay(300)
+            cursors.clear()
+            cursors += null
+            load(0)
+        }
+    }
 
     fun refresh() {
         cursors.clear()
@@ -102,7 +111,7 @@ class WorkOrderListViewModel(
         state.update { it.copy(loading = true, error = null) }
         loadJob = viewModelScope.launch {
             val s = state.value
-            runCatching { api.list(WorkOrderFilter(s.view.statuses, s.priority), cursors[page]) }
+            runCatching { api.list(WorkOrderFilter(s.view.statuses, s.priority, text = s.query.trim().ifEmpty { null }), cursors[page]) }
                 .onSuccess { result ->
                     if (page + 1 == cursors.size) cursors += result.nextCursor
                     else cursors[page + 1] = result.nextCursor

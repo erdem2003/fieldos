@@ -71,6 +71,32 @@ class VehicleRepository(Protocol):
     def list(self, org_id: str) -> list[Vehicle]: ...
     def get(self, org_id: str, vehicle_id: str) -> Vehicle | None: ...
     def save(self, vehicle: Vehicle) -> None: ...
+    # Every organization's vehicles with the alerts already sent ({kind: "yyyy-mm-dd:stage"}).
+    def all_with_alerts(self) -> list[tuple[Vehicle, dict[str, str]]]: ...
+    def mark_alert(self, org_id: str, vehicle_id: str, kind: str, marker: str) -> None: ...
+
+
+# Alerted dates: inspection, insurance and the next service. Stages: 30 days, 7 days, overdue.
+ALERT_DATES = {"inspection": "inspection_until", "insurance": "insurance_until", "service": "next_service_at"}
+
+
+@dataclass
+class DateAlert:
+    vehicle: Vehicle
+    kind: str  # inspection | insurance | service
+    stage: str  # 30 | 7 | overdue
+    due: date
+
+
+def alert_stage(due: date, today: date) -> str | None:
+    days = (due - today).days
+    if days < 0:
+        return "overdue"
+    if days <= 7:
+        return "7"
+    if days <= 30:
+        return "30"
+    return None
 
 
 def normalize_plate(plate: str) -> str:
@@ -90,6 +116,24 @@ class VehicleService:
         self.repo = repo
         self.team_names = team_names
         self.now = now
+
+    def check_dates(self, notify: Callable[[DateAlert], None], today: date | None = None) -> int:
+        """Periodic: one notification per date and stage (30 days, 7 days, overdue). Returns alerts sent."""
+        today = today or self.now().date()
+        sent = 0
+        for v, done in self.repo.all_with_alerts():
+            if v.status == "inactive":
+                continue
+            for kind, attr in ALERT_DATES.items():
+                due = getattr(v, attr)
+                stage = alert_stage(due, today) if due else None
+                marker = f"{due}:{stage}"
+                if stage is None or done.get(kind) == marker:
+                    continue
+                notify(DateAlert(v, kind, stage, due))
+                self.repo.mark_alert(v.organization_id, v.id, kind, marker)
+                sent += 1
+        return sent
 
     def list(self, principal: Principal) -> list[VehicleView]:
         org_id = self._viewer(principal)

@@ -41,7 +41,8 @@ class Group:
     CRITICAL_UNASSIGNED = "critical_unassigned"
     RETURNED = "returned"
     MESSAGES = "messages"  # chat messages: phone push only, never listed in the notification center
-    ALL = (ASSIGNED, SLA, BLOCKED_REVIEW, CRITICAL_UNASSIGNED, RETURNED, MESSAGES)
+    UPKEEP = "upkeep"  # vehicle inspection / insurance / service dates
+    ALL = (ASSIGNED, SLA, BLOCKED_REVIEW, CRITICAL_UNASSIGNED, RETURNED, MESSAGES, UPKEEP)
 
 
 # type → preference group
@@ -56,6 +57,7 @@ TYPES = {
     "cancelled": Group.RETURNED,
     "approved": Group.RETURNED,
     "request_update": Group.ASSIGNED,
+    "vehicle_due": Group.UPKEEP,
 }
 
 
@@ -332,6 +334,35 @@ class NotificationService:
             )
             sent += 1
         return sent
+
+    def notify_vehicle_date(
+        self, org_id: str, team_id: str | None, plate: str, kind: str, stage: str, due
+    ) -> None:
+        """Vehicle date alert (Figma: Mobile · Bugün · Ekip aracı): admins, operations managers and the
+        leader of the vehicle's team."""
+        people = self.repo.recipients(org_id)
+        uids = [
+            p.uid
+            for p in people.values()
+            if p.role in SUPERVISORS
+            or (p.role == Role.TEAM_LEADER.value and team_id and team_id in p.team_ids)
+        ]
+        key = "vehicle_overdue" if stage == "overdue" else "vehicle_due"
+        days = (due - self.now().date()).days
+
+        def title(lang, key=key):
+            return text(key, lang, p=plate, what=text(f"vehicle_{kind}", lang), days=days)
+
+        self._deliver(
+            org_id,
+            people,
+            uids,
+            "vehicle_due",
+            title,
+            lambda lang: text("vehicle_body", lang, d=due.strftime("%d.%m.%Y")),
+            None,
+            stage == "overdue",
+        )
 
     # ---- helpers ------------------------------------------------------------------------------
 

@@ -56,4 +56,16 @@ class FirestoreVehicleRepository:
         return _from_doc(org_id, snap.id, snap.to_dict()) if snap.exists else None
 
     def save(self, vehicle: Vehicle) -> None:
-        self._col(vehicle.organization_id).document(vehicle.id).set(_to_doc(vehicle))
+        # merge: keep the alerts already sent (dateAlerts); a changed date gets new alerts anyway.
+        self._col(vehicle.organization_id).document(vehicle.id).set(_to_doc(vehicle), merge=True)
+
+    def all_with_alerts(self) -> list[tuple[Vehicle, dict[str, str]]]:
+        out = []
+        for snap in self.db.collection_group("vehicles").stream():
+            org_id = snap.reference.parent.parent.id
+            d = snap.to_dict() or {}
+            out.append((_from_doc(org_id, snap.id, d), dict(d.get("dateAlerts") or {})))
+        return out
+
+    def mark_alert(self, org_id: str, vehicle_id: str, kind: str, marker: str) -> None:
+        self._col(org_id).document(vehicle_id).set({"dateAlerts": {kind: marker}}, merge=True)

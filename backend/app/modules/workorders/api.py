@@ -152,12 +152,16 @@ def list_work_orders(
     team_id: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 50,
     cursor: str | None = None,
+    q: Annotated[str | None, Query(max_length=100)] = None,
 ):
-    """Open work for the caller's organization, earliest SLA first. Technicians see only their own."""
+    """Open work for the caller's organization, earliest SLA first. Technicians see only their own.
+    `q` searches number, title, category, address and region (one page of results, no cursor)."""
     try:
         items, nxt = service.list(
             principal,
-            WorkOrderQuery(statuses=status_, priority=priority, team_id=team_id, limit=limit, cursor=cursor),
+            WorkOrderQuery(
+                statuses=status_, priority=priority, team_id=team_id, limit=limit, cursor=cursor, text=q
+            ),
         )
     except WorkOrderError as e:
         _raise(e)

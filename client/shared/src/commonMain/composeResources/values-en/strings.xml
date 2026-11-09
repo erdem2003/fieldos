@@ -1069,4 +1069,6 @@
     <string name="wo_ai_working">Writing…</string>
     <string name="wo_ai_hint">A short summary from the job's and the equipment's history, with a suggested order of checks. Uses one of today's AI questions.</string>
     <string name="wo_ai_limit">Today's AI question limit is reached.</string>
+    <string name="ntf_pref_upkeep">Vehicle dates</string>
+    <string name="ntf_pref_upkeep_hint">Inspection, insurance and service dates 30 and 7 days ahead, and once overdue.</string>
 </resources>

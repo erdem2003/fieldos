@@ -85,7 +85,12 @@ class InMemoryWorkOrderRepository:
         return copy.deepcopy(wo) if wo else None
 
     def list(self, org_id, q):
+        from app.modules.workorders.repository import filter_search
+        from app.modules.workorders.search import query_words
+
         rows = [w for (o, _), w in self.items.items() if o == org_id]
+        if q.text and (typed := query_words(q.text)):
+            return filter_search(rows, q, typed), None
         if q.statuses:
             rows = [w for w in rows if w.status in q.statuses]
         if q.priority:
@@ -520,6 +525,16 @@ class InMemoryVehicleRepository:
         import copy
 
         self.items[(vehicle.organization_id, vehicle.id)] = copy.deepcopy(vehicle)
+
+    def all_with_alerts(self):
+        import copy
+
+        alerts = getattr(self, "alerts", {})
+        return [(copy.deepcopy(v), dict(alerts.get(k, {}))) for k, v in self.items.items()]
+
+    def mark_alert(self, org_id, vehicle_id, kind, marker):
+        self.alerts = getattr(self, "alerts", {})
+        self.alerts.setdefault((org_id, vehicle_id), {})[kind] = marker
 
 
 class InMemoryAssetRepository:

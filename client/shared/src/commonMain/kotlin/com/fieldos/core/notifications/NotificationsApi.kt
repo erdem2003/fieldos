@@ -14,7 +14,7 @@ import kotlin.time.Instant
 @Serializable
 data class AppNotification(
     val id: String,
-    /** assigned, sla_warning, sla_overdue, blocked, pending_review, critical_unassigned, returned, cancelled, approved */
+    /** assigned, sla_warning, sla_overdue, blocked, pending_review, critical_unassigned, returned, cancelled, approved, vehicle_due */
     val type: String,
     val title: String,
     val body: String,
@@ -38,6 +38,8 @@ data class NotificationPrefs(
     @SerialName("critical_unassigned") val criticalUnassigned: Boolean = true,
     val returned: Boolean = true,
     val messages: Boolean = true,
+    /** Vehicle inspection, insurance and service dates. */
+    val upkeep: Boolean = true,
 )
 
 interface NotificationsApi {

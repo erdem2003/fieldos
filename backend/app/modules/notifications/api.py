@@ -74,6 +74,7 @@ class PrefsModel(BaseModel):
     critical_unassigned: bool = True
     returned: bool = True
     messages: bool = True
+    upkeep: bool = True
 
 
 class DeviceIn(BaseModel):

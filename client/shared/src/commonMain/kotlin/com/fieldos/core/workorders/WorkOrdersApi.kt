@@ -105,6 +105,8 @@ data class WorkOrderFilter(
     val statuses: Set<WorkOrderStatus> = emptySet(),
     val priority: Priority? = null,
     val teamId: String? = null,
+    /** Server-side search (number, title, category, address, region); one page, no cursor. */
+    val text: String? = null,
 )
 
 /** FieldOS work order and workforce endpoints (see API.md). */
@@ -127,6 +129,7 @@ class HttpWorkOrdersApi(private val api: ApiClient) : WorkOrdersApi {
             filter.statuses.forEach { parameter("status", it.name) }
             filter.priority?.let { parameter("priority", it.name) }
             filter.teamId?.let { parameter("team_id", it) }
+            filter.text?.takeIf { it.isNotBlank() }?.let { parameter("q", it.trim()) }
             cursor?.let { parameter("cursor", it) }
             parameter("limit", limit)
         }.body()

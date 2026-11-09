@@ -67,6 +67,7 @@ private fun AppNotification.style(): TypeStyle {
         "returned" -> TypeStyle(FosIcons.ChevronLeft, c.bgWarningSubtle, c.priorityHigh)
         "pending_review" -> TypeStyle(FosIcons.Check, c.bgBrandSubtle, c.iconBrand)
         "approved" -> TypeStyle(FosIcons.Check, c.bgSuccessSubtle, c.statusSuccess)
+        "vehicle_due" -> if (highPriority) TypeStyle(FosIcons.Truck, c.bgDangerSubtle, c.priorityCritical) else TypeStyle(FosIcons.Truck, c.bgWarningSubtle, c.priorityHigh)
         else -> TypeStyle(FosIcons.Close, c.bgSurfaceSubtle, c.iconMuted)
     }
 }
@@ -221,6 +222,7 @@ fun PrefsDialog(state: NotificationsState, vm: NotificationsViewModel) {
             Triple(Res.string.ntf_pref_critical to Res.string.ntf_pref_critical_hint, prefs.criticalUnassigned) { v -> prefs.copy(criticalUnassigned = v) },
             Triple(Res.string.ntf_pref_returned to Res.string.ntf_pref_returned_hint, prefs.returned) { v -> prefs.copy(returned = v) },
             Triple(Res.string.ntf_pref_messages to Res.string.ntf_pref_messages_hint, prefs.messages) { v -> prefs.copy(messages = v) },
+            Triple(Res.string.ntf_pref_upkeep to Res.string.ntf_pref_upkeep_hint, prefs.upkeep) { v -> prefs.copy(upkeep = v) },
         )
         rows.forEachIndexed { i, (labels, on, set) ->
             if (i > 0) FosDivider()

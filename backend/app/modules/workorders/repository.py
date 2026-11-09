@@ -19,6 +19,7 @@ from app.modules.workorders.domain import (
     WorkOrderEvent,
     WorkOrderStatus,
 )
+from app.modules.workorders.search import MAX_RESULTS_SCANNED, matches, query_words, search_tokens
 
 
 @dataclass
@@ -29,6 +30,21 @@ class WorkOrderQuery:
     assignee_id: str | None = None
     limit: int = 50
     cursor: str | None = None  # id of the last item of the previous page
+    # Free text (number, title, address...). Search results come in one page, without a cursor.
+    text: str | None = None
+
+
+def filter_search(found: list[WorkOrder], q: WorkOrderQuery, typed: list[str]) -> list[WorkOrder]:
+    rows = [
+        w
+        for w in found
+        if (not q.statuses or w.status in q.statuses)
+        and (not q.priority or w.priority == q.priority)
+        and (not q.team_id or w.team_id == q.team_id)
+        and (not q.assignee_id or q.assignee_id in w.assignee_ids)
+        and matches(w, typed)
+    ]
+    return sorted(rows, key=lambda w: w.sla_due_at)[: q.limit]
 
 
 class ConcurrentModificationError(Exception):
@@ -40,6 +56,20 @@ class WorkOrderRepository(Protocol):
     def create(self, wo: WorkOrder, event: WorkOrderEvent) -> None: ...
     def get(self, org_id: str, wo_id: str) -> WorkOrder | None: ...
     def list(self, org_id: str, query: WorkOrderQuery) -> tuple[list[WorkOrder], str | None]: ...
+    def _search(self, org_id: str, q: WorkOrderQuery, typed: list[str]) -> list[WorkOrder]:
+        """Narrow by the most selective word (single-field query, no composite index), then apply the
+        other words and filters in memory."""
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        docs = (
+            self._col(org_id)
+            .where(filter=FieldFilter("searchTokens", "array_contains", typed[0]))
+            .limit(MAX_RESULTS_SCANNED)
+            .stream()
+        )
+        found = [_from_doc(d.id, d.to_dict()) for d in docs]
+        return filter_search(found, q, typed)
+
     def update(self, wo: WorkOrder, expected_version: int, event: WorkOrderEvent) -> None: ...
     def events(self, org_id: str, wo_id: str) -> list[WorkOrderEvent]: ...
     def member_ids(self, org_id: str, uids: list[str]) -> set[str]: ...
@@ -78,6 +108,7 @@ def _to_doc(wo: WorkOrder) -> dict:
         "version": wo.version,
         "acceptedAt": wo.accepted_at,
         "completedAt": wo.completed_at,
+        "searchTokens": search_tokens(wo),
     }
 
 
@@ -158,6 +189,8 @@ class FirestoreWorkOrderRepository:
     def list(self, org_id: str, q: WorkOrderQuery) -> tuple[list[WorkOrder], str | None]:
         from google.cloud.firestore_v1.base_query import FieldFilter
 
+        if q.text and (typed := query_words(q.text)):
+            return self._search(org_id, q, typed), None
         query = self._col(org_id)
         if q.statuses:
             query = query.where(filter=FieldFilter("status", "in", [s.value for s in q.statuses]))
