@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.core.security import CurrentPrincipal
@@ -167,5 +167,72 @@ def get_categories(principal: CurrentPrincipal, service: Service):
 def put_categories(body: CategoriesModel, principal: CurrentPrincipal, service: Service):
     try:
         return CategoriesModel(categories=service.set_categories(principal, body.categories))
+    except AssetError as e:
+        raise _fail(e) from e
+
+
+class AssetFileOut(BaseModel):
+    id: str
+    name: str
+    kind: str  # photo | pdf
+    size: int
+    uploaded_by_name: str
+    uploaded_at: datetime
+
+    @classmethod
+    def of(cls, f) -> "AssetFileOut":
+        return cls(
+            id=f.id,
+            name=f.name,
+            kind=f.kind,
+            size=f.size,
+            uploaded_by_name=f.uploaded_by_name,
+            uploaded_at=f.uploaded_at,
+        )
+
+
+@router.get("/assets/{asset_id}/files", response_model=list[AssetFileOut])
+def list_files(asset_id: str, principal: CurrentPrincipal, service: Service):
+    try:
+        return [AssetFileOut.of(f) for f in service.list_files(principal, asset_id)]
+    except AssetError as e:
+        raise _fail(e) from e
+
+
+@router.post("/assets/{asset_id}/files", response_model=AssetFileOut, status_code=status.HTTP_201_CREATED)
+async def add_file(
+    asset_id: str, request: Request, principal: CurrentPrincipal, service: Service, name: str = ""
+):
+    """Raw body: image/jpeg, image/png (anyone who may see the asset) or application/pdf (managers)."""
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    data = await request.body()
+    try:
+        return AssetFileOut.of(service.add_file(principal, asset_id, data, content_type, name))
+    except AssetError as e:
+        raise _fail(e) from e
+
+
+@router.get("/assets/{asset_id}/files/{file_id}")
+def get_file(asset_id: str, file_id: str, principal: CurrentPrincipal, service: Service):
+    try:
+        meta, data, content_type = service.file(principal, asset_id, file_id)
+    except AssetError as e:
+        raise _fail(e) from e
+    disposition = (
+        "inline"
+        if meta.kind == "photo"
+        else f'attachment; filename="{meta.name.encode("ascii", "ignore").decode() or "belge.pdf"}"'
+    )
+    return Response(
+        data,
+        media_type=content_type,
+        headers={"Cache-Control": "private, max-age=86400", "Content-Disposition": disposition},
+    )
+
+
+@router.delete("/assets/{asset_id}/files/{file_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_file(asset_id: str, file_id: str, principal: CurrentPrincipal, service: Service):
+    try:
+        service.delete_file(principal, asset_id, file_id)
     except AssetError as e:
         raise _fail(e) from e

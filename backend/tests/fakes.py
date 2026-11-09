@@ -170,6 +170,9 @@ class InMemoryWorkforceRepository:
             else:
                 items.append(copy.deepcopy(t))
 
+    def delete_team(self, org_id, team_id):
+        self._teams[org_id] = [t for t in self._teams.get(org_id, []) if t.id != team_id]
+
     def active_work(self, org_id):
         return list(self.work.get(org_id, []))
 
@@ -354,11 +357,17 @@ class InMemoryMessagingRepository:
         person = message.sender_uid is not None
         conv.user_seq += 1 if person else 0
         msg = Message(
-            conv.seq, message.sender_uid, message.text, message.at, message.event, message.client_id
+            conv.seq,
+            message.sender_uid,
+            message.text,
+            message.at,
+            message.event,
+            message.client_id,
+            photo_id=message.photo_id,
         )
         self.msgs.setdefault((org_id, conv_id), []).append(msg)
         conv.last_text, conv.last_sender_uid, conv.last_system, conv.last_at = (
-            msg.text,
+            msg.text or ("📷" if msg.photo_id else ""),
             msg.sender_uid,
             not person,
             msg.at,

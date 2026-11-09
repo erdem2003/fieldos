@@ -183,3 +183,20 @@ def test_leave_expires():
     m.availability_until = datetime(2026, 10, 6, tzinfo=UTC)
     assert presence(m, datetime(2026, 10, 5, 12, tzinfo=UTC), in_field=False) == Presence.SICK
     assert presence(m, datetime(2026, 10, 7, 12, tzinfo=UTC), in_field=False) == Presence.AVAILABLE
+
+
+def test_delete_team_only_without_open_work(client, wf_repo):
+    from app.modules.vehicles.api import get_service as vehicles
+    from app.modules.vehicles.service import Vehicle
+
+    team = client.post("/v1/teams", json=TEAM, headers=auth("ops-a")).json()
+    vehicles().repo.save(Vehicle("v1", "org-a", "34 FOS 101", team_id=team["id"]))
+    wf_repo.work = {"org-a": [ActiveWork(team["id"], [], "ASSIGNED")]}
+    r = client.delete(f"/v1/teams/{team['id']}", headers=auth("ops-a"))
+    assert r.status_code == 409
+    wf_repo.work = {}
+    assert client.delete(f"/v1/teams/{team['id']}", headers=auth("tech-a")).status_code == 403
+    assert client.delete(f"/v1/teams/{team['id']}", headers=auth("ops-a")).status_code == 204
+    assert client.get("/v1/teams", headers=auth("ops-a")).json() == []
+    assert vehicles().repo.get("org-a", "v1").team_id is None
+    assert client.delete(f"/v1/teams/{team['id']}", headers=auth("ops-a")).status_code == 404

@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     stripe_secret_key: str = ""
     # Signing secret of the webhook endpoint (whsec_...), e.g. from `stripe listen`.
     stripe_webhook_secret: str = ""
+    # Outgoing e-mail (scheduled reports) over SMTP; empty host = no e-mail. Port 465 = SSL, else STARTTLS.
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = "FieldOS <rapor@fieldos.app>"
     # Where Stripe sends the browser back after Checkout / the billing portal.
     app_url: str = "http://127.0.0.1:8090"
 

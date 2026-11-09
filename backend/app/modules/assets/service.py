@@ -115,6 +115,14 @@ class AssetService:
         self.now = now
         # org id -> room for one more asset on the plan? Set by the app (billing); None = unlimited.
         self.quota: Callable[[str], bool] | None = None
+        # Photos and documents (files.py); in memory unless the app sets Firestore stores.
+        from app.core.blobs import MemoryBlobStore
+        from app.modules.assets.files import MemoryAssetFileRepository
+
+        self.files = MemoryAssetFileRepository()
+        self.blobs = MemoryBlobStore()
+        # (org id, uid) -> display name, for "uploaded by".
+        self.names: Callable[[str, str], str] = lambda org, uid: ""
 
     # ---- queries ------------------------------------------------------------------------------
 
@@ -247,6 +255,67 @@ class AssetService:
             logger.exception("Asset maintenance update failed")
 
     # ---- helpers ------------------------------------------------------------------------------
+
+    # --- photos and documents (files.py) -------------------------------------------------------
+
+    def list_files(self, principal: Principal, asset_id: str):
+        org_id = self._viewer(principal)
+        self._asset(org_id, asset_id)
+        return self.files.list(org_id, asset_id)
+
+    def add_file(self, principal: Principal, asset_id: str, data: bytes, content_type: str, name: str):
+        from app.modules.assets import files as F
+        from app.modules.inspections.service import InspectionError, fit_jpeg
+
+        org_id = self._viewer(principal)
+        self._asset(org_id, asset_id)
+        if len(self.files.list(org_id, asset_id)) >= F.MAX_FILES:
+            raise AssetError("conflict", f"An asset can have at most {F.MAX_FILES} files")
+        if content_type in F.PHOTO_TYPES:
+            try:
+                data, kind, stored_type = fit_jpeg(data), "photo", "image/jpeg"
+            except InspectionError as e:
+                raise AssetError("invalid", str(e)) from e
+        elif content_type == F.PDF_TYPE:
+            if principal.role not in MANAGERS:
+                raise AssetError("forbidden", "Only managers add documents")
+            if len(data) > F.MAX_PDF or not data.startswith(b"%PDF"):
+                raise AssetError("invalid", "Send a PDF of at most 10 MB")
+            kind, stored_type = "pdf", F.PDF_TYPE
+        else:
+            raise AssetError("invalid", "Send a JPG / PNG photo or a PDF")
+        f = F.AssetFile(
+            F.new_id(),
+            asset_id,
+            F.clean_name(name, kind),
+            kind,
+            len(data),
+            principal.uid,
+            self.names(org_id, principal.uid),
+            self.now(),
+        )
+        self.blobs.put(org_id, F.blob_key(asset_id, f.id), data, stored_type)
+        self.files.save(org_id, f)
+        return f
+
+    def file(self, principal: Principal, asset_id: str, file_id: str):
+        from app.modules.assets import files as F
+
+        org_id = self._viewer(principal)
+        meta = next((f for f in self.files.list(org_id, asset_id) if f.id == file_id), None)
+        blob = self.blobs.get(org_id, F.blob_key(asset_id, file_id)) if meta else None
+        if meta is None or blob is None:
+            raise AssetError("not_found", "File not found")
+        return meta, blob[0], blob[1]
+
+    def delete_file(self, principal: Principal, asset_id: str, file_id: str) -> None:
+        from app.modules.assets import files as F
+
+        org_id = self._manager(principal)
+        if not any(f.id == file_id for f in self.files.list(org_id, asset_id)):
+            raise AssetError("not_found", "File not found")
+        self.files.delete(org_id, asset_id, file_id)
+        self.blobs.delete(org_id, F.blob_key(asset_id, file_id))
 
     @staticmethod
     def _viewer(principal: Principal) -> str:

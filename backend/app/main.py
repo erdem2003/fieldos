@@ -53,7 +53,8 @@ from app.modules.platform.api import router as platform_router
 from app.modules.platform.api import set_platform_service
 from app.modules.platform.service import PlatformService
 from app.modules.reports.api import router as reports_router
-from app.modules.reports.api import set_report_service
+from app.modules.reports.api import set_report_service, set_schedule_service
+from app.modules.reports.schedule import ReportScheduleService
 from app.modules.reports.service import ReportService
 from app.modules.settings.api import router as settings_router
 from app.modules.settings.api import set_settings_service
@@ -90,6 +91,7 @@ def create_app(
     inspection_service: InspectionService | None = None,
     customer_service: CustomerService | None = None,
     platform_service: PlatformService | None = None,
+    schedule_service: ReportScheduleService | None = None,
     billing_service: BillingService | None = None,
     broker: Broker | None = None,
 ) -> FastAPI:
@@ -183,6 +185,19 @@ def create_app(
             FirestoreAssetRepository(firestore_client(settings.firebase_project_id)), work_order_service
         )
     work_order_service.listeners.append(asset_service.on_work_order)
+    if not settings.environment == "test":
+        from app.core.blobs import FirestoreBlobStore
+        from app.core.firebase import firestore_client
+        from app.modules.assets.files import FirestoreAssetFileRepository
+
+        db = firestore_client(settings.firebase_project_id)
+        blob_store = FirestoreBlobStore(db)
+        asset_service.files = FirestoreAssetFileRepository(db)
+        asset_service.blobs = blob_store
+        messaging_service.blobs = blob_store
+    asset_service.names = lambda org, uid: next(
+        (m.display_name for m in workforce_service.repo.members(org) if m.uid == uid), ""
+    )
     set_asset_service(asset_service)
     if vehicle_service is None:
         from app.core.firebase import firestore_client
@@ -195,6 +210,7 @@ def create_app(
             FirestoreVehicleRepository(db), lambda org: {t.id: t.name for t in teams_repo.teams(org)}
         )
     set_vehicle_service(vehicle_service)
+    workforce_service.team_deleted.append(vehicle_service.on_team_deleted)
     dashboard_service.upkeep = lambda p: upkeep(asset_service, vehicle_service, p)
     if report_service is None:
         from app.core.firebase import firestore_client
@@ -204,6 +220,30 @@ def create_app(
         db = firestore_client(settings.firebase_project_id)
         report_service = ReportService(FirestoreReportRepository(db), FirestoreWorkforceRepository(db))
     set_report_service(report_service)
+    if schedule_service is None:
+        from app.core.firebase import firestore_client
+        from app.core.mail import SmtpMailer
+        from app.modules.reports.schedule import FirestoreScheduleRepository
+
+        db = firestore_client(settings.firebase_project_id)
+        schedule_service = ReportScheduleService(
+            FirestoreScheduleRepository(db),
+            report_service,
+            SmtpMailer(
+                settings.smtp_host,
+                settings.smtp_port,
+                settings.smtp_user,
+                settings.smtp_password,
+                settings.smtp_from,
+            )
+            if settings.smtp_host
+            else None,
+            time_zone=report_service.workforce.time_zone,
+            org_name=lambda org: (db.collection("organizations").document(org).get().to_dict() or {}).get(
+                "name", ""
+            ),
+        )
+    set_schedule_service(schedule_service)
     # Team leaders: own teams' work plus work without a team, everywhere work orders are read.
     teams_repo_for_scope = workforce_service.repo
     work_order_service.team_scope = lambda org, uid: {
@@ -328,6 +368,14 @@ def create_app(
     set_read_only_check(billing_service.read_only)
 
     vehicle_checked = [float("-inf")]
+    report_checked = [float("-inf")]
+
+    def report_mail() -> None:
+        """Weekly / monthly e-mail reports that are due, at most every 10 minutes per instance."""
+        if time.monotonic() - report_checked[0] < 600:
+            return
+        report_checked[0] = time.monotonic()
+        schedule_service.tick()
 
     def vehicle_dates() -> None:
         """Vehicle inspection / insurance / service alerts, at most every 6 hours per instance."""
@@ -352,6 +400,10 @@ def create_app(
                         await asyncio.to_thread(notification_service.check_sla)
                     except Exception:  # noqa: BLE001 - keep the loop alive
                         logger.exception("SLA check failed")
+                    try:
+                        await asyncio.to_thread(report_mail)
+                    except Exception:  # noqa: BLE001 - keep the loop alive
+                        logger.exception("Scheduled report check failed")
                     try:
                         await asyncio.to_thread(vehicle_dates)
                     except Exception:  # noqa: BLE001 - keep the loop alive

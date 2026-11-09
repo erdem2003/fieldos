@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from pydantic import BaseModel, Field
 
 from app.core.security import CurrentPrincipal
@@ -93,10 +93,13 @@ class MessageOut(BaseModel):
     text: str
     at: datetime
     event: dict
+    photo_id: str | None = None
 
     @classmethod
     def of(cls, m: Message) -> "MessageOut":
-        return cls(seq=m.seq, sender_uid=m.sender_uid, text=m.text, at=m.at, event=m.event)
+        return cls(
+            seq=m.seq, sender_uid=m.sender_uid, text=m.text, at=m.at, event=m.event, photo_id=m.photo_id
+        )
 
 
 class ReadOut(BaseModel):
@@ -159,6 +162,37 @@ def post_message(conv_id: str, body: MessageIn, principal: CurrentPrincipal, ser
         return MessageOut.of(service.post(principal, conv_id, body.text, body.client_id))
     except MessagingError as e:
         raise _fail(e) from e
+
+
+@router.post(
+    "/conversations/{conv_id}/photos", response_model=MessageOut, status_code=status.HTTP_201_CREATED
+)
+async def post_photo(
+    conv_id: str,
+    request: Request,
+    principal: CurrentPrincipal,
+    service: Service,
+    caption: str = "",
+    client_id: str | None = None,
+):
+    """Raw image/jpeg or image/png body (≤ 8 MB); `caption` optional."""
+    content_type = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if content_type not in ("image/jpeg", "image/png"):
+        raise HTTPException(415, {"code": "invalid", "message": "Send the photo as image/jpeg or image/png"})
+    data = await request.body()
+    try:
+        return MessageOut.of(service.post_photo(principal, conv_id, data, caption, client_id))
+    except MessagingError as e:
+        raise _fail(e) from e
+
+
+@router.get("/conversations/{conv_id}/photos/{photo_id}")
+def get_photo(conv_id: str, photo_id: str, principal: CurrentPrincipal, service: Service):
+    try:
+        data = service.photo(principal, conv_id, photo_id)
+    except MessagingError as e:
+        raise _fail(e) from e
+    return Response(data, media_type="image/jpeg", headers={"Cache-Control": "private, max-age=86400"})
 
 
 @router.post("/conversations/{conv_id}/read", status_code=status.HTTP_204_NO_CONTENT)

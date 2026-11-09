@@ -19,6 +19,7 @@ only, so unread badges ignore system lines.
 from __future__ import annotations
 
 import logging
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
@@ -51,6 +52,10 @@ STATUS_TR = {
 }
 
 
+def photo_key(conv_id: str, photo_id: str) -> str:
+    return f"msg-{conv_id}-{photo_id}"
+
+
 class MessagingError(Exception):
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -80,6 +85,8 @@ class Message:
     # Sender's id for this message: a resend after a timeout returns the stored one, not a copy.
     client_id: str | None = None
     repeat: bool = False  # set by the repository when client_id was already stored
+    # A photo message: bytes in the blob store under `msg-{conversation}-{photo_id}`; text = caption.
+    photo_id: str | None = None
 
 
 @dataclass
@@ -162,6 +169,10 @@ class MessagingService:
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
         self.repo = repo
+        from app.core.blobs import MemoryBlobStore
+
+        # Photo bytes; Firestore in the app (main.py), memory in tests.
+        self.blobs = MemoryBlobStore()
         self.workforce = workforce
         self.work_orders = work_orders
         self.people = people
@@ -228,10 +239,44 @@ class MessagingService:
 
     # ---- commands -----------------------------------------------------------------------------
 
-    def post(self, principal: Principal, conv_id: str, text: str, client_id: str | None = None) -> Message:
+    def post_photo(
+        self, principal: Principal, conv_id: str, data: bytes, caption: str = "", client_id: str | None = None
+    ) -> Message:
+        """Photo with an optional caption; shrunk to JPEG (EXIF location dropped)."""
+        from app.modules.inspections.service import InspectionError, fit_jpeg
+
+        org_id = self._org(principal)
+        caption = (caption or "").strip()
+        if len(caption) > MAX_TEXT:
+            raise MessagingError("invalid", f"Caption must be at most {MAX_TEXT} characters")
+        view = self._resolve(principal, org_id, conv_id)
+        try:
+            jpeg = fit_jpeg(data)
+        except InspectionError as e:
+            raise MessagingError("invalid", str(e)) from e
+        photo_id = uuid.uuid4().hex[:16]
+        self.blobs.put(org_id, photo_key(view.conversation.id, photo_id), jpeg, "image/jpeg")
+        return self.post(principal, conv_id, caption, client_id, photo_id=photo_id)
+
+    def photo(self, principal: Principal, conv_id: str, photo_id: str) -> bytes:
+        org_id = self._org(principal)
+        view = self._resolve(principal, org_id, conv_id)
+        blob = self.blobs.get(org_id, photo_key(view.conversation.id, photo_id))
+        if blob is None:
+            raise MessagingError("not_found", "Photo not found")
+        return blob[0]
+
+    def post(
+        self,
+        principal: Principal,
+        conv_id: str,
+        text: str,
+        client_id: str | None = None,
+        photo_id: str | None = None,
+    ) -> Message:
         org_id = self._org(principal)
         text = (text or "").strip()
-        if not text or len(text) > MAX_TEXT:
+        if (not text and not photo_id) or len(text) > MAX_TEXT:
             raise MessagingError("invalid", f"Message must be 1–{MAX_TEXT} characters")
         view = self._resolve(principal, org_id, conv_id)
         conv = view.conversation
@@ -240,7 +285,7 @@ class MessagingService:
             conv.id,
             conv.kind,
             conv.ref_id,
-            Message(0, principal.uid, text, self.now(), client_id=client_id),
+            Message(0, principal.uid, text, self.now(), client_id=client_id, photo_id=photo_id),
         )
         if msg.repeat:
             return msg  # an earlier request with this client_id already published and pushed it
@@ -251,7 +296,8 @@ class MessagingService:
             # Participants plus supervisors who have taken part in this conversation.
             readers = {r.uid for r in self.repo.reads(org_id, conv.id)}
             targets = [u for u in set(view.participants) | readers if u != principal.uid]
-            body = f"{sender.split(' ')[0]}: {text}" if sender else text
+            shown = text or ("📷 Fotoğraf" if photo_id else "")
+            body = f"{sender.split(' ')[0]}: {shown}" if sender else shown
             self.people.push_message(org_id, targets, view.title, body[:180], conv.id)
         except Exception:  # noqa: BLE001 - a failed push must not fail the message
             logger.exception("Message push failed")

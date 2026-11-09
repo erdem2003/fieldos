@@ -229,6 +229,15 @@ def create_team(body: TeamIn, principal: CurrentPrincipal, service: Service):
         _raise(e)
 
 
+@router.delete("/teams/{team_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_team(team_id: str, principal: CurrentPrincipal, service: Service):
+    """Company admins and operations managers; 409 while the team has open work orders."""
+    try:
+        service.delete_team(principal, team_id)
+    except WorkforceError as e:
+        _raise(e)
+
+
 @router.put("/teams/{team_id}", response_model=TeamOut)
 def update_team(team_id: str, body: TeamIn, principal: CurrentPrincipal, service: Service):
     """Replaces the team. Members selected here leave their previous team (one team per person)."""

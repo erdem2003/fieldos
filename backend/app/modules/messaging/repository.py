@@ -29,6 +29,7 @@ def _msg(d: dict) -> Message:
         at=d["at"],
         event=d.get("event") or {},
         client_id=d.get("clientId"),
+        photo_id=d.get("photoId"),
     )
 
 
@@ -79,7 +80,9 @@ class FirestoreMessagingRepository:
             seq = int(d.get("seq", 0)) + 1
             person = message.sender_uid is not None
             user_seq = int(d.get("userSeq", 0)) + (1 if person else 0)
-            msg = Message(seq, message.sender_uid, message.text, message.at, message.event)
+            msg = Message(
+                seq, message.sender_uid, message.text, message.at, message.event, photo_id=message.photo_id
+            )
             tx.set(
                 ref.collection("messages").document(f"{seq:08d}"),
                 {
@@ -89,6 +92,7 @@ class FirestoreMessagingRepository:
                     "clientId": message.client_id,
                     "at": msg.at,
                     "event": msg.event or None,
+                    "photoId": msg.photo_id,
                 },
             )
             tx.set(
@@ -98,7 +102,7 @@ class FirestoreMessagingRepository:
                     "refId": ref_id,
                     "seq": seq,
                     "userSeq": user_seq,
-                    "lastText": msg.text,
+                    "lastText": msg.text or ("📷" if msg.photo_id else ""),
                     "lastSenderUid": msg.sender_uid,
                     "lastSystem": not person,
                     "lastAt": msg.at,

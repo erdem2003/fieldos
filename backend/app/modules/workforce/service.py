@@ -132,6 +132,7 @@ class WorkforceRepository(Protocol):
     def update_member(self, org_id: str, member: MemberView, at: datetime) -> None: ...
     def teams(self, org_id: str) -> list[Team]: ...
     def save_teams(self, teams: list[Team], create: Team | None = None) -> None: ...
+    def delete_team(self, org_id: str, team_id: str) -> None: ...
     def active_work(self, org_id: str) -> list[ActiveWork]: ...
     def assignee_work(
         self, org_id: str, uid: str, since: datetime | None, limit: int
@@ -218,6 +219,9 @@ class FirestoreWorkforceRepository:
             else:
                 batch.set(ref, doc)
         batch.commit()
+
+    def delete_team(self, org_id: str, team_id: str) -> None:
+        self._org(org_id).collection("teams").document(team_id).delete()
 
     def active_work(self, org_id: str) -> list[ActiveWork]:
         from google.cloud.firestore_v1.base_query import FieldFilter
@@ -313,6 +317,8 @@ class WorkforceService:
         self, repo: WorkforceRepository, now: Callable[[], datetime] = lambda: datetime.now(UTC)
     ) -> None:
         self.repo = repo
+        # (org id, team id) callbacks after a team is deleted (vehicles drop the team).
+        self.team_deleted: list[Callable[[str, str], None]] = []
         self.now = now
 
     # --- access -------------------------------------------------------------------------------
@@ -435,6 +441,23 @@ class WorkforceService:
         for t in teams:
             t.active_work_orders = load.get(t.id, 0)
         return sorted(teams, key=lambda t: (t.active_work_orders, t.name.lower()))
+
+    def delete_team(self, principal: Principal, team_id: str) -> None:
+        """Figma: Web · Ekip detayı · Ekibi sil. Only a team without open work; its members become
+        team-less, its vehicles lose the team (team_deleted listeners) and its chat is no longer listed.
+        Closed work keeps the team id, so history and reports still show it."""
+        org_id = self._admin(principal)
+        team = next((t for t in self.repo.teams(org_id) if t.id == team_id), None)
+        if team is None:
+            raise WorkforceError("not_found", "Team not found")
+        open_work = sum(1 for w in self.repo.active_work(org_id) if w.team_id == team_id)
+        if open_work:
+            raise WorkforceError(
+                "conflict", f"The team has {open_work} open work orders; reassign them first"
+            )
+        self.repo.delete_team(org_id, team_id)
+        for listener in self.team_deleted:
+            listener(org_id, team_id)
 
     def create_team(self, principal: Principal, **fields) -> Team:
         return self._save_team(principal, None, **fields)

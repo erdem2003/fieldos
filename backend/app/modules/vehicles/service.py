@@ -117,6 +117,13 @@ class VehicleService:
         self.team_names = team_names
         self.now = now
 
+    def on_team_deleted(self, org_id: str, team_id: str) -> None:
+        for v in self.repo.list(org_id):
+            if v.team_id == team_id:
+                v.team_id = None
+                v.updated_at = self.now()
+                self.repo.save(v)
+
     def check_dates(self, notify: Callable[[DateAlert], None], today: date | None = None) -> int:
         """Periodic: one notification per date and stage (30 days, 7 days, overdue). Returns alerts sent."""
         today = today or self.now().date()

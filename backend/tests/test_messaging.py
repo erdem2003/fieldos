@@ -124,3 +124,39 @@ def test_resent_message_with_same_client_id_is_stored_once(client, notif_repo, p
         headers=auth("tech-a"),
     )
     assert other.json()["seq"] == 2
+
+
+def test_photo_message_with_caption(client):
+    import io
+
+    from PIL import Image
+
+    team = _team(client, "Kadıköy-2", ["u-tech-a"])
+    conv = f"team-{team['id']}"
+    out = io.BytesIO()
+    Image.new("RGB", (60, 40), (10, 120, 200)).save(out, "PNG")
+    r = client.post(
+        f"/v1/conversations/{conv}/photos",
+        params={"caption": "Pano kapağı açık"},
+        content=out.getvalue(),
+        headers={**auth("tech-a"), "Content-Type": "image/png"},
+    )
+    assert r.status_code == 201, r.text
+    msg = r.json()
+    assert msg["photo_id"] and msg["text"] == "Pano kapağı açık"
+    photo = client.get(f"/v1/conversations/{conv}/photos/{msg['photo_id']}", headers=auth("ops-a"))
+    assert photo.status_code == 200 and photo.content[:2] == b"\xff\xd8"
+    # Only people of the conversation; text-only body rules still hold.
+    assert client.get(
+        f"/v1/conversations/{conv}/photos/{msg['photo_id']}", headers=auth("tech-a2")
+    ).status_code in (403, 404)
+    assert (
+        client.post(
+            f"/v1/conversations/{conv}/photos",
+            content=b"x",
+            headers={**auth("tech-a"), "Content-Type": "text/plain"},
+        ).status_code
+        == 415
+    )
+    thread = client.get(f"/v1/conversations/{conv}/messages", headers=auth("ops-a")).json()
+    assert thread["messages"][-1]["photo_id"] == msg["photo_id"]

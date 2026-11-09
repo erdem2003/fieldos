@@ -16,6 +16,7 @@ from app.modules.messaging.service import MessagingService, NotificationPeople
 from app.modules.notifications.service import NotificationService
 from app.modules.organizations.service import OrganizationService
 from app.modules.platform.service import PlatformService, SuspensionCache
+from app.modules.reports.schedule import MemoryScheduleRepository, ReportScheduleService
 from app.modules.reports.service import ReportService
 from app.modules.settings.service import OrgSettingsCache, SettingsService
 from app.modules.vehicles.service import VehicleService
@@ -185,6 +186,13 @@ def ai_usage():
 
 
 @pytest.fixture
+def mailer():
+    from app.core.mail import MemoryMailer
+
+    return MemoryMailer()
+
+
+@pytest.fixture
 def billing():
     return BillingService(InMemoryBillingRepository(), FakeGateway(), ttl_seconds=0)
 
@@ -192,6 +200,7 @@ def billing():
 @pytest.fixture
 def app(
     billing,
+    mailer,
     repo,
     claims,
     wo_repo,
@@ -248,6 +257,13 @@ def app(
             msg_repo, wf_repo, wo_repo, NotificationPeople(wf_repo, notifications), broker=broker
         ),
         billing_service=billing,
+        schedule_service=ReportScheduleService(
+            MemoryScheduleRepository(),
+            reports,
+            mailer,
+            time_zone=wf_repo.time_zone,
+            org_name=lambda o: "Boğaziçi",
+        ),
         broker=broker,
     )
 
