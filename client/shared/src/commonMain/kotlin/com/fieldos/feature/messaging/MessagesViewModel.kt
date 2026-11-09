@@ -141,6 +141,26 @@ class MessagesViewModel(
         }
     }
 
+    /** Sends a photo; the current draft becomes its caption. */
+    fun sendPhoto(bytes: ByteArray, mimeType: String) {
+        val id = state.value.selectedId ?: return
+        if (state.value.sending) return
+        val caption = state.value.draft.trim()
+        state.update { it.copy(sending = true, error = null) }
+        viewModelScope.launch {
+            runCatching { api.sendPhoto(id, bytes, mimeType, caption, newClientId()) }
+                .onSuccess {
+                    state.update { it.copy(sending = false, draft = "") }
+                    loadThread(keepOlder = true)
+                    refresh(silent = true)
+                }
+                .onFailure { e ->
+                    if (e is CancellationException) throw e
+                    state.update { it.copy(sending = false, error = e.messageRes()) }
+                }
+        }
+    }
+
     fun loadOlder() {
         val id = state.value.selectedId ?: return
         val first = state.value.thread?.messages?.firstOrNull()?.seq ?: return

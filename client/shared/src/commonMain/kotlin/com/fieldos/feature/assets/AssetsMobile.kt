@@ -1,6 +1,7 @@
 package com.fieldos.feature.assets
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,6 +100,17 @@ fun MobileAssetScreen(viewModel: AssetDetailViewModel, onBack: () -> Unit) {
                 Kv(stringResource(Res.string.asset_field_model), a.model ?: "—")
                 Kv(stringResource(Res.string.asset_field_next), listOfNotNull(a.nextMaintenanceAt?.display(), maintenanceHint(a)?.first).joinToString(" · ").ifEmpty { "—" })
                 Kv(stringResource(Res.string.asset_field_warranty), a.warrantyUntil?.display() ?: "—")
+            }
+            val photos = state.files.filter { it.isPhoto }
+            val pickPhoto = com.fieldos.core.settings.rememberImagePicker { img -> viewModel.addFile(img.bytes, img.mimeType, "") }
+            MobileCard(Res.string.asset_files_photos) {
+                if (photos.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
+                    photos.forEach { f -> com.fieldos.feature.inspections.PhotoTile(com.fieldos.core.assets.assetFilePath(a.id, f.id), 96.dp) }
+                }
+                if (pickPhoto != null) FosButton(
+                    stringResource(if (state.uploading) Res.string.asset_files_uploading else Res.string.asset_files_add_photo), pickPhoto,
+                    Modifier.fillMaxWidth(), style = FosButtonStyle.Secondary, size = FosButtonSize.Small, icon = FosIcons.Camera, enabled = !state.uploading,
+                )
             }
             val open = detail.workOrders.filter { !it.status.isTerminal }
             if (open.isNotEmpty()) MobileCard(Res.string.asset_open_work) { open.forEach { WorkLine("${it.number} · ${it.title}", it.status.label()) } }

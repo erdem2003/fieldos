@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 
-enum class SettingsSection { Profile, Organization, Checklists, Users, Appearance, Billing }
+enum class SettingsSection { Profile, Organization, Checklists, Users, Appearance, EmailReports, Billing }
 
 data class SettingsState(
     val section: SettingsSection = SettingsSection.Profile,

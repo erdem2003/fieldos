@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -181,7 +182,10 @@ fun TeamDetailScreen(viewModel: TeamDetailViewModel, onBack: () -> Unit, onOpenW
                 }
                 Text(team.name, style = FosTheme.typography.h1, color = c.textPrimary)
             }
-            if (state.canManage) FosButton(stringResource(Res.string.wf_edit), { viewModel.edit(true) }, style = FosButtonStyle.Secondary, size = FosButtonSize.Small, icon = FosIcons.Settings)
+            if (state.canManage) Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
+                FosButton(stringResource(Res.string.wf_delete_team), { viewModel.askDelete(true) }, style = FosButtonStyle.Ghost, size = FosButtonSize.Small)
+                FosButton(stringResource(Res.string.wf_edit), { viewModel.edit(true) }, style = FosButtonStyle.Secondary, size = FosButtonSize.Small, icon = FosIcons.Settings)
+            }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s24), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s16)) {
@@ -255,6 +259,8 @@ fun TeamDetailScreen(viewModel: TeamDetailViewModel, onBack: () -> Unit, onOpenW
             }
         }
     }
+    LaunchedEffect(state.deleted) { if (state.deleted) onBack() }
+    if (state.deleting) DeleteTeamDialog(team, state.members.size, state.active.size, state.busy, state.error, { viewModel.askDelete(false) }, viewModel::delete)
     if (state.editing) {
         TeamEditorDialog(team, state.allMembers, null, state.skills, state.busy, state.error, { viewModel.edit(false) }) { input -> viewModel.saveTeam(team, input) }
     }
@@ -373,5 +379,19 @@ fun SkillsDialog(skills: List<String>, teams: List<Team>, members: List<Workforc
                 }
             }
         }
+    }
+}
+
+/** Figma: Web · Ekip detayı · Ekibi sil — not possible while the team has open work. */
+@Composable
+private fun DeleteTeamDialog(team: Team, members: Int, openWork: Int, busy: Boolean, error: org.jetbrains.compose.resources.StringResource?, onDismiss: () -> Unit, onDelete: () -> Unit) {
+    val c = FosTheme.colors
+    WorkforceDialog(stringResource(Res.string.wf_delete_team_title, team.name), onDismiss, width = 460.dp, footer = {
+        FosButton(stringResource(Res.string.wf_delete_team_cancel), onDismiss, style = FosButtonStyle.Secondary)
+        FosButton(stringResource(Res.string.wf_delete_team), onDelete, style = FosButtonStyle.Danger, enabled = !busy && openWork == 0)
+    }) {
+        Text(stringResource(Res.string.wf_delete_team_body, members), style = FosTheme.typography.body, color = c.textSecondary)
+        if (openWork > 0) FosBanner(stringResource(Res.string.wf_delete_team_blocked, openWork), FosBannerTone.Error)
+        error?.let { FosBanner(stringResource(it), FosBannerTone.Error) }
     }
 }

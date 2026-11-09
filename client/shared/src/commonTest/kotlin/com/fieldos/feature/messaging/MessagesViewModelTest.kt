@@ -39,6 +39,12 @@ private class FakeMessagingApi : MessagingApi {
         val msgs = messages[id].orEmpty().filter { before == null || it.seq < before }
         return ChatThread(conv, msgs, listOf(ReadMarker("u-ops", conv.seq)), mapOf("u-ops" to "Selin Kaya"))
     }
+    override suspend fun sendPhoto(id: String, bytes: ByteArray, mimeType: String, caption: String, clientId: String?): ChatMessage {
+        sent += id to "[photo] $caption"
+        val m = ChatMessage((messages[id]?.size ?: 0) + 1, "u-me", caption, "2026-10-06T09:06:00Z", photoId = "p1")
+        messages.getOrPut(id) { mutableListOf() } += m
+        return m
+    }
     override suspend fun send(id: String, text: String, clientId: String?): ChatMessage {
         sent += id to text
         val m = ChatMessage((messages[id]?.size ?: 0) + 1, "u-me", text, "2026-10-06T09:05:00Z")

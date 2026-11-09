@@ -82,6 +82,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     SettingsSection.Checklists -> com.fieldos.feature.inspections.ChecklistTemplatesSection(org.koin.compose.viewmodel.koinViewModel())
                     SettingsSection.Users -> UsersSection(state, viewModel)
                     SettingsSection.Appearance -> AppearanceSection(state, viewModel)
+                    SettingsSection.EmailReports -> com.fieldos.feature.reports.EmailReportsSection(org.koin.compose.viewmodel.koinViewModel())
                     SettingsSection.Billing -> com.fieldos.feature.billing.BillingSection(org.koin.compose.viewmodel.koinViewModel())
                 }
             }
@@ -95,6 +96,7 @@ private fun SettingsSection.title(): StringResource = when (this) {
     SettingsSection.Checklists -> Res.string.tpl_title_short
     SettingsSection.Users -> Res.string.set_users
     SettingsSection.Appearance -> Res.string.set_appearance
+    SettingsSection.EmailReports -> Res.string.ers_title
     SettingsSection.Billing -> Res.string.bill_title
 }
 
@@ -105,6 +107,7 @@ private fun sectionHint(s: SettingsSection, state: SettingsState): String = when
     SettingsSection.Checklists -> stringResource(Res.string.tpl_section_hint)
     SettingsSection.Users -> stringResource(Res.string.set_users_hint, state.users?.users?.size ?: 0, state.users?.invites?.size ?: 0)
     SettingsSection.Appearance -> "${languageLabel(state.language)} · ${stringResource(state.theme.label())}"
+    SettingsSection.EmailReports -> stringResource(Res.string.ers_hint)
     SettingsSection.Billing -> stringResource(Res.string.bill_hint)
 }
 

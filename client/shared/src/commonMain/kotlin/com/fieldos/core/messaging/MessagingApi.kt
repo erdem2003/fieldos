@@ -8,6 +8,8 @@ import io.ktor.client.request.parameter
 import io.ktor.client.request.setBody
 import io.ktor.client.request.url
 import io.ktor.http.HttpMethod
+import io.ktor.http.contentType
+import io.ktor.http.ContentType
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlin.time.ExperimentalTime
@@ -61,6 +63,8 @@ data class ChatMessage(
     @SerialName("at") val atIso: String,
     /** System lines: type (created | assigned | status), status, number, workOrderId, teamId. */
     val event: Map<String, String> = emptyMap(),
+    /** Photo message (Figma: Mobile · Ekip sohbeti · Fotoğraf); [text] is then the caption. */
+    @SerialName("photo_id") val photoId: String? = null,
 ) {
     val at: Instant get() = Instant.parse(atIso)
     val isSystem: Boolean get() = senderUid == null
@@ -79,12 +83,15 @@ data class ChatThread(
     val photos: Map<String, Long> = emptyMap(),
 )
 
+fun messagePhotoPath(conversationId: String, photoId: String) = "v1/conversations/$conversationId/photos/$photoId"
+
 interface MessagingApi {
     suspend fun conversations(): List<Conversation>
     suspend fun thread(id: String, before: Int? = null): ChatThread
     /** [clientId] makes a resend after a timeout safe: the server stores the message once. */
     suspend fun send(id: String, text: String, clientId: String? = null): ChatMessage
     suspend fun markRead(id: String)
+    suspend fun sendPhoto(id: String, bytes: ByteArray, mimeType: String, caption: String, clientId: String? = null): ChatMessage
 }
 
 class HttpMessagingApi(private val api: ApiClient) : MessagingApi {
@@ -97,6 +104,14 @@ class HttpMessagingApi(private val api: ApiClient) : MessagingApi {
 
     override suspend fun send(id: String, text: String, clientId: String?): ChatMessage =
         api.send { method = HttpMethod.Post; url("v1/conversations/$id/messages"); setBody(SendBody(text, clientId)) }.body()
+
+    override suspend fun sendPhoto(id: String, bytes: ByteArray, mimeType: String, caption: String, clientId: String?): ChatMessage =
+        api.send {
+            method = HttpMethod.Post; url("v1/conversations/$id/photos")
+            if (caption.isNotBlank()) parameter("caption", caption)
+            clientId?.let { parameter("client_id", it) }
+            contentType(ContentType.parse(mimeType)); setBody(bytes)
+        }.body()
 
     override suspend fun markRead(id: String) {
         api.send { method = HttpMethod.Post; url("v1/conversations/$id/read") }

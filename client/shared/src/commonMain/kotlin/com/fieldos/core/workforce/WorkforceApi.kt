@@ -124,6 +124,8 @@ interface WorkforceApi {
     suspend fun teams(): List<Team>
     suspend fun createTeam(input: TeamInput): Team
     suspend fun updateTeam(id: String, input: TeamInput): Team
+    /** 409 while the team has open work orders. */
+    suspend fun deleteTeam(id: String)
     suspend fun skills(): List<String>
     suspend fun setSkills(skills: List<String>): List<String>
     suspend fun invites(organizationId: String): List<PendingInvite>
@@ -145,6 +147,10 @@ class HttpWorkforceApi(private val api: ApiClient) : WorkforceApi {
 
     override suspend fun updateTeam(id: String, input: TeamInput): Team =
         api.send { method = HttpMethod.Put; url("v1/teams/$id"); setBody(input) }.body()
+
+    override suspend fun deleteTeam(id: String) {
+        api.send { method = HttpMethod.Delete; url("v1/teams/$id") }
+    }
 
     override suspend fun skills(): List<String> = api.send { url("v1/skills") }.body()
 

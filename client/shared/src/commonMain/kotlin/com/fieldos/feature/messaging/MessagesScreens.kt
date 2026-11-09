@@ -103,7 +103,7 @@ fun MessagesScreen(viewModel: MessagesViewModel, onOpenWorkOrder: (String) -> Un
                 if (thread == null) Box(Modifier.weight(1f).fillMaxWidth().background(c.bgCanvas)) { FosSkeletonList(rows = 3, modifier = Modifier.padding(FosTheme.space.s24)) }
                 else MessageList(thread, state.me, state.hasOlder, viewModel::loadOlder, Modifier.weight(1f).fillMaxWidth())
                 FosDivider()
-                Composer(state.draft, stringResource(Res.string.msg_placeholder, conv.title), state.sending, viewModel::updateDraft, viewModel::send)
+                Composer(state.draft, stringResource(Res.string.msg_placeholder, conv.title), state.sending, viewModel::updateDraft, viewModel::send, onAttach = com.fieldos.core.settings.rememberImagePicker { viewModel.sendPhoto(it.bytes, it.mimeType) })
             }
         }
         if (conv != null) {
@@ -283,7 +283,7 @@ fun ChatScreen(viewModel: MessagesViewModel, onBack: () -> Unit, onOpenWorkOrder
         if (thread == null) Box(Modifier.weight(1f).fillMaxWidth()) { FosSkeletonList(rows = 3, modifier = Modifier.padding(FosTheme.space.s16)) }
         else MessageList(thread, state.me, state.hasOlder, viewModel::loadOlder, Modifier.weight(1f).fillMaxWidth(), compact = true)
         FosDivider()
-        Composer(state.draft, stringResource(Res.string.msg_placeholder_short), state.sending, viewModel::updateDraft, viewModel::send, compact = true)
+        Composer(state.draft, stringResource(Res.string.msg_placeholder_short), state.sending, viewModel::updateDraft, viewModel::send, compact = true, onAttach = com.fieldos.core.settings.rememberImagePicker { viewModel.sendPhoto(it.bytes, it.mimeType) })
     }
 }
 

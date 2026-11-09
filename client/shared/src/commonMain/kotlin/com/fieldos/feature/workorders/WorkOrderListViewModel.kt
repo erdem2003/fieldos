@@ -52,6 +52,8 @@ class WorkOrderListViewModel(
     private val api: WorkOrdersApi,
     private val directory: WorkforceDirectory,
     private val changes: WorkOrderChanges,
+    /** "Tüm iş emri sonuçları" from the top bar search. */
+    private val searchRequest: com.fieldos.feature.search.WorkOrderSearchRequest? = null,
 ) : ViewModel() {
 
     private val state = MutableStateFlow(WorkOrderListState())
@@ -68,6 +70,11 @@ class WorkOrderListViewModel(
             state.update { it.copy(teamNames = names) }
         }
         viewModelScope.launch { changes.flow.collect { refresh() } }
+        searchRequest?.let { r ->
+            viewModelScope.launch {
+                r.query.collect { q -> if (q != null) { r.query.value = null; state.update { it.copy(view = WorkOrderView.All) }; search(q) } }
+            }
+        }
     }
 
     fun selectView(view: WorkOrderView) {

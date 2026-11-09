@@ -174,6 +174,8 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Client: Settings → Abonelik for company admins (usage bars, plan cards, Stripe Checkout and billing portal in a new tab, polls until the webhook lands); 402 answers show "plan limit" / "trial ended" messages everywhere
 - Local setup: put `FIELDOS_STRIPE_SECRET_KEY=sk_test_...` in `backend/.env`, run `stripe listen --forward-to localhost:8077/v1/billing/webhook` and put the printed `whsec_...` in `FIELDOS_STRIPE_WEBHOOK_SECRET`
 
+- Top bar search (web): work orders on the server, equipment / teams / people filtered in the browser; ↑↓ Enter Esc
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational (photos are added when completing a job). No drafts
@@ -182,10 +184,10 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Notifications: push verified on a phone (Android 14) after the app asks for the notification permission; notifications are written in the language the phone registered with (Turkish / English); the notification icon is the FieldOS "F"; tapping an Android notification opens its job or chat; SLA check runs in-process (Cloud Run with min instances 0 needs Cloud Scheduler instead); iOS push not implemented
 - Map: iOS shows a notice instead of a map; wizard has no pin-on-map for addresses the geocoder cannot find; iOS location sharing not implemented
 - Dashboard: no org switcher / user card in the sidebar; KPI deltas vs. yesterday and daily targets not shown (no history yet)
-- Workforce: team deletion not offered. Dashboard team cards call the leader (or the first member with a phone number) and open the team chat
-- Reports: computed on request (fine for MVP volumes; cap 5000 work orders per query); no scheduled e-mail reports
-- Assets: no asset photos/documents; iOS has manual code entry only (no scanner); asset location is not on the map
-- Messages: text only (photos come with Storage); the web sidebar shows the unread count; supervisors only get message pushes in chats they took part in
+- Workforce: a team without open work can be deleted (its vehicles lose the team, its chat leaves the list). Dashboard team cards call the leader (or the first member with a phone number) and open the team chat
+- Reports: computed on request (cap 5000 work orders per query); weekly / monthly e-mail reports over SMTP (FIELDOS_SMTP_*) with a CSV attachment
+- Assets: photos (also from the phone after scanning) and PDF documents, stored in Firestore in 900 KB chunks (core/blobs.py); iOS has manual code entry only (no scanner); asset location is not on the map
+- Messages: text and photos (with caption); the web sidebar shows the unread count; supervisors only get message pushes in chats they took part in
 - Times are shown in the organization's current UTC offset (Settings → time zone; offset rather than zone because the web build has no time-zone database)
 - Team leaders see and manage their own teams' work plus work without a team (list, detail, dashboard, approvals, reports, map); the team and people directories stay visible to everyone
 - Vehicles: technicians see their team's vehicle on the mobile Today tab (Figma: Mobil · Araç ve AI); date alerts are sent to admins, operations managers and the team leader 30 and 7 days ahead and once overdue (checked every 6 hours; preference "Araç tarihleri")

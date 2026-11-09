@@ -2,6 +2,7 @@ package com.fieldos.di
 
 import com.fieldos.core.config.ClientConfig
 import com.fieldos.core.network.ApiClient
+import com.fieldos.core.session.Role
 import com.fieldos.core.session.SessionManager
 import com.fieldos.feature.auth.AuthFlowViewModel
 import com.fieldos.feature.auth.AuthScreen
@@ -70,7 +71,9 @@ val coreModule = module {
     single<WorkOrdersApi> { HttpWorkOrdersApi(get()) }
     single { WorkforceDirectory(get()) }
     single { WorkOrderChanges() }
-    viewModel { WorkOrderListViewModel(get(), get(), get()) }
+    single { com.fieldos.feature.search.WorkOrderSearchRequest() }
+    viewModel { WorkOrderListViewModel(get(), get(), get(), get()) }
+    viewModel { com.fieldos.feature.search.GlobalSearchViewModel(get(), get(), get()) }
     viewModel { (id: String) -> WorkOrderDetailViewModel(id, get(), get(), get(), get(), get(), get(), get()) }
     viewModel { (id: String) -> com.fieldos.feature.inspections.CompletionViewModel(id, get(), get(), get()) }
     viewModel { com.fieldos.feature.inspections.ChecklistTemplatesViewModel(get()) }
@@ -102,6 +105,8 @@ val coreModule = module {
     single<AssetsApi> { HttpAssetsApi(get()) }
     single<com.fieldos.core.platform.PlatformApi> { com.fieldos.core.platform.HttpPlatformApi(get()) }
     single<com.fieldos.core.billing.BillingApi> { com.fieldos.core.billing.HttpBillingApi(get()) }
+    single<com.fieldos.feature.reports.ReportScheduleApi> { com.fieldos.feature.reports.HttpReportScheduleApi(get()) }
+    viewModel { com.fieldos.feature.reports.EmailReportsViewModel(get()) }
     viewModel { com.fieldos.feature.billing.BillingViewModel(get()) }
     viewModel { com.fieldos.feature.platform.PlatformViewModel(get()) }
     single<com.fieldos.core.customers.CustomerApi> { com.fieldos.core.customers.HttpCustomerApi(get()) }
@@ -121,7 +126,10 @@ val coreModule = module {
     viewModel { AssetsViewModel(get(), get()) }
     viewModel { com.fieldos.feature.assistant.AssistantViewModel(get()) }
     viewModel { com.fieldos.feature.vehicles.VehiclesViewModel(get(), get()) }
-    viewModel { (idOrCode: String, byCode: Boolean) -> AssetDetailViewModel(idOrCode, byCode, get(), get()) }
+    viewModel { (idOrCode: String, byCode: Boolean) ->
+        val role = (get<SessionManager>().session.value as? SessionState.Ready)?.me?.role
+        AssetDetailViewModel(idOrCode, byCode, get(), get(), canManage = role == Role.CompanyAdmin || role == Role.OperationsManager)
+    }
     viewModel { MessagesViewModel(get(), get<LiveUpdates>().messageHints, get(), me = { (get<SessionManager>().session.value as? SessionState.Ready)?.me?.uid }) }
     viewModel { TeamsViewModel(get(), get(), get(), get()) }
     viewModel { (id: String) -> TeamDetailViewModel(id, get(), get(), get(), get()) }

@@ -110,11 +110,28 @@ Who is notified: assignees on assignment; company admins / operations managers /
 
 Plan limits answer 402 `plan_limit` (invites without customers, new assets) or 429 `limit` (AI questions). After a 14-day trial without a paid plan every write except `/v1/billing`, `/v1/me/*` and `/v1/notifications/*` answers 402 `read_only`.
 
+### Asset photos and documents
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/assets/{id}/files` | whoever may see assets | `[{id, name, kind (photo / pdf), size, uploaded_by_name, uploaded_at}]`, newest first |
+| POST | `/v1/assets/{id}/files?name=` | photos: whoever may see assets; PDF: admin, operations manager | Raw `image/jpeg`, `image/png` (stored as JPEG) or `application/pdf` (≤ 10 MB); at most 30 files per asset |
+| GET | `/v1/assets/{id}/files/{file_id}` | whoever may see assets | The file (photos inline, PDFs as attachment) |
+| DELETE | `/v1/assets/{id}/files/{file_id}` | admin, operations manager | |
+
+### Scheduled e-mail reports
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET / PUT | `/v1/report-schedule` | admin, operations manager | `{weekly, monthly, recipients (≤ 10), sections: summary / teams / overdue / assets / csv}`; GET adds `last_sent_at, last_sent_count, configured` (false without SMTP) |
+| POST | `/v1/report-schedule/sample` | admin, operations manager | Sends the last 7 days now; 503 without SMTP, 502 when the SMTP server refuses |
+
+Weekly reports go out on Monday after 08:00, monthly ones on the 1st after 08:00 (organization time), once each.
+
 ### Messages
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/v1/conversations` | admin, operations manager, team leader, technician | The caller's chats, most recent first: one per team (`team-{teamId}`, always listed) and one per work order (`wo-{workOrderId}`). Admins / operations managers see every team chat plus the 50 most recently active job chats; others see their teams' chats and their own / their team's open work. Each has `title`, `participants`, `unread` (people's messages only), `last_*`, and the `work_order` summary for job chats |
 | GET | `/v1/conversations/{id}/messages?before=&limit=50` | as above (404 if not theirs) | Messages oldest first (`sender_uid` null = system line with `event` {type: created / assigned / status, status, number}), `reads` [{uid, seq}] for receipts, `names` (uid → display name) |
+| POST | `/v1/conversations/{id}/photos?caption=` | as below | Raw `image/jpeg` / `image/png` (≤ 8 MB, stored as JPEG); returns the message with `photo_id`. `GET /v1/conversations/{id}/photos/{photo_id}` serves it |
 | POST | `/v1/conversations/{id}/messages` | as above | `{text}` (1–2000 chars). Pushes to participants (and supervisors who took part) with `messages` enabled; SSE `message` |
 | POST | `/v1/conversations/{id}/read` | as above | Moves the caller's read marker to the newest message |
 

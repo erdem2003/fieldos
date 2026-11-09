@@ -174,7 +174,19 @@ private fun WebShell(compactSidebar: Boolean) {
             val notifications = koinViewModel<NotificationsViewModel>()
             val ntf by notifications.uiState.collectAsStateWithLifecycle()
             var panelOpen by remember { mutableStateOf(false) }
-            Topbar(onNewWorkOrder = { wizardOpen = true }) { NotificationBell(ntf.unread) { panelOpen = !panelOpen } }
+            val searchRequest = koinInject<com.fieldos.feature.search.WorkOrderSearchRequest>()
+            Topbar(
+                onNewWorkOrder = { wizardOpen = true },
+                onSearchHit = { hit ->
+                    when (hit) {
+                        is com.fieldos.feature.search.SearchHit.Job -> nav.navigate("workorders/${hit.workOrder.id}")
+                        is com.fieldos.feature.search.SearchHit.Equipment -> nav.navigate("assets/${hit.asset.id}")
+                        is com.fieldos.feature.search.SearchHit.TeamHit -> nav.navigate("teams/${hit.team.id}")
+                        is com.fieldos.feature.search.SearchHit.Person -> nav.navigate("employees/${hit.member.uid}")
+                    }
+                },
+                onAllWorkOrders = { q -> searchRequest.query.value = q; nav.navigateSingleTop(WebDestination.WorkOrders.name) },
+            ) { NotificationBell(ntf.unread) { panelOpen = !panelOpen } }
             if (panelOpen) NotificationPanel(ntf, notifications, { panelOpen = false }) { id -> nav.navigate("workorders/$id") }
             NavHost(nav, startDestination = start.name, modifier = Modifier.weight(1f)) {
                 WebDestination.entries.forEach { dest ->
@@ -326,15 +338,17 @@ private fun SidebarUser(onClick: () -> Unit) {
 }
 
 @Composable
-private fun Topbar(onNewWorkOrder: () -> Unit, bell: @Composable () -> Unit) {
-    var query by remember { mutableStateOf("") }
+private fun Topbar(onNewWorkOrder: () -> Unit, onSearchHit: (com.fieldos.feature.search.SearchHit) -> Unit, onAllWorkOrders: (String) -> Unit, bell: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().background(FosTheme.colors.bgSurface)) {
         Row(
             Modifier.fillMaxWidth().height(64.dp).padding(horizontal = FosTheme.space.s32),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FosSearchField(query, { query = it }, stringResource(Res.string.search_placeholder), Modifier.widthIn(max = 380.dp).weight(1f, fill = false))
+            com.fieldos.feature.search.GlobalSearch(
+                koinViewModel(), stringResource(Res.string.search_placeholder), Modifier.widthIn(max = 380.dp).weight(1f, fill = false),
+                onOpen = onSearchHit, onAllWorkOrders = onAllWorkOrders,
+            )
             Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
                 bell()
                 FosButton(stringResource(Res.string.action_new_work_order), onClick = onNewWorkOrder, icon = FosIcons.Plus, size = FosButtonSize.Small)

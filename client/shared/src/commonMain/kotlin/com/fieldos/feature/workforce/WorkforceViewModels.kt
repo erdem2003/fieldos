@@ -24,6 +24,7 @@ import com.fieldos.core.workorders.WorkOrdersApi
 import com.fieldos.feature.workorders.WorkOrderChanges
 import com.fieldos.feature.workorders.messageRes
 import fieldos.shared.generated.resources.Res
+import fieldos.shared.generated.resources.wf_delete_team_open
 import fieldos.shared.generated.resources.wf_team_not_found
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -178,6 +179,9 @@ data class TeamDetailState(
     val busy: Boolean = false,
     val error: StringResource? = null,
     val editing: Boolean = false,
+    val deleting: Boolean = false,
+    /** Set once the team is gone; the screen goes back to the list. */
+    val deleted: Boolean = false,
 ) {
     val leader: WorkforceMember? get() = members.firstOrNull { it.uid == team?.leaderUid }
 }
@@ -226,6 +230,21 @@ class TeamDetailViewModel(
     }
 
     fun edit(open: Boolean) = state.update { it.copy(editing = open, error = null) }
+
+    fun askDelete(open: Boolean) = state.update { it.copy(deleting = open, error = null) }
+
+    fun delete() {
+        if (state.value.busy) return
+        state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            runCatching { workforce.deleteTeam(id) }
+                .onSuccess { changes.notifyChanged(); state.update { it.copy(busy = false, deleting = false, deleted = true) } }
+                .onFailure { e ->
+                    val res = if (e is com.fieldos.core.network.ApiException.Conflict) Res.string.wf_delete_team_open else e.messageRes()
+                    state.update { it.copy(busy = false, error = res) }
+                }
+        }
+    }
 
     override fun setBusy(busy: Boolean, error: StringResource?, closeEditor: Boolean) =
         state.update { it.copy(busy = busy, error = error, editing = if (closeEditor) false else it.editing) }

@@ -11,6 +11,8 @@ import com.fieldos.core.assets.MaintenanceState
 import com.fieldos.core.workorders.WorkOrder
 import com.fieldos.feature.workorders.WorkOrderChanges
 import com.fieldos.feature.workorders.messageRes
+import fieldos.shared.generated.resources.Res
+import fieldos.shared.generated.resources.asset_files_invalid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,6 +132,11 @@ data class AssetDetailState(
     /** Last work order opened from this screen (maintenance or fault), for the confirmation. */
     val opened: WorkOrder? = null,
     val reporting: Boolean = false,
+    /** Figma: Fotoğraf ve belgeler. */
+    val files: List<com.fieldos.core.assets.AssetFile> = emptyList(),
+    val uploading: Boolean = false,
+    /** Documents and deleting are for managers (the server checks the same). */
+    val canManage: Boolean = false,
 )
 
 /** Web detail by id, or mobile scan result by code. */
@@ -138,8 +145,9 @@ class AssetDetailViewModel(
     private val byCode: Boolean,
     private val api: AssetsApi,
     private val changes: WorkOrderChanges,
+    canManage: Boolean = false,
 ) : ViewModel() {
-    private val state = MutableStateFlow(AssetDetailState())
+    private val state = MutableStateFlow(AssetDetailState(canManage = canManage))
     val uiState: StateFlow<AssetDetailState> = state.asStateFlow()
 
     init {
@@ -151,7 +159,10 @@ class AssetDetailViewModel(
         if (!silent) state.update { it.copy(loading = true, error = null) }
         viewModelScope.launch {
             runCatching { state.value.detail?.asset?.id?.let { api.get(it) } ?: if (byCode) api.byCode(idOrCode) else api.get(idOrCode) }
-                .onSuccess { d -> state.update { it.copy(detail = d, loading = false, error = null) } }
+                .onSuccess { d ->
+                    state.update { it.copy(detail = d, loading = false, error = null) }
+                    runCatching { api.files(d.asset.id) }.onSuccess { f -> state.update { it.copy(files = f) } }
+                }
                 .onFailure { e -> if (e is CancellationException) throw e; state.update { it.copy(loading = false, error = if (silent) it.error else e.messageRes()) } }
         }
     }
@@ -161,6 +172,40 @@ class AssetDetailViewModel(
     fun showReport(open: Boolean) = state.update { it.copy(reporting = open, error = null) }
 
     fun reportFault(description: String, urgent: Boolean) = act { api.reportFault(it, description.trim(), urgent) }
+
+    fun addFile(bytes: ByteArray, mimeType: String, name: String) {
+        val id = state.value.detail?.asset?.id ?: return
+        if (state.value.uploading) return
+        state.update { it.copy(uploading = true, error = null) }
+        viewModelScope.launch {
+            runCatching { api.addFile(id, bytes, mimeType, name) }
+                .onSuccess { f -> state.update { it.copy(uploading = false, files = listOf(f) + it.files) } }
+                .onFailure { e ->
+                    if (e is CancellationException) throw e
+                    val res = if (e is com.fieldos.core.network.ApiException.Server && e.status == 422) Res.string.asset_files_invalid else e.messageRes()
+                    state.update { it.copy(uploading = false, error = res) }
+                }
+        }
+    }
+
+    fun deleteFile(fileId: String) {
+        val id = state.value.detail?.asset?.id ?: return
+        viewModelScope.launch {
+            runCatching { api.deleteFile(id, fileId) }
+                .onSuccess { state.update { it.copy(files = it.files.filterNot { f -> f.id == fileId }) } }
+                .onFailure { e -> if (e is CancellationException) throw e; state.update { it.copy(error = e.messageRes()) } }
+        }
+    }
+
+    /** Documents are downloaded with the session token, then saved by the browser. */
+    fun download(file: com.fieldos.core.assets.AssetFile) {
+        val id = state.value.detail?.asset?.id ?: return
+        viewModelScope.launch {
+            runCatching { api.fileBytes(id, file.id) }
+                .onSuccess { bytes -> com.fieldos.core.files.downloadBytes(file.name, bytes, if (file.isPhoto) "image/jpeg" else "application/pdf") }
+                .onFailure { e -> if (e is CancellationException) throw e; state.update { it.copy(error = e.messageRes()) } }
+        }
+    }
 
     fun clearOpened() = state.update { it.copy(opened = null) }
 

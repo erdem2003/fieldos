@@ -322,6 +322,7 @@ fun AssetDetailScreen(viewModel: AssetDetailViewModel, list: AssetsViewModel, on
                         }
                     }
                 }
+                AssetFilesCard(a.id, state, viewModel)
                 Section(Res.string.asset_history, count = detail.workOrders.size) {
                     if (detail.workOrders.isEmpty()) Text(stringResource(Res.string.asset_no_history), style = FosTheme.typography.bodySmall, color = c.textTertiary)
                     detail.workOrders.forEach { wo ->
@@ -411,4 +412,48 @@ fun FaultForm(asset: Asset, busy: Boolean, onDismiss: () -> Unit, onSend: (Strin
             FosButton(stringResource(Res.string.asset_fault_send), { tried = true; if (text.isNotBlank()) onSend(text, urgent) }, Modifier.weight(1f), enabled = !busy)
         }
     }
+}
+
+/** Figma: Web · Ekipman detayı · Fotoğraf ve belgeler. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, kotlin.time.ExperimentalTime::class)
+@Composable
+private fun AssetFilesCard(assetId: String, state: AssetDetailState, vm: AssetDetailViewModel) {
+    val c = FosTheme.colors
+    val types = if (state.canManage) listOf("image/jpeg", "image/png", "application/pdf") else listOf("image/jpeg", "image/png")
+    val pick = com.fieldos.core.files.rememberFilePicker(types) { f -> vm.addFile(f.bytes, f.mimeType, f.name) }
+    val photos = state.files.filter { it.isPhoto }
+    val docs = state.files.filterNot { it.isPhoto }
+    FosCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(horizontal = FosTheme.space.s20, vertical = FosTheme.space.s16), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text((stringResource(Res.string.asset_files_title) + " · ${state.files.size}").uppercase(), Modifier.weight(1f), style = FosTheme.typography.overline, color = c.textTertiary)
+                if (pick != null) FosButton(stringResource(if (state.uploading) Res.string.asset_files_uploading else Res.string.asset_files_add), pick, style = FosButtonStyle.Secondary, size = FosButtonSize.Small, enabled = !state.uploading)
+            }
+            if (state.files.isEmpty()) Text(stringResource(Res.string.asset_files_empty), style = FosTheme.typography.bodySmall, color = c.textTertiary)
+            if (photos.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s12)) {
+                photos.forEach { f ->
+                    Column(verticalArrangement = Arrangement.spacedBy(FosTheme.space.s4)) {
+                        com.fieldos.feature.inspections.PhotoTile(com.fieldos.core.assets.assetFilePath(assetId, f.id), 140.dp, Modifier.clickable { vm.download(f) })
+                        if (state.canManage) Text(stringResource(Res.string.wf_remove), Modifier.clickable { vm.deleteFile(f.id) }, style = FosTheme.typography.caption, color = c.textDanger)
+                    }
+                }
+            }
+            docs.forEach { f ->
+                Row(Modifier.fillMaxWidth().padding(vertical = FosTheme.space.s4), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
+                    com.fieldos.designsystem.icon.FosIcon(FosIcons.Doc, c.iconBrand, size = 20.dp)
+                    Column(Modifier.weight(1f).clickable(role = Role.Button) { vm.download(f) }, verticalArrangement = Arrangement.spacedBy(FosTheme.space.s2)) {
+                        Text(f.name, style = FosTheme.typography.bodyStrong, color = c.textPrimary)
+                        Text(listOf("PDF", sizeLabel(f.size), f.uploadedAt.ddMMhhmm(), f.uploadedByName).filter { it.isNotBlank() }.joinToString(" · "), style = FosTheme.typography.caption, color = c.textTertiary)
+                    }
+                    if (state.canManage) Text(stringResource(Res.string.wf_remove), Modifier.clickable { vm.deleteFile(f.id) }, style = FosTheme.typography.bodySmall, color = c.textDanger)
+                }
+            }
+            Text(stringResource(if (state.canManage) Res.string.asset_files_hint else Res.string.asset_files_hint_photo), style = FosTheme.typography.caption, color = c.textTertiary)
+        }
+    }
+}
+
+internal fun sizeLabel(bytes: Long): String = when {
+    bytes >= 1_000_000 -> "${bytes / 100_000 / 10.0} MB".replace('.', ',')
+    else -> "${(bytes / 1000).coerceAtLeast(1)} KB"
 }

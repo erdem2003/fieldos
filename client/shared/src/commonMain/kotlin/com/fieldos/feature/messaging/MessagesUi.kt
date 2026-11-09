@@ -132,8 +132,8 @@ fun MessageList(thread: ChatThread, me: String?, hasOlder: Boolean, onOlder: () 
                 if (i == 0 || messages[i - 1].at.toLocalDateTime(DisplayTimeZone).date != day) Chip(dayLabel(day))
                 when {
                     m.isSystem -> Chip(systemText(m), time = m.at.hhmm())
-                    m.senderUid == me -> OwnBubble(m, if (m.seq == lastOwn) receipt(thread, m, me, compact) else null)
-                    else -> OtherBubble(m, thread.names[m.senderUid], thread.photos[m.senderUid])
+                    m.senderUid == me -> OwnBubble(m, thread.conversation.id, if (m.seq == lastOwn) receipt(thread, m, me, compact) else null)
+                    else -> OtherBubble(m, thread.conversation.id, thread.names[m.senderUid], thread.photos[m.senderUid])
                 }
             }
         }
@@ -157,10 +157,11 @@ private fun Chip(text: String, time: String? = null) {
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun OwnBubble(m: ChatMessage, receipt: String?) {
+private fun OwnBubble(m: ChatMessage, conversationId: String, receipt: String?) {
     val c = FosTheme.colors
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(FosTheme.space.s4)) {
-        Text(
+        m.photoId?.let { PhotoBubble(conversationId, it) }
+        if (m.text.isNotBlank()) Text(
             m.text,
             Modifier.widthIn(max = 460.dp).background(c.bgBrand, RoundedCornerShape(FosTheme.radius.lg)).padding(horizontal = FosTheme.space.s16, vertical = FosTheme.space.s12),
             style = FosTheme.typography.body, color = c.textOnBrand,
@@ -171,13 +172,14 @@ private fun OwnBubble(m: ChatMessage, receipt: String?) {
 
 @OptIn(ExperimentalTime::class)
 @Composable
-private fun OtherBubble(m: ChatMessage, name: String?, photo: Long?) {
+private fun OtherBubble(m: ChatMessage, conversationId: String, name: String?, photo: Long?) {
     val c = FosTheme.colors
     Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.Bottom) {
         com.fieldos.core.settings.MemberAvatar(m.senderUid.orEmpty(), name ?: "?", photo, size = FosAvatarSize.Small)
         Column(verticalArrangement = Arrangement.spacedBy(FosTheme.space.s4)) {
             Text(name ?: stringResource(Res.string.someone), style = FosTheme.typography.caption, color = c.textSecondary)
-            Text(
+            m.photoId?.let { PhotoBubble(conversationId, it) }
+            if (m.text.isNotBlank()) Text(
                 m.text,
                 Modifier.widthIn(max = 460.dp).background(c.bgSurface, RoundedCornerShape(FosTheme.radius.lg))
                     .border(1.dp, c.borderDefault, RoundedCornerShape(FosTheme.radius.lg)).padding(horizontal = FosTheme.space.s16, vertical = FosTheme.space.s12),
@@ -186,6 +188,12 @@ private fun OtherBubble(m: ChatMessage, name: String?, photo: Long?) {
             Text(m.at.hhmm(), style = FosTheme.typography.monoSmall, color = c.textTertiary)
         }
     }
+}
+
+/** A photo message (Figma: Mobile · Ekip sohbeti · Fotoğraf). */
+@Composable
+private fun PhotoBubble(conversationId: String, photoId: String) {
+    com.fieldos.feature.inspections.PhotoTile(com.fieldos.core.messaging.messagePhotoPath(conversationId, photoId), 220.dp)
 }
 
 /** “2 kişi okudu” (web) / “Okundu” (mobile): others whose read marker reached the message. */
@@ -234,7 +242,12 @@ private fun shortTime(at: Instant): String {
 
 /** Message box + send button. Enter sends on web; Shift+Enter adds a line. */
 @Composable
-fun Composer(draft: String, placeholder: String, sending: Boolean, onChange: (String) -> Unit, onSend: () -> Unit, modifier: Modifier = Modifier, compact: Boolean = false) {
+fun Composer(
+    draft: String, placeholder: String, sending: Boolean, onChange: (String) -> Unit, onSend: () -> Unit,
+    modifier: Modifier = Modifier, compact: Boolean = false,
+    /** Photo picker; null hides the camera button (no picker on this platform). */
+    onAttach: (() -> Unit)? = null,
+) {
     val c = FosTheme.colors
     val shape = RoundedCornerShape(if (compact) 22.dp else FosTheme.radius.md)
     Row(
@@ -242,6 +255,7 @@ fun Composer(draft: String, placeholder: String, sending: Boolean, onChange: (St
         horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (onAttach != null) FosIconButton(FosIcons.Camera, stringResource(Res.string.msg_attach_photo), onAttach, style = FosButtonStyle.Secondary, enabled = !sending)
         BasicTextField(
             value = draft,
             onValueChange = { if (it.length <= 2000) onChange(it) },

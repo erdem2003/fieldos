@@ -244,7 +244,7 @@ private fun WorkOrderChat(workOrderId: String) {
             if (thread == null) Box(Modifier.weight(1f).fillMaxWidth()) { FosSkeletonList(rows = 3, modifier = Modifier.padding(FosTheme.space.s16)) }
             else com.fieldos.feature.messaging.MessageList(thread, state.me, state.hasOlder, vm::loadOlder, Modifier.weight(1f).fillMaxWidth())
             FosDivider()
-            com.fieldos.feature.messaging.Composer(state.draft, stringResource(Res.string.msg_placeholder_short), state.sending, vm::updateDraft, vm::send)
+            com.fieldos.feature.messaging.Composer(state.draft, stringResource(Res.string.msg_placeholder_short), state.sending, vm::updateDraft, vm::send, onAttach = com.fieldos.core.settings.rememberImagePicker { vm.sendPhoto(it.bytes, it.mimeType) })
         }
     }
 }
