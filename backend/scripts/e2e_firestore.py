@@ -468,7 +468,7 @@ def main() -> int:
             str([n["type"] for n in notes[cust]]),
         )
 
-        # 10. Reports by e-mail, team deletion, platform owner -------------------------------------------------
+        # 10. Reports by e-mail, team deletion, platform owner
         print("10. E-posta raporu, ekip silme, süper admin")
         s = c.put(
             "/v1/report-schedule",
