@@ -27,3 +27,6 @@ Thumbs.db
 
 # Demo seed sign-in details (scripts/seed_demo.py)
 backend/.demo-credentials.json
+
+# Local Auth emulator test accounts
+backend/.e2e-emulator-accounts.json

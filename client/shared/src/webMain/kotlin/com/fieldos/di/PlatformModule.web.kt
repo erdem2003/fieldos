@@ -33,5 +33,5 @@ actual fun platformModule(): Module = module {
     single<com.fieldos.core.settings.KeyValueStore> { com.fieldos.core.settings.LocalStorageStore() }
     single<com.fieldos.core.notifications.PushTokens> { com.fieldos.core.notifications.NoPushTokens }
     single { HttpClient(Js) }
-    single<AuthService> { FirebaseRestAuthService(ClientConfig.FIREBASE_WEB_API_KEY, BrowserAuthSessionStore(), get(), get()) }
+    single<AuthService> { FirebaseRestAuthService(ClientConfig.FIREBASE_WEB_API_KEY, BrowserAuthSessionStore(), get(), get(), emulator = ClientConfig.AUTH_EMULATOR.ifBlank { null }) }
 }

@@ -1126,4 +1126,5 @@
     <string name="ers_invalid">Ayarlar kaydedilemedi: alıcıları kontrol edin (rapor açıksa en az bir alıcı gerekir).</string>
     <string name="ers_not_sent">E-posta gönderilemedi. Sunucunun SMTP ayarlarını kontrol edin.</string>
     <string name="ers_not_configured">E-posta gönderimi henüz ayarlanmadı (FIELDOS_SMTP_HOST boş). Ayarları kaydedebilirsiniz; raporlar SMTP eklenince gönderilmeye başlar.</string>
+    <string name="auth_invited_by_only">Davet eden: %1$s</string>
 </resources>

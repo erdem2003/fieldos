@@ -133,6 +133,8 @@ val generateClientConfig by tasks.registering {
             |    const val FIREBASE_ANDROID_APP_ID = "${v("firebase.android.appId")}"
             |    const val FIREBASE_SENDER_ID = "${v("firebase.senderId")}"
             |    const val API_BASE_URL = "${v("api.baseUrl")}"
+            |    /** host:port of the Firebase Auth emulator for local tests; empty = real Firebase Auth. */
+            |    const val AUTH_EMULATOR = "${v("firebase.authEmulator")}"
             |}
             |""".trimMargin(),
         )

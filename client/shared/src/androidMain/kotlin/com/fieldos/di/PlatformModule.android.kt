@@ -29,7 +29,14 @@ actual fun platformModule(): Module = module {
                 .build(),
         )
     }
-    single<AuthService> { FirebaseAndroidAuthService(FirebaseAuth.getInstance(get<FirebaseApp>())) }
+    single<AuthService> {
+        val auth = FirebaseAuth.getInstance(get<FirebaseApp>())
+        // Local tests: the Auth emulator (reach the PC with `adb reverse tcp:9099 tcp:9099`).
+        ClientConfig.AUTH_EMULATOR.takeIf { it.isNotBlank() }?.let { hp ->
+            auth.useEmulator(hp.substringBefore(':'), hp.substringAfter(':').toInt())
+        }
+        FirebaseAndroidAuthService(auth)
+    }
     // Slow mobile networks: OkHttp's 10 s read timeout cut off writes the server still completed.
     single {
         HttpClient(OkHttp) {

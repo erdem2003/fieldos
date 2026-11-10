@@ -1120,4 +1120,5 @@
     <string name="ers_invalid">Could not save: check the recipients (a report that is on needs at least one).</string>
     <string name="ers_not_sent">The e-mail could not be sent. Check the server's SMTP settings.</string>
     <string name="ers_not_configured">E-mail sending is not set up yet (FIELDOS_SMTP_HOST is empty). You can save the settings; reports start once SMTP is added.</string>
+    <string name="auth_invited_by_only">Invited by %1$s</string>
 </resources>

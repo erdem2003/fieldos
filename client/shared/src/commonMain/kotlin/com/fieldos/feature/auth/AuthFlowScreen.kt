@@ -185,7 +185,7 @@ private fun ColumnScope.JoinInvite(state: AuthUiState, vm: AuthFlowViewModel) {
                 FosAvatar(invite.organizationName.initials(), size = FosAvatarSize.Large)
                 Column {
                     Text(invite.organizationName, style = FosTheme.typography.bodyStrong, color = FosTheme.colors.textPrimary)
-                    Text(stringResource(Res.string.auth_invited_by, invite.teamName ?: "—", invite.invitedBy), style = FosTheme.typography.caption, color = FosTheme.colors.textSecondary)
+                    Text(invite.teamName?.let { stringResource(Res.string.auth_invited_by, it, invite.invitedBy) } ?: stringResource(Res.string.auth_invited_by_only, invite.invitedBy), style = FosTheme.typography.caption, color = FosTheme.colors.textSecondary)
                 }
             }
             FosBadge(stringResource(Res.string.auth_role, stringResource(invite.role.label)), FosBadgeTone.Brand)

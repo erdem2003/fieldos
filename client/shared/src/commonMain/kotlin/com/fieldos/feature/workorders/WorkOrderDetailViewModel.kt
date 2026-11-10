@@ -68,6 +68,8 @@ class WorkOrderDetailViewModel(
 
     init {
         load()
+        // Someone else moved the job (technician accepted, another manager approved): refresh in place.
+        viewModelScope.launch { changes.flow.collect { refreshQuietly() } }
         viewModelScope.launch {
             val configured = assistant?.let { runCatching { it.status().configured }.getOrNull() } == true
             if (configured) state.update { it.copy(ai = it.ai ?: AiSummaryState()) }
@@ -112,6 +114,16 @@ class WorkOrderDetailViewModel(
                     val res = if (e is ApiException.Server && e.status == 429) Res.string.wo_ai_limit else e.messageRes()
                     state.update { it.copy(ai = AiSummaryState(error = res)) }
                 }
+        }
+    }
+
+    private fun refreshQuietly() {
+        if (state.value.busy) return
+        viewModelScope.launch {
+            runCatching { api.get(id) to api.history(id) }
+                .onSuccess { (wo, history) -> state.update { it.copy(workOrder = wo, history = history) } }
+            val report = inspections?.let { runCatching { it.checklist(id).report }.getOrNull() }
+            if (report?.submittedAtIso != null) state.update { it.copy(report = report) }
         }
     }
 

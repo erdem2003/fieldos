@@ -136,6 +136,14 @@ fun AppShell() {
         com.fieldos.feature.customers.CustomerShell()
         return
     }
+    // Technicians work from the field app (Bugün, Görevler, Tara, Harita, Profil); on a wide browser it
+    // stays a phone-width column instead of the supervisors' web shell, whose pages they may not use.
+    if ((session as? com.fieldos.core.session.SessionState.Ready)?.me?.role == com.fieldos.core.session.Role.FieldTechnician) {
+        Box(Modifier.fillMaxSize().background(FosTheme.colors.bgCanvas), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = 480.dp).fillMaxHeight()) { MobileShell() }
+        }
+        return
+    }
     BoxWithConstraints(Modifier.fillMaxSize().background(FosTheme.colors.bgCanvas)) {
         when (val layout = shellLayoutFor(maxWidth)) {
             ShellLayout.Compact -> MobileShell()

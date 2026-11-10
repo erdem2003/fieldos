@@ -6,3 +6,5 @@ firebase.android.apiKey=
 firebase.android.appId=
 api.baseUrl=http://127.0.0.1:8077
 firebase.senderId=<project number, FCM>
+# Local multi-account tests only: host:port of the Firebase Auth emulator (leave empty otherwise).
+firebase.authEmulator=

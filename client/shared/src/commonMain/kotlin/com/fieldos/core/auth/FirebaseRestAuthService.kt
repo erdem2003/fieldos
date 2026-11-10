@@ -32,7 +32,12 @@ class FirebaseRestAuthService(
     private val store: AuthSessionStore,
     httpClient: HttpClient,
     private val nowMs: () -> Long,
+    /** host:port of the Firebase Auth emulator (local tests); null = Google's endpoints. */
+    emulator: String? = null,
 ) : AuthService {
+
+    private val identity = emulator?.let { "http://$it/identitytoolkit.googleapis.com/v1" } ?: IDENTITY
+    private val secureToken = emulator?.let { "http://$it/securetoken.googleapis.com/v1" } ?: SECURE_TOKEN
 
     private val http = httpClient.config {
         install(ContentNegotiation) { json(AuthJson) }
@@ -50,7 +55,7 @@ class FirebaseRestAuthService(
 
     override suspend fun sendPasswordReset(email: String) {
         val response = call {
-            http.post("$IDENTITY/accounts:sendOobCode?key=$apiKey") {
+            http.post("$identity/accounts:sendOobCode?key=$apiKey") {
                 contentType(ContentType.Application.Json)
                 setBody(OobRequest(requestType = "PASSWORD_RESET", email = email))
             }
@@ -63,7 +68,7 @@ class FirebaseRestAuthService(
         if (!forceRefresh && session.expiresAtEpochMs - nowMs() > REFRESH_MARGIN_MS) return@withLock session.idToken
         val response = call {
             http.submitForm(
-                url = "$SECURE_TOKEN/token?key=$apiKey",
+                url = "$secureToken/token?key=$apiKey",
                 formParameters = parameters {
                     append("grant_type", "refresh_token")
                     append("refresh_token", session.refreshToken)
@@ -93,7 +98,7 @@ class FirebaseRestAuthService(
 
     private suspend fun authenticate(endpoint: String, email: String, password: String): AuthUser {
         val response = call {
-            http.post("$IDENTITY/$endpoint?key=$apiKey") {
+            http.post("$identity/$endpoint?key=$apiKey") {
                 contentType(ContentType.Application.Json)
                 setBody(CredentialsRequest(email.trim(), password))
             }
