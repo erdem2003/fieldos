@@ -36,3 +36,10 @@ def test_search_respects_who_may_see(client):
 
 def test_query_words_drop_single_letters():
     assert query_words("a WO-21 Moda") == ["moda", "wo", "21"]
+
+
+def test_firestore_repository_implements_search():
+    # The in-memory fake shares filter_search; this guards the Firestore query path itself.
+    from app.modules.workorders.repository import FirestoreWorkOrderRepository
+
+    assert callable(getattr(FirestoreWorkOrderRepository, "_search", None))

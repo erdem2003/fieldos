@@ -56,20 +56,6 @@ class WorkOrderRepository(Protocol):
     def create(self, wo: WorkOrder, event: WorkOrderEvent) -> None: ...
     def get(self, org_id: str, wo_id: str) -> WorkOrder | None: ...
     def list(self, org_id: str, query: WorkOrderQuery) -> tuple[list[WorkOrder], str | None]: ...
-    def _search(self, org_id: str, q: WorkOrderQuery, typed: list[str]) -> list[WorkOrder]:
-        """Narrow by the most selective word (single-field query, no composite index), then apply the
-        other words and filters in memory."""
-        from google.cloud.firestore_v1.base_query import FieldFilter
-
-        docs = (
-            self._col(org_id)
-            .where(filter=FieldFilter("searchTokens", "array_contains", typed[0]))
-            .limit(MAX_RESULTS_SCANNED)
-            .stream()
-        )
-        found = [_from_doc(d.id, d.to_dict()) for d in docs]
-        return filter_search(found, q, typed)
-
     def update(self, wo: WorkOrder, expected_version: int, event: WorkOrderEvent) -> None: ...
     def events(self, org_id: str, wo_id: str) -> list[WorkOrderEvent]: ...
     def member_ids(self, org_id: str, uids: list[str]) -> set[str]: ...
@@ -208,6 +194,20 @@ class FirestoreWorkOrderRepository:
         docs = list(query.stream())
         items = [_from_doc(d.id, d.to_dict()) for d in docs[: q.limit]]
         return items, (items[-1].id if len(docs) > q.limit else None)
+
+    def _search(self, org_id: str, q: WorkOrderQuery, typed: list[str]) -> list[WorkOrder]:
+        """Narrow by the most selective word (single-field query, no composite index), then apply the
+        other words and filters in memory."""
+        from google.cloud.firestore_v1.base_query import FieldFilter
+
+        docs = (
+            self._col(org_id)
+            .where(filter=FieldFilter("searchTokens", "array_contains", typed[0]))
+            .limit(MAX_RESULTS_SCANNED)
+            .stream()
+        )
+        found = [_from_doc(d.id, d.to_dict()) for d in docs]
+        return filter_search(found, q, typed)
 
     def update(self, wo: WorkOrder, expected_version: int, event: WorkOrderEvent) -> None:
         from google.cloud import firestore
