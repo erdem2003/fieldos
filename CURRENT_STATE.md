@@ -176,6 +176,8 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 
 - Top bar search (web): work orders on the server, equipment / teams / people filtered in the browser; ↑↓ Enter Esc
 
+- Multi-user end-to-end check against the real Firestore: `PYTHONPATH=. uv run python scripts/e2e_firestore.py` (7 people in parallel on a throwaway company that is deleted afterwards; test-only token verifier, no Firebase Auth accounts)
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational (photos are added when completing a job). No drafts
