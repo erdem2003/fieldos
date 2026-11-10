@@ -110,7 +110,7 @@ val coreModule = module {
     viewModel { com.fieldos.feature.billing.BillingViewModel(get()) }
     viewModel { com.fieldos.feature.platform.PlatformViewModel(get()) }
     single<com.fieldos.core.customers.CustomerApi> { com.fieldos.core.customers.HttpCustomerApi(get()) }
-    single { com.fieldos.feature.customers.CustomerChanges() }
+    single { com.fieldos.feature.customers.CustomerChanges(get()) }
     viewModel { com.fieldos.feature.customers.CustomerRequestsViewModel(get(), get()) }
     viewModel { com.fieldos.feature.customers.NewRequestViewModel(get(), get()) }
     viewModel { (id: String) -> com.fieldos.feature.customers.RequestDetailViewModel(id, get(), get()) }

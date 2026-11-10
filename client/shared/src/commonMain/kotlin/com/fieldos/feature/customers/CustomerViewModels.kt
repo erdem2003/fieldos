@@ -9,7 +9,6 @@ import com.fieldos.feature.workorders.messageRes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -17,9 +16,11 @@ import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 
 /** A request was created or rated; lists reload. */
-class CustomerChanges {
+class CustomerChanges(workOrders: com.fieldos.feature.workorders.WorkOrderChanges? = null) {
     private val events = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val flow: SharedFlow<Unit> get() = events
+    /** Own changes plus the live stream's work order hints (a team was assigned, is on the way...). */
+    val flow: kotlinx.coroutines.flow.Flow<Unit> =
+        if (workOrders == null) events else kotlinx.coroutines.flow.merge(events, workOrders.flow)
     fun notifyChanged() { events.tryEmit(Unit) }
 }
 
@@ -110,7 +111,11 @@ class RequestDetailViewModel(private val id: String, private val api: CustomerAp
     private val state = MutableStateFlow(RequestDetailState())
     val uiState: StateFlow<RequestDetailState> = state.asStateFlow()
 
-    init { load() }
+    init {
+        load()
+        // A team was assigned, is on the way...: the live stream's hints reach this screen too.
+        viewModelScope.launch { changes.flow.collect { load() } }
+    }
 
     fun load() {
         viewModelScope.launch {
