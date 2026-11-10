@@ -17,7 +17,6 @@
     <string name="nav_ai_assistant">AI Assistant</string>
     <string name="nav_reports">Reports</string>
     <string name="nav_settings">Settings</string>
-    <string name="nav_components">Components</string>
 
     <string name="tab_today">Today</string>
     <string name="tab_tasks">Tasks</string>
@@ -26,10 +25,7 @@
     <string name="tab_profile">Profile</string>
 
     <string name="action_new_work_order">New work order</string>
-    <string name="action_call">Call</string>
-    <string name="action_message">Message</string>
     <string name="action_retry">Try again</string>
-    <string name="action_clear_filters">Clear filters</string>
     <string name="notifications">Notifications</string>
     <string name="search_placeholder">Search work orders, assets, people</string>
 
@@ -48,14 +44,7 @@
     <string name="status_cancelled">Cancelled</string>
     <string name="status_rejected">Rejected</string>
     <string name="status_blocked">Blocked</string>
-
-    <string name="state_empty_title">No work orders match these filters</string>
-    <string name="state_empty_body">Clear the filters or create a new work order.</string>
     <string name="state_error_title">Couldn’t load work orders</string>
-    <string name="state_error_body">The server is unreachable. Check your connection and try again.</string>
-    <string name="state_offline_title">You’re offline</string>
-    <string name="state_offline_body">Your changes are saved and will be sent when you’re back online.</string>
-    <string name="screen_coming_soon">This screen will be built after design approval.</string>
 
     <!-- Auth -->
     <string name="auth_brand_headline">Your field operations\nin one place.</string>
@@ -174,7 +163,6 @@
     <string name="wo_target">Due</string>
     <string name="wo_assignment">Assignment</string>
     <string name="wo_team">Team</string>
-    <string name="wo_people">People</string>
     <string name="wo_location">Location</string>
     <string name="wo_category_source">%1$s · Source: %2$s</string>
     <string name="source_operations">Operations</string>
@@ -235,7 +223,6 @@
     <string name="wiz_created_unassigned">Added to the unassigned view. SLA: %1$s.</string>
     <string name="wiz_open">Open work order</string>
     <string name="wiz_another">New work order</string>
-    <string name="wiz_none">—</string>
     <string name="tasks_title">My tasks</string>
     <string name="tasks_active">Active %1$d</string>
     <string name="tasks_in_progress">IN PROGRESS</string>
@@ -261,13 +248,9 @@
     <string name="block_safety">Safety risk</string>
     <string name="block_other">Other reason</string>
     <string name="reject_title">Why are you rejecting the task?</string>
-    <string name="reject_body">The task goes back to your manager for reassignment.</string>
-    <string name="note_optional">Note (optional)</string>
-    <string name="note_required">Details</string>
     <string name="complete_title">Complete work · %1$s</string>
     <string name="complete_note">Work done</string>
     <string name="complete_note_hint">Your manager sees this when reviewing.</string>
-    <string name="complete_later">Checklists and photos arrive with the field inspection module.</string>
     <string name="complete_send">Send for review</string>
     <!-- Workforce -->
     <string name="wf_active">Active</string>
@@ -461,7 +444,6 @@
     <string name="map_live">Live</string>
     <string name="map_unavailable_title">Map not available on this device yet</string>
     <string name="map_unavailable_body">The operations map is in the web panel. A mobile map comes with the technician map.</string>
-    <string name="loc_sharing">Sharing location · shift %1$s</string>
     <string name="loc_sharing_no_shift">Sharing location</string>
     <string name="loc_paused">Location paused · break %1$s</string>
     <string name="loc_pause">Take a break</string>
@@ -479,7 +461,6 @@
     <string name="loc_perm_hint">Android asks next: choosing “While using the app” is enough.</string>
     <string name="loc_perm_allow">Continue and allow</string>
     <string name="loc_perm_later">Not now</string>
-    <string name="loc_perm_denied">Location permission was not granted. You can enable it in Settings; you can still work without it.</string>
     <string name="loc_notification_title">Sharing location</string>
     <string name="loc_notification_body">Stops automatically when your active job ends or your shift is over.</string>
     <!-- Notifications -->

@@ -55,8 +55,6 @@ import com.fieldos.designsystem.component.FosSearchField
 import com.fieldos.designsystem.component.FosTab
 import com.fieldos.designsystem.icon.FosIcons
 import com.fieldos.designsystem.theme.FosTheme
-import com.fieldos.feature.gallery.ComponentGalleryScreen
-import com.fieldos.feature.placeholder.PlaceholderScreen
 import com.fieldos.core.notifications.OpenRequests
 import com.fieldos.core.notifications.OpenTarget
 import com.fieldos.core.notifications.RequestNotificationPermission
@@ -200,7 +198,6 @@ private fun WebShell(compactSidebar: Boolean) {
                 WebDestination.entries.forEach { dest ->
                     composable(dest.name) {
                         when (dest) {
-                            WebDestination.Components -> ComponentGalleryScreen()
                             WebDestination.WorkOrders -> WorkOrderListScreen(koinViewModel<WorkOrderListViewModel>()) { id -> nav.navigate("workorders/$id") }
                             WebDestination.Dashboard -> DashboardScreen(
                                 koinViewModel<DashboardViewModel>(),
@@ -222,7 +219,6 @@ private fun WebShell(compactSidebar: Boolean) {
                             WebDestination.OperationsMap -> OperationsMapScreen(koinViewModel<OperationsMapViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Teams -> TeamsScreen(koinViewModel<TeamsViewModel>()) { id -> nav.navigate("teams/$id") }
                             WebDestination.Employees -> EmployeesScreen(koinViewModel<EmployeesViewModel>()) { id -> nav.navigate("employees/$id") }
-                            else -> PlaceholderScreen(stringResource(dest.label))
                         }
                     }
                 }
@@ -302,8 +298,7 @@ private fun Sidebar(currentRoute: String?, compact: Boolean, counts: Map<WebDest
             }
         }
         Spacer(Modifier.weight(1f).height(FosTheme.space.s24))
-        // The component gallery is a developer page, not part of the product menu.
-        WebDestination.entries.filter { it.group == null && it != WebDestination.Components }.forEach { dest ->
+        WebDestination.entries.filter { it.group == null }.forEach { dest ->
             FosNavItem(dest.icon, stringResource(dest.label), currentRoute == dest.name, { onNavigate(dest) }, compact = compact)
         }
         if (!compact) SidebarUser { onNavigate(WebDestination.Settings) }
@@ -477,7 +472,6 @@ private fun MobileShell() {
                         onAssistant = { showAssistant = true },
                     )
                 } else MobileProfileScreen(koinViewModel<SettingsViewModel>(), notifications, teamName = null)
-                else -> PlaceholderScreen(stringResource(selected.label))
             }
         }
         // A conversation is full screen (Figma: Mobile · Ekip sohbeti).

@@ -18,7 +18,6 @@
     <string name="nav_ai_assistant">AI Asistan</string>
     <string name="nav_reports">Raporlar</string>
     <string name="nav_settings">Ayarlar</string>
-    <string name="nav_components">Bileşenler</string>
 
     <!-- Mobile navigation -->
     <string name="tab_today">Bugün</string>
@@ -29,10 +28,7 @@
 
     <!-- Common actions -->
     <string name="action_new_work_order">Yeni iş emri</string>
-    <string name="action_call">Ara</string>
-    <string name="action_message">Mesaj</string>
     <string name="action_retry">Tekrar dene</string>
-    <string name="action_clear_filters">Filtreleri temizle</string>
     <string name="notifications">Bildirimler</string>
     <string name="search_placeholder">İş emri, ekipman, çalışan ara</string>
 
@@ -55,13 +51,7 @@
     <string name="status_blocked">Engellendi</string>
 
     <!-- States -->
-    <string name="state_empty_title">Bu filtrede iş emri yok</string>
-    <string name="state_empty_body">Filtreleri temizleyin veya yeni bir iş emri oluşturun.</string>
     <string name="state_error_title">İş emirleri yüklenemedi</string>
-    <string name="state_error_body">Sunucuya ulaşılamadı. Bağlantınızı kontrol edip tekrar deneyin.</string>
-    <string name="state_offline_title">Çevrimdışısınız</string>
-    <string name="state_offline_body">Değişiklikleriniz kaydediliyor ve bağlantı gelince gönderilecek.</string>
-    <string name="screen_coming_soon">Bu ekran tasarım onayından sonra geliştirilecek.</string>
 
     <!-- Auth -->
     <string name="auth_brand_headline">Saha operasyonlarınız\ntek ekranda.</string>
@@ -180,7 +170,6 @@
     <string name="wo_target">Hedef</string>
     <string name="wo_assignment">Atama</string>
     <string name="wo_team">Ekip</string>
-    <string name="wo_people">Kişiler</string>
     <string name="wo_location">Konum</string>
     <string name="wo_category_source">%1$s · Kaynak: %2$s</string>
     <string name="source_operations">Operasyon</string>
@@ -241,7 +230,6 @@
     <string name="wiz_created_unassigned">Atanmamış görünümüne eklendi. SLA: %1$s.</string>
     <string name="wiz_open">İş emrini aç</string>
     <string name="wiz_another">Yeni iş emri</string>
-    <string name="wiz_none">—</string>
     <string name="tasks_title">Görevlerim</string>
     <string name="tasks_active">Aktif %1$d</string>
     <string name="tasks_in_progress">DEVAM EDEN</string>
@@ -267,13 +255,9 @@
     <string name="block_safety">İş güvenliği riski</string>
     <string name="block_other">Başka bir neden</string>
     <string name="reject_title">Görevi neden reddediyorsunuz?</string>
-    <string name="reject_body">Görev yöneticinize geri döner ve yeniden atanır.</string>
-    <string name="note_optional">Not (isteğe bağlı)</string>
-    <string name="note_required">Açıklama</string>
     <string name="complete_title">İşi tamamla · %1$s</string>
     <string name="complete_note">Yapılan işlem</string>
     <string name="complete_note_hint">Yöneticiniz onaylarken görür.</string>
-    <string name="complete_later">Kontrol listesi ve fotoğraf ekleme saha denetimi modülüyle birlikte gelecek.</string>
     <string name="complete_send">Onaya gönder</string>
     <!-- Workforce -->
     <string name="wf_active">Aktif</string>
@@ -467,7 +451,6 @@
     <string name="map_live">Canlı</string>
     <string name="map_unavailable_title">Harita bu cihazda henüz yok</string>
     <string name="map_unavailable_body">Operasyon haritası web panelinde. Mobil harita teknisyen haritasıyla gelecek.</string>
-    <string name="loc_sharing">Konum paylaşılıyor · vardiya %1$s</string>
     <string name="loc_sharing_no_shift">Konum paylaşılıyor</string>
     <string name="loc_paused">Konum duraklatıldı · mola %1$s</string>
     <string name="loc_pause">Mola ver</string>
@@ -485,7 +468,6 @@
     <string name="loc_perm_hint">Sonraki adımda Android izin ister: “Uygulama kullanılırken” seçmen yeterli.</string>
     <string name="loc_perm_allow">Devam et ve izin ver</string>
     <string name="loc_perm_later">Şimdi değil</string>
-    <string name="loc_perm_denied">Konum izni verilmedi. Ayarlardan açabilirsin; işlerini konum olmadan da yürütebilirsin.</string>
     <string name="loc_notification_title">Konum paylaşılıyor</string>
     <string name="loc_notification_body">Aktif işin bitince veya vardiya sonunda otomatik durur.</string>
     <!-- Notifications -->

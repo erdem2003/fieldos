@@ -49,7 +49,6 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
   - `app`: adaptive shell (≥1280 sidebar, 840–1279 icon rail, <840 bottom tabs), navigation-compose 2.10.0-beta01
   - `core/model`: `Priority`, `WorkOrderStatus` state machine (+ tests, passing on Android host, JS, Wasm)
   - i18n: `values/strings.xml` (TR, default) + `values-en`
-  - Component catalog screen (web: sidebar → Bileşenler; mobile: Profil tab) for Figma comparison
 - Visual check: real-time headless Chrome via DevTools protocol at 1440/1024/390 — all three layouts render correctly
 
 ## Library decisions
@@ -74,7 +73,7 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Restrict Firebase API keys in Google Cloud Console (web referrer, Android package + SHA-1)
 
 ## Phase 7 — Work orders (branch `feature/work-orders`)
-- Backend `modules/workorders`: domain (statuses, priorities, transitions, role rules, default SLA), Firestore repository (per-org `WO-NNNN` counter in a transaction, events subcollection, optimistic `version`), service, API (list/create/get/history/assign/transitions). 43 backend tests; real-Firestore E2E `scripts/e2e_work_orders.py` 12/12
+- Backend `modules/workorders`: domain (statuses, priorities, transitions, role rules, default SLA), Firestore repository (per-org `WO-NNNN` counter in a transaction, events subcollection, optimistic `version`), service, API (list/create/get/history/assign/transitions). 43 backend tests; real-Firestore E2E now covered by `scripts/e2e_firestore.py`
 - Firestore composite indexes for work order filters deployed (`firestore.indexes.json`)
 - API returns JSON 500 with request id for unhandled errors
 - Backend `modules/workforce`: members and teams (list sorted by load, create); work order `summary` counts. 49 backend tests
@@ -200,5 +199,7 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Dashboard: "Bakım ve belgeler" card shows overdue / due equipment maintenance and vehicle dates, linked to their pages
 
 ## Next
-1. All planned web pages are built (MapLibre) and dashboard
-3. Figma follow-ups: Nav Item/Tab focused variants, Toggle off border
+1. Deployment: Cloud Run (API) + Firebase Hosting (web), Cloud Scheduler for the SLA / vehicle / report checks
+2. CI (GitHub Actions: backend tests + lint, client tests) and error tracking (Sentry free tier)
+3. Keys when available: Stripe test mode, SMTP, OpenAI
+4. iOS build (needs a Mac)

@@ -25,7 +25,6 @@ enum class WebDestination(val icon: DrawableResource, val label: StringResource,
     Assistant(FosIcons.Sparkle, Res.string.nav_ai_assistant, NavGroup.Intelligence),
     Reports(FosIcons.Chart, Res.string.nav_reports, NavGroup.Intelligence),
     Settings(FosIcons.Settings, Res.string.nav_settings, null),
-    Components(FosIcons.Layers, Res.string.nav_components, null),
 }
 
 /** Mobile (field technician) information architecture. */
