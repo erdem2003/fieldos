@@ -2,6 +2,14 @@
   "projects": {
     "default": "fieldos-saha"
   },
-  "targets": {},
+  "targets": {
+    "fieldos-saha": {
+      "hosting": {
+        "app": [
+          "fieldos-saha"
+        ]
+      }
+    }
+  },
   "etags": {}
 }
