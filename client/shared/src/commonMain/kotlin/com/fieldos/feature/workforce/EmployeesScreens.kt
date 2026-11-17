@@ -191,15 +191,23 @@ private fun InviteDialog(state: EmployeesState, vm: EmployeesViewModel) {
             FosButton(stringResource(Res.string.wf_cancel), { vm.openInvite(false) }, style = FosButtonStyle.Secondary)
             FosButton(stringResource(Res.string.wf_create_invite), {
                 if (!Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(email.trim())) emailError = true
-                else vm.invite(InviteRequest(email.trim(), role, team?.id))
+                else vm.invite(InviteRequest(email.trim(), role, team?.id.takeIf { role != UserRole.Customer }))
             }, icon = FosIcons.Send, enabled = !state.busy)
         },
     ) {
         FosTextField(email, { email = it; emailError = false }, stringResource(Res.string.wf_email), Modifier.fillMaxWidth(), error = if (emailError) stringResource(Res.string.error_invalid_email) else null)
-        Text(stringResource(Res.string.wf_role), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
-        FosSegmentedControl(InvitableRoles, role, { role = it }, { roleLabel(it) })
-        Text(stringResource(Res.string.wf_team_optional), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
-        FilterMenu(Res.string.wf_filter_team, team, state.teams, { it.name }, noneLabel = Res.string.wf_no_team) { team = it }
+        // Customers report faults from their own small app; they have no employee role and no team.
+        Text(stringResource(Res.string.wf_invite_kind), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
+        FosSegmentedControl(listOf(false, true), role == UserRole.Customer, { customer -> role = if (customer) UserRole.Customer else UserRole.FieldTechnician },
+            { customer -> stringResource(if (customer) Res.string.role_customer else Res.string.wf_kind_employee) })
+        if (role != UserRole.Customer) {
+            Text(stringResource(Res.string.wf_role), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
+            FosSegmentedControl(InvitableRoles, role, { role = it }, { roleLabel(it) })
+            Text(stringResource(Res.string.wf_team_optional), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
+            FilterMenu(Res.string.wf_filter_team, team, state.teams, { it.name }, noneLabel = Res.string.wf_no_team) { team = it }
+        } else {
+            Text(stringResource(Res.string.wf_customer_info), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
+        }
         Box(Modifier.fillMaxWidth().background(FosTheme.colors.bgBrandSubtle, RoundedCornerShape(FosTheme.radius.md)).padding(FosTheme.space.s12)) {
             Text(stringResource(Res.string.wf_invite_info), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textPrimary)
         }

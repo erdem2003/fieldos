@@ -351,6 +351,9 @@
     <string name="wf_region_hint">Ekip önerisinde ve haritada kullanılır.</string>
     <string name="wf_remove">Kaldır</string>
     <string name="wf_role">Rol</string>
+    <string name="wf_invite_kind">Kimi davet ediyorsunuz?</string>
+    <string name="wf_kind_employee">Çalışan</string>
+    <string name="wf_customer_info">Müşteri kendi küçük uygulamasından arıza bildirir ve taleplerini takip eder; çalışan sayısına dahil değildir.</string>
     <string name="wf_save">Kaydet</string>
     <string name="wf_sick">Raporlu</string>
     <string name="wf_skill_usage">%1$d ekip · %2$d kişi</string>

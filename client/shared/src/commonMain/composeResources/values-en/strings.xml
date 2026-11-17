@@ -344,6 +344,9 @@
     <string name="wf_region_hint">Used for team suggestions and on the map.</string>
     <string name="wf_remove">Remove</string>
     <string name="wf_role">Role</string>
+    <string name="wf_invite_kind">Who are you inviting?</string>
+    <string name="wf_kind_employee">Employee</string>
+    <string name="wf_customer_info">Customers report faults and follow their requests from their own small app; they do not count as users.</string>
     <string name="wf_save">Save</string>
     <string name="wf_sick">Sick leave</string>
     <string name="wf_skill_usage">%1$d teams · %2$d people</string>

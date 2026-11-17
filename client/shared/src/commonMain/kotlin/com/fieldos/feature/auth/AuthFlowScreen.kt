@@ -180,7 +180,7 @@ private fun ColumnScope.JoinInvite(state: AuthUiState, vm: AuthFlowViewModel) {
         return
     }
     FosCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.background(FosTheme.colors.bgSurfaceSubtle).padding(FosTheme.space.s16), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
+        Column(Modifier.fillMaxWidth().background(FosTheme.colors.bgSurfaceSubtle).padding(FosTheme.space.s16), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
             Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s12), verticalAlignment = Alignment.CenterVertically) {
                 FosAvatar(invite.organizationName.initials(), size = FosAvatarSize.Large)
                 Column {

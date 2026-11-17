@@ -311,7 +311,8 @@ class EmployeesViewModel(
                     if (state.value.canManage && org != null) runCatching { workforce.invites(org) }.getOrDefault(emptyList())
                     else emptyList()
                 }
-                state.update { it.copy(members = members.await(), teams = teams.await(), invites = invites.await(), loading = false) }
+                // Customers are org members too, but not employees.
+                state.update { it.copy(members = members.await().filter { m -> m.role != Role.Customer }, teams = teams.await(), invites = invites.await(), loading = false) }
             }.onFailure { e -> state.update { it.copy(loading = false, error = e.messageRes()) } }
         }
     }
