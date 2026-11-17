@@ -1,0 +1,8 @@
+# Upload only what the image needs to Cloud Build (never credentials, venvs or tests).
+*
+!Dockerfile
+!pyproject.toml
+!uv.lock
+!app/
+!app/**
+**/__pycache__/

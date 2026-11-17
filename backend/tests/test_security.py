@@ -13,6 +13,10 @@ def test_healthz_is_public(client):
     assert r.headers["X-Request-ID"]
 
 
+def test_health_alias_for_cloud_run(client):
+    assert client.get("/health").json() == {"status": "ok"}
+
+
 def test_request_id_is_propagated(client):
     r = client.get("/healthz", headers={"X-Request-ID": "abc123"})
     assert r.headers["X-Request-ID"] == "abc123"

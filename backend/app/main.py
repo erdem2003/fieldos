@@ -449,7 +449,9 @@ def create_app(
         response.headers["X-Request-ID"] = rid
         return response
 
-    @app.get("/healthz", tags=["ops"])
+    # Cloud Run's front end reserves some paths ending in "z" (/healthz never reaches the app there).
+    @app.get("/health", tags=["ops"])
+    @app.get("/healthz", tags=["ops"], include_in_schema=False)
     def healthz() -> dict:
         return {"status": "ok"}
 

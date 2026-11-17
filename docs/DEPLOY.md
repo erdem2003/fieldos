@@ -54,8 +54,11 @@ Build the image in the cloud (uses `backend/Dockerfile`):
 
 ```sh
 IMAGE=europe-west3-docker.pkg.dev/fieldos-saha/fieldos/api:$(git rev-parse --short HEAD)
-gcloud builds submit backend --tag "$IMAGE"
+gcloud builds submit backend --tag "$IMAGE" --region=europe-west3
 ```
+
+`backend/.gcloudignore` uploads only `Dockerfile`, `pyproject.toml`, `uv.lock` and `app/`; check with
+`gcloud meta list-files-for-upload backend` that no credentials file goes along.
 
 Deploy:
 
@@ -63,9 +66,11 @@ Deploy:
 gcloud run deploy fieldos-api --image "$IMAGE" --region europe-west3 \
   --service-account "$SA" --allow-unauthenticated \
   --min-instances 0 --max-instances 1 --cpu 1 --memory 512Mi --timeout 3600 --concurrency 80 \
-  --set-env-vars "FIELDOS_ENVIRONMENT=production,FIELDOS_SLA_CHECK_SECONDS=0,FIELDOS_CORS_ORIGINS=https://fieldos-saha.web.app,FIELDOS_APP_URL=https://fieldos-saha.web.app" \
+  --set-env-vars "^@^FIELDOS_ENVIRONMENT=production@FIELDOS_SLA_CHECK_SECONDS=0@FIELDOS_CORS_ORIGINS=https://fieldos-saha.web.app,https://fieldos-saha.firebaseapp.com@FIELDOS_APP_URL=https://fieldos-saha.web.app" \
   --set-secrets "FIELDOS_CRON_SECRET=fieldos-cron-secret:latest"
 ```
+
+- `^@^` switches the list separator to `@`, because the CORS value itself contains commas.
 
 - `--max-instances 1`: live updates (SSE) use an in-process broker. More instances need `FIELDOS_REDIS_URL`.
 - `--timeout 3600`: SSE streams stay open up to an hour; the client reconnects.
@@ -74,7 +79,11 @@ gcloud run deploy fieldos-api --image "$IMAGE" --region europe-west3 \
   (`FIELDOS_OPENAI_API_KEY`, `FIELDOS_STRIPE_SECRET_KEY`, `FIELDOS_STRIPE_WEBHOOK_SECRET`, `FIELDOS_SMTP_HOST`,
   `FIELDOS_SMTP_PORT`, `FIELDOS_SMTP_USER`, `FIELDOS_SMTP_PASSWORD`, `FIELDOS_SMTP_FROM`).
 
-Check: `curl https://<service-url>/healthz` returns `{"status":"ok"}`.
+Check: `curl https://<service-url>/health` returns `{"status":"ok"}`. Use `/health`, not `/healthz`: Cloud Run's
+front end reserves some paths ending in `z` and answers them itself with a 404. On Windows, `curl` may need
+`--ssl-no-revoke`. A bodyless `POST` needs `-d ''` (the front end requires a Content-Length).
+
+Live service: `https://fieldos-api-567520241418.europe-west3.run.app`.
 
 ## 2. Background checks (Cloud Scheduler)
 
