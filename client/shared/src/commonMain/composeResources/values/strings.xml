@@ -724,7 +724,7 @@
     <string name="set_profile_sub">Ekip arkadaşların seni bu ad ve fotoğrafla görür.</string>
     <string name="set_org">Organizasyon</string>
     <string name="set_org_hint">Şirket, SLA, konum</string>
-    <string name="set_users">Kullanıcılar ve roller</string>
+    <string name="set_users">Kullanıcılar</string>
     <string name="set_users_hint">%1$d kullanıcı · %2$d davet</string>
     <string name="set_appearance">Dil ve görünüm</string>
     <string name="set_lang_device">Cihaz dili</string>
@@ -1125,6 +1125,7 @@
     <string name="rl_perm_count">%1$d yetki</string>
     <string name="rl_people">%1$d kişi</string>
     <string name="rl_view">Görüntüle</string>
+    <string name="rl_close">Kapat</string>
     <string name="rl_edit">Düzenle</string>
     <string name="rl_owner_rule">Şirket sahibi rolü silinemez ve yetkileri kısıtlanamaz; şirkette her zaman en az bir şirket sahibi bulunur. Bir rolde çalışan varken o rol silinemez, önce çalışanlar başka role taşınır.</string>
     <string name="rl_back">← Roller</string>

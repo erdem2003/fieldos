@@ -211,7 +211,7 @@ private fun InviteDialog(state: EmployeesState, vm: EmployeesViewModel) {
             FosBanner(stringResource(if (customer) Res.string.rl_no_customer_role else Res.string.rl_no_roles_yet), FosBannerTone.Info)
         } else if (choices.size > 1) {
             Text(stringResource(Res.string.wf_role), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
-            FilterMenu(Res.string.set_role_value, role, choices, { it.name }, noneLabel = Res.string.role_other) { r -> if (r != null) picked = r.id }
+            FilterMenu(Res.string.set_role_value, role, choices, { it.name }, noneLabel = Res.string.role_other, allowNone = false) { r -> if (r != null) picked = r.id }
         }
         if (!customer) {
             Text(stringResource(Res.string.wf_team_optional), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)

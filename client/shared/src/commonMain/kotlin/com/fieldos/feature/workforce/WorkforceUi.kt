@@ -137,6 +137,8 @@ fun <T> FilterMenu(
     options: List<T>,
     label: @Composable (T) -> String,
     noneLabel: StringResource = Res.string.wo_all,
+    /** false: a required choice (no "all" / "none" entry at the top of the menu). */
+    allowNone: Boolean = true,
     onSelect: (T?) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -146,7 +148,7 @@ fun <T> FilterMenu(
             { open = !open }, style = FosButtonStyle.Secondary, size = FosButtonSize.Small, icon = FosIcons.ChevronDown,
         )
         androidx.compose.material3.DropdownMenu(open, { open = false }, containerColor = FosTheme.colors.bgSurface) {
-            (listOf(null) + options).forEach { o ->
+            ((if (allowNone) listOf(null) else emptyList()) + options).forEach { o ->
                 androidx.compose.material3.DropdownMenuItem(
                     text = { Text(if (o == null) stringResource(noneLabel) else label(o), style = FosTheme.typography.body) },
                     onClick = { onSelect(o); open = false },

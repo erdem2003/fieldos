@@ -234,7 +234,7 @@ private fun RoleEditor(d: RoleDraftState, state: RolesState, vm: RolesViewModel)
             Text(d.name.ifBlank { stringResource(Res.string.rl_new) }, style = FosTheme.typography.h2, color = c.textPrimary)
         }
         if (d.id != null && !readOnly && d.members == 0) FosButton(stringResource(Res.string.rl_delete), vm::delete, style = FosButtonStyle.Danger, size = FosButtonSize.Small, enabled = !state.busy)
-        FosButton(stringResource(Res.string.wf_cancel), vm::close, style = FosButtonStyle.Secondary, size = FosButtonSize.Small)
+        FosButton(stringResource(if (readOnly) Res.string.rl_close else Res.string.wf_cancel), vm::close, style = FosButtonStyle.Secondary, size = FosButtonSize.Small)
         if (!readOnly) FosButton(stringResource(Res.string.wf_save), vm::save, size = FosButtonSize.Small, enabled = !state.busy && d.name.isNotBlank())
     }
     SettingsCard {
@@ -291,7 +291,7 @@ private fun RoleEditor(d: RoleDraftState, state: RolesState, vm: RolesViewModel)
                         if (p.scoped && checked) {
                             val scope = if (readOnly) "all" else d.grants[p.key] ?: "all"
                             if (readOnly) Text(stringResource(scopeLabel(scope)), style = FosTheme.typography.bodySmall, color = c.textSecondary)
-                            else FilterMenu(Res.string.rl_scope_value, scope, Scopes, { stringResource(scopeLabel(it)) }, noneLabel = Res.string.rl_scope_all) { s -> vm.setScope(p.key, s ?: "all") }
+                            else FilterMenu(Res.string.rl_scope_value, scope, Scopes, { stringResource(scopeLabel(it)) }, noneLabel = Res.string.rl_scope_all, allowNone = false) { s -> vm.setScope(p.key, s ?: "all") }
                         }
                     }
                 }
@@ -467,7 +467,7 @@ fun AuditSection(vm: AuditViewModel) {
                 Text(stringResource(Res.string.al_sub), style = FosTheme.typography.bodySmall, color = c.textSecondary)
             }
             FilterMenu(Res.string.al_kind_value, state.kind, AuditKinds, { stringResource(kindLabel(it)) }, noneLabel = Res.string.wo_all) { vm.setKind(it) }
-            FilterMenu(Res.string.al_days_value, state.days, AuditDays, { stringResource(Res.string.al_days, it) }, noneLabel = Res.string.al_days_30) { vm.setDays(it ?: 30) }
+            FilterMenu(Res.string.al_days_value, state.days, AuditDays, { stringResource(Res.string.al_days, it) }, noneLabel = Res.string.al_days_30, allowNone = false) { vm.setDays(it ?: 30) }
             FosButton(stringResource(Res.string.al_csv), vm::downloadCsv, style = FosButtonStyle.Ghost, size = FosButtonSize.Small)
         }
         if (state.loading && state.entries.isEmpty()) FosSkeletonList(rows = 4)

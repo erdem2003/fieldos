@@ -279,7 +279,7 @@ private fun UsersSection(state: SettingsState, vm: SettingsViewModel) {
                 // Same kind only (customers stay customers); only roles this person may hand out.
                 val choices = roles.filter { it.isCustomerRole == (current?.isCustomerRole ?: false) && state.me?.mayGrant(it) == true }
                 if (u.uid == me || !canAssign || (current != null && state.me?.mayGrant(current) != true)) RoleChip(current, u.role.label())
-                else FilterMenu(Res.string.set_role_value, current, choices, { it.name }, noneLabel = Res.string.role_other) { r -> if (r != null && r.id != u.role?.id) vm.setRole(u.uid, Role(r.id)) }
+                else FilterMenu(Res.string.set_role_value, current, choices, { it.name }, noneLabel = Res.string.role_other, allowNone = false) { r -> if (r != null && r.id != u.role?.id) vm.setRole(u.uid, Role(r.id)) }
                 FosBadge(stringResource(if (u.disabled) Res.string.set_disabled else Res.string.set_active), if (u.disabled) FosBadgeTone.Neutral else FosBadgeTone.Success)
                 if (u.uid != me && canFreeze) FosButton(
                     stringResource(if (u.disabled) Res.string.set_enable else Res.string.set_disable),

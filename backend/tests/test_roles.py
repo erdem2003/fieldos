@@ -261,3 +261,15 @@ def test_change_log_records_role_changes(client):
 def test_change_log_needs_the_permission(client):
     assert client.get("/v1/audit", headers=auth("ops-a")).status_code == 403
     assert client.get("/v1/audit?kind=bogus", headers=auth("admin-a")).status_code == 422
+
+
+def test_older_entries_get_the_actor_name(client, audit_repo):
+    from datetime import UTC, datetime
+
+    from app.modules.audit.service import AuditRecord
+
+    audit_repo.add(
+        AuditRecord("x1", "org-a", datetime.now(UTC), "organization.created", "account", "u-admin-a", "")
+    )
+    log = client.get("/v1/audit", headers=auth("admin-a")).json()
+    assert log[0]["actor_name"] == "Selin Kaya"

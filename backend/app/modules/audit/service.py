@@ -178,7 +178,14 @@ class AuditService:
             if len(rows) >= limit or len(page) < MAX_PAGE:
                 break
             cursor = page[-1].at
-        return rows[:limit]
+        rows = rows[:limit]
+        if any(not r.actor_name for r in rows):
+            # Entries written before the change log kept no name: use the person's current name.
+            names = self.names(org_id)
+            for r in rows:
+                if not r.actor_name:
+                    r.actor_name = names.get(r.actor_uid, "")
+        return rows
 
     def csv(self, principal: Principal, **filters) -> bytes:
         rows = self.list(principal, limit=MAX_PAGE, **filters)

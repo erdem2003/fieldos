@@ -717,7 +717,7 @@
     <string name="set_profile_sub">Your teammates see you with this name and photo.</string>
     <string name="set_org">Organization</string>
     <string name="set_org_hint">Company, SLA, location</string>
-    <string name="set_users">Users and roles</string>
+    <string name="set_users">Users</string>
     <string name="set_users_hint">%1$d users · %2$d invites</string>
     <string name="set_appearance">Language and appearance</string>
     <string name="set_lang_device">Device language</string>
@@ -1118,6 +1118,7 @@
     <string name="rl_perm_count">%1$d permissions</string>
     <string name="rl_people">%1$d people</string>
     <string name="rl_view">View</string>
+    <string name="rl_close">Close</string>
     <string name="rl_edit">Edit</string>
     <string name="rl_owner_rule">The Owner role cannot be deleted or restricted, and the company always keeps at least one owner. A role with people in it cannot be deleted; move them to another role first.</string>
     <string name="rl_back">← Roles</string>
