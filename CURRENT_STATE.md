@@ -177,6 +177,18 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 
 - Multi-user end-to-end check against the real Firestore: `PYTHONPATH=. uv run python scripts/e2e_firestore.py` (7 people in parallel on a throwaway company that is deleted afterwards; test-only token verifier, no Firebase Auth accounts)
 
+## Roles and permissions (Phase 1 of the November 2026 extension)
+- Figma page **Roller ve yetkiler** approved (2026-11-17): roles list, role editor (permissions + scopes), role assignment, change log
+- Backend: `app/core/permissions.py` (34 permissions, scopes all / team / own, built-in presets); every module checks permissions, not role names; `modules/roles` (company roles in `organizations/{org}/roles`, ~30 s cache, owner role `company_admin` locked, "Örnek rollerle başla") and `modules/audit` (append-only change log in `auditLogs`, CSV). Historic role ids resolve to presets, so existing users kept working without new claims. Customer portal access comes with `app: customer`
+- Rules: nobody invites into, assigns or builds a role above their own permissions; owner role only by owners; at least one active owner; freezing revokes sessions and logs the reason
+- Clients: sidebar pages and Settings sections follow permissions; Settings > Roles and permissions, Change log; colored role picker; invite dialog uses company roles
+- Verified: 166 backend tests; live Firestore e2e 62/62 (incl. 16 role checks)
+
+## Deployed (2026-11-17)
+- API: Cloud Run `fieldos-api` (europe-west3), https://fieldos-api-567520241418.europe-west3.run.app — see `docs/DEPLOY.md`
+- Web: Firebase Hosting https://fieldos-saha.web.app (noindex)
+- Cloud Scheduler `fieldos-tick` every minute -> `/internal/tick`
+
 ## Known gaps
 - Wizard team ranking uses active load only (no distance; team locations not modeled yet)
 - Wizard attachments step is informational (photos are added when completing a job). No drafts
@@ -199,7 +211,9 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Dashboard: "Bakım ve belgeler" card shows overdue / due equipment maintenance and vehicle dates, linked to their pages
 
 ## Next
-1. Deployment: Cloud Run (API) + Firebase Hosting (web), Cloud Scheduler for the SLA / vehicle / report checks
-2. CI (GitHub Actions: backend tests + lint, client tests) and error tracking (Sentry free tier)
+1. Phase 2: account management and the employee card (direct account creation, HR fields, KVKK visibility)
+2. Phase 3: warehouse and stock (warehouses incl. vehicles, movements, request / approve / issue, work order materials, alerts)
+3. Marketing site with SEO on a separate Hosting site; custom domain
+4. CI (GitHub Actions: backend tests + lint, client tests) and error tracking (Sentry free tier)
 3. Keys when available: Stripe test mode, SMTP, OpenAI
 4. iOS build (needs a Mac)
