@@ -72,6 +72,7 @@ class OrganizationRepository(Protocol):
     def accept_invite(self, invite: Invite, member: Member, audit: AuditEntry) -> None: ...
     def pending_invites(self, org_id: str) -> list[Invite]: ...
     def team_name(self, org_id: str, team_id: str) -> str | None: ...
+    def add_member(self, member: Member, team_id: str | None) -> None: ...
 
 
 class FirestoreOrganizationRepository:
@@ -180,6 +181,24 @@ class FirestoreOrganizationRepository:
             if team.get().exists:  # the team may have been deleted since the invite was sent
                 batch.update(team, {"memberUids": firestore.ArrayUnion([member.uid])})
         self._write_audit(batch, audit)
+        batch.commit()
+
+    def add_member(self, member: Member, team_id: str | None) -> None:
+        """A directly created account (no invite): member, user lookup and team in one batch. The change
+        log entry is written by the audit module."""
+        batch = self.db.batch()
+        self._write_member(batch, member)
+        if team_id:
+            from google.cloud import firestore
+
+            team = (
+                self.db.collection("organizations")
+                .document(member.organization_id)
+                .collection("teams")
+                .document(team_id)
+            )
+            if team.get().exists:
+                batch.update(team, {"memberUids": firestore.ArrayUnion([member.uid])})
         batch.commit()
 
     def _write_member(self, batch, m: Member) -> None:

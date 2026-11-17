@@ -57,6 +57,7 @@ TYPES = {
     "approved": Group.RETURNED,
     "request_update": Group.ASSIGNED,
     "vehicle_due": Group.UPKEEP,
+    "document_due": Group.UPKEEP,
 }
 
 
@@ -361,6 +362,32 @@ class NotificationService:
             people,
             uids,
             "vehicle_due",
+            title,
+            lambda lang: text("vehicle_body", lang, d=due.strftime("%d.%m.%Y")),
+            None,
+            stage == "overdue",
+        )
+
+    def notify_document_date(self, org_id: str, uid: str, person: str, title_: str, stage: str, due) -> None:
+        """Employee document expiry (Figma: Çalışan kartı · Belgeler): the person and everyone who may
+        see identity documents (employees.sensitive)."""
+        people = self.repo.recipients(org_id)
+        uids = [
+            p.uid
+            for p in people.values()
+            if p.uid == uid or "employees.sensitive" in self.grants_of(org_id, p.role)
+        ]
+        key = "document_expired" if stage == "overdue" else "document_due"
+        days = (due - self.now().date()).days
+
+        def title(lang, key=key):
+            return text(key, lang, p=person, what=title_, days=days)
+
+        self._deliver(
+            org_id,
+            people,
+            uids,
+            "document_due",
             title,
             lambda lang: text("vehicle_body", lang, d=due.strftime("%d.%m.%Y")),
             None,

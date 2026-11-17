@@ -44,6 +44,11 @@ class InMemoryOrganizationRepository:
     def pending_invites(self, org_id):
         return [i for i in self.invites.values() if i.organization_id == org_id and i.status == "pending"]
 
+    def add_member(self, member, team_id):
+        self._member(member)
+        if team_id in self.teams.get(member.organization_id, {}):
+            self.team_members.setdefault(team_id, []).append(member.uid)
+
     def team_name(self, org_id, team_id):
         return self.teams.get(org_id, {}).get(team_id)
 

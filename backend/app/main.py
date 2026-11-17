@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import Settings, get_settings
 from app.core.logging import configure_logging, request_id_var
+from app.core.mail import Mailer
 from app.core.realtime import Broker, create_broker
 from app.core.security import (
     FirebaseTokenVerifier,
@@ -52,6 +53,10 @@ from app.modules.notifications.service import FcmPush, NotificationService
 from app.modules.organizations.api import router as organizations_router
 from app.modules.organizations.api import set_organization_service
 from app.modules.organizations.service import FirebaseClaimsWriter, OrganizationService
+from app.modules.people.api import router as people_router
+from app.modules.people.api import set_people_service
+from app.modules.people.repository import PeopleRepository
+from app.modules.people.service import Accounts, FernetCipher, FirebaseAccounts, PeopleService
 from app.modules.platform.api import router as platform_router
 from app.modules.platform.api import set_platform_service
 from app.modules.platform.service import PlatformService
@@ -102,6 +107,9 @@ def create_app(
     broker: Broker | None = None,
     role_repo: RoleRepository | None = None,
     audit_repo: AuditRepository | None = None,
+    people_repo: PeopleRepository | None = None,
+    accounts: Accounts | None = None,
+    mailer: Mailer | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     broker = broker or create_broker(settings.redis_url or None)
@@ -283,12 +291,12 @@ def create_app(
         roles_db = firestore_client(settings.firebase_project_id)
         role_repo = role_repo or FirestoreRoleRepository(roles_db)
         audit_repo = audit_repo or FirestoreAuditRepository(roles_db)
-    people_repo = workforce_service.repo
+    staff_repo = workforce_service.repo
     role_service = RoleService(
-        role_repo, members=lambda org: {m.uid: m.role for m in people_repo.members(org)}
+        role_repo, members=lambda org: {m.uid: m.role for m in staff_repo.members(org)}
     )
     audit_service = AuditService(
-        audit_repo, names=lambda org: {m.uid: m.display_name for m in people_repo.members(org)}
+        audit_repo, names=lambda org: {m.uid: m.display_name for m in staff_repo.members(org)}
     )
     role_service.audit = audit_service.record
     set_role_resolver(role_service.resolve)
@@ -297,6 +305,36 @@ def create_app(
     organization_service.audit = audit_service.record
     settings_service.roles = role_service.resolve
     settings_service.audit = audit_service.record
+    # Employee cards, documents, direct accounts (Figma: Çalışan kartı ve hesaplar)
+    if people_repo is None:
+        from app.core.firebase import firestore_client
+        from app.modules.people.repository import FirestorePeopleRepository
+
+        people_repo = FirestorePeopleRepository(firestore_client(settings.firebase_project_id))
+    people_service = PeopleService(people_repo, workforce_service.repo.members, workforce_service.repo.teams)
+    people_service.cipher = FernetCipher(settings.pii_key) if settings.pii_key else None
+    people_service.accounts = accounts or FirebaseAccounts()
+    people_service.organizations = organization_service
+    people_service.audit = audit_service.record
+    people_service.app_url = settings.app_url
+    if mailer is None and settings.smtp_host:
+        from app.core.mail import SmtpMailer
+
+        mailer = SmtpMailer(
+            settings.smtp_host,
+            settings.smtp_port,
+            settings.smtp_user,
+            settings.smtp_password,
+            settings.smtp_from,
+        )
+    people_service.mailer = mailer
+    if settings.environment == "test":
+        from app.core.blobs import MemoryBlobStore
+
+        people_service.blobs = MemoryBlobStore()
+    else:
+        people_service.blobs = asset_service.blobs
+    set_people_service(people_service)
     notification_service.grants_of = lambda org, rid: (
         r.grants if (r := role_service.resolve(org, rid)) else {}
     )
@@ -422,12 +460,36 @@ def create_app(
             )
         )
 
+    document_checked = [float("-inf")]
+
+    def document_dates() -> None:
+        """Employee document expiry alerts, at most every 6 hours per instance."""
+        if time.monotonic() - document_checked[0] < VEHICLE_CHECK_SECONDS:
+            return
+        document_checked[0] = time.monotonic()
+
+        def notify(doc, stage) -> None:
+            name = next(
+                (
+                    m.display_name
+                    for m in workforce_service.repo.members(doc.organization_id)
+                    if m.uid == doc.uid
+                ),
+                "",
+            )
+            notification_service.notify_document_date(
+                doc.organization_id, doc.uid, name, doc.title, stage, doc.expires_on
+            )
+
+        people_service.check_documents(notify)
+
     def periodic() -> None:
         """One round of background checks; each step fails on its own without stopping the others."""
         for name, step in (
             ("SLA check", notification_service.check_sla),
             ("Scheduled report check", report_mail),
             ("Vehicle date check", vehicle_dates),
+            ("Document date check", document_dates),
         ):
             try:
                 step()
@@ -498,6 +560,7 @@ def create_app(
 
     app.include_router(identity_router)
     app.include_router(organizations_router)
+    app.include_router(people_router)
     app.include_router(work_orders_router)
     app.include_router(workforce_router)
     app.include_router(dashboard_router)

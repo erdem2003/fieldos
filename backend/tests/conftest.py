@@ -192,6 +192,48 @@ def mailer():
     return MemoryMailer()
 
 
+class FakeAccounts:
+    """Firebase Auth accounts for direct account creation."""
+
+    def __init__(self) -> None:
+        self.users: dict[str, dict] = {}
+        self.passwords: dict[str, str] = {}
+        self.deleted: list[str] = []
+
+    def create_user(self, email, display_name):
+        from app.modules.people.service import AccountExists
+
+        if any(u["email"] == email for u in self.users.values()) or email in {
+            t.get("email") for t in TOKENS.values()
+        }:
+            raise AccountExists(email)
+        uid = f"u-new-{len(self.users) + 1}"
+        self.users[uid] = {"email": email, "name": display_name}
+        return uid
+
+    def set_password(self, uid, password):
+        self.passwords[uid] = password
+
+    def delete_user(self, uid):
+        self.deleted.append(uid)
+        self.users.pop(uid, None)
+
+
+PII_KEY = "q0f8pT6m9wT4mJ0eQqgH1m3s0W1w5o6Zk2xY8nB7c4E="
+
+
+@pytest.fixture
+def accounts():
+    return FakeAccounts()
+
+
+@pytest.fixture
+def people_repo():
+    from app.modules.people.repository import InMemoryPeopleRepository
+
+    return InMemoryPeopleRepository()
+
+
 @pytest.fixture
 def billing():
     return BillingService(InMemoryBillingRepository(), FakeGateway(), ttl_seconds=0)
@@ -217,6 +259,8 @@ def app(
     ai_usage,
     role_repo,
     audit_repo,
+    accounts,
+    people_repo,
 ):
     notifications = NotificationService(notif_repo, push, broker)
     work_orders = WorkOrderService(wo_repo, geocoder=geocoder)
@@ -227,7 +271,7 @@ def app(
     )
     reports = ReportService(InMemoryReportRepository(wo_repo), wf_repo)
     return create_app(
-        Settings(environment="test", sla_check_seconds=0),
+        Settings(environment="test", sla_check_seconds=0, pii_key=PII_KEY, app_url="https://app.test"),
         verifier=FakeVerifier(),
         organization_service=OrganizationService(repo, claims),
         work_order_service=work_orders,
@@ -269,6 +313,9 @@ def app(
         broker=broker,
         role_repo=role_repo,
         audit_repo=audit_repo,
+        people_repo=people_repo,
+        accounts=accounts,
+        mailer=mailer,
     )
 
 

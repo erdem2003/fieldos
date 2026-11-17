@@ -16,7 +16,7 @@ from typing import Protocol
 
 from app.core.security import Principal
 
-KINDS = ("role", "assignment", "account", "invite")
+KINDS = ("role", "assignment", "account", "invite", "profile")
 # Older entries only have an action; this gives them a kind for filtering.
 _KIND_OF_ACTION = {
     "invite.created": "invite",
@@ -178,6 +178,18 @@ class AuditService:
             if len(rows) >= limit or len(page) < MAX_PAGE:
                 break
             cursor = page[-1].at
+        # The organizations module still writes its own short entry (no actor name) next to the full
+        # one for some actions (invite.created): show only the full one.
+        full = [r for r in rows if r.actor_name]
+        rows = [
+            r
+            for r in rows
+            if r.actor_name
+            or not any(
+                (r.action, r.actor_uid) == (o.action, o.actor_uid) and abs((o.at - r.at).total_seconds()) < 30
+                for o in full
+            )
+        ]
         rows = rows[:limit]
         if any(not r.actor_name for r in rows):
             # Entries written before the change log kept no name: use the person's current name.

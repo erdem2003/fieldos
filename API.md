@@ -171,8 +171,24 @@ Every company defines its own roles; the backend checks permissions, never role 
 | PUT | `/v1/roles/{id}` | `roles.manage` | Same rules; the owner role 403. Logged with added / removed permissions |
 | DELETE | `/v1/roles/{id}` | `roles.manage` | 409 while someone holds the role; the owner role 403 |
 | POST | `/v1/roles/examples` | `roles.manage` | "Örnek rollerle başla": adds Operations manager, Team leader, Field technician, Customer if missing |
-| GET | `/v1/audit?kind=&actor=&days=30&before=&limit=50` | `audit.view` | Change log, newest first. `kind`: `role`, `assignment`, `account`, `invite`. Entries `{id, at, action, kind, actor_uid, actor_name, target, details}`; actions `role.created/updated/deleted/examples`, `user.role`, `user.frozen/unfrozen`, `invite.created/cancelled`. Append-only |
+| GET | `/v1/audit?kind=&actor=&days=30&before=&limit=50` | `audit.view` | Change log, newest first. `kind`: `role`, `assignment`, `account`, `invite`, `profile`. Entries `{id, at, action, kind, actor_uid, actor_name, target, details}`; actions `role.created/updated/deleted/examples`, `user.role`, `user.frozen/unfrozen`, `invite.created/cancelled`, `account.created`, `account.password_link`, `profile.updated` (only which sections changed, never values), `profile.national_id_viewed`, `profile.document_added/opened/deleted`. Append-only |
 | GET | `/v1/audit.csv` | `audit.view` | Same filters, CSV with BOM |
+
+### Employee card and accounts
+The HR card of a member (Figma: Çalışan kartı ve hesaplar). Sections: `work` (position, department, employee_no, start_date, employment_type `full_time/part_time/contractor/intern`, manager_uid), `contact` (mobile, personal_email, address), `emergency` (name, relation, phone), `sensitive` (national_id, birth_date, license_class). Visibility: work fields need `employees.view` covering the person; contact and emergency need `employees.contact` (scope all / own teams) or being the person; `sensitive` and the document files need `employees.sensitive`. The person sees and edits their own contact and emergency details and sees their own documents. The national id is checked (11 digits, check digits), encrypted at rest (Fernet key `FIELDOS_PII_KEY`) and only the last 3 digits are returned; revealing it is logged.
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/people/{uid}` | see above | `{uid, display_name, email, role, work{…, manager_name}, contact, emergency, sensitive{has_national_id, national_id_last3, birth_date, license_class}, documents[{id, title, expires_on, content_type, size, uploaded_at, status}], documents_total/expired/expiring, can{edit_work, edit_contact, edit_sensitive, manage_documents, password_link}}`. Hidden sections are null; `documents` is null for viewers who only get the counts. `status`: `valid`, `expiring` (≤30 days), `expired`, `none` |
+| PUT | `/v1/people/{uid}` | per section | Sends any of `work`, `contact`, `emergency`, `sensitive`; each replaces that section. `sensitive.national_id` absent keeps it, `""` clears it. Dates `YYYY-MM-DD`. Changing `contact.mobile` also changes the member's phone |
+| POST | `/v1/people/{uid}/national-id` | `employees.sensitive` | `{national_id}` in clear text; logged |
+| POST | `/v1/people/{uid}/documents?title=&expires_on=` | `employees.sensitive` | Raw body, `Content-Type` PDF / JPEG / PNG / WebP (415 otherwise), ≤5 MB (413), ≤30 per person. Expiry alerts at 30 and 7 days and when expired go to the person and to holders of `employees.sensitive` |
+| GET | `/v1/people/{uid}/documents/{id}` | `employees.sensitive` or the person | The file (`no-store`); opening someone else's document is logged |
+| DELETE | `/v1/people/{uid}/documents/{id}` | `employees.sensitive` | 204 |
+| POST | `/v1/organizations/{orgId}/accounts` | `employees.invite` | Direct account: `{display_name, email, role, phone?, team_id?, position?, department?, send_email}`. Same role rule as invites (nobody gives more than they have); customer roles 422 (they use invite codes); e-mail already registered 409 `email_taken`; plan limit 402. Returns `{uid, link, expires_at, emailed}`: a one-time password set-up link valid 72 hours |
+| POST | `/v1/people/{uid}/password-link` | `employees.invite` | New link `{send_email}`; earlier unused links stop working |
+| GET | `/v1/password-setup/{token}` | none (the link is the credential) | `{email, display_name, organization_name, expires_at}`; 410 when used, replaced or expired |
+| POST | `/v1/password-setup/{token}` | none | `{password}`: at least 8 characters with a letter and a digit (422 `weak_password`). Returns `{email}` so the client can sign in; the link then answers 410 |
 
 ### Workforce
 | Method | Path | Auth | Description |
