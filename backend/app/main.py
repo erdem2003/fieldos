@@ -1,10 +1,11 @@
 import asyncio
 import contextlib
+import hmac
 import logging
 import time
 import uuid
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -388,6 +389,18 @@ def create_app(
             )
         )
 
+    def periodic() -> None:
+        """One round of background checks; each step fails on its own without stopping the others."""
+        for name, step in (
+            ("SLA check", notification_service.check_sla),
+            ("Scheduled report check", report_mail),
+            ("Vehicle date check", vehicle_dates),
+        ):
+            try:
+                step()
+            except Exception:  # noqa: BLE001 - one failing check must not skip the rest
+                logger.exception("%s failed", name)
+
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
         task = None
@@ -396,18 +409,7 @@ def create_app(
             async def sla_loop() -> None:
                 while True:
                     await asyncio.sleep(settings.sla_check_seconds)
-                    try:
-                        await asyncio.to_thread(notification_service.check_sla)
-                    except Exception:  # noqa: BLE001 - keep the loop alive
-                        logger.exception("SLA check failed")
-                    try:
-                        await asyncio.to_thread(report_mail)
-                    except Exception:  # noqa: BLE001 - keep the loop alive
-                        logger.exception("Scheduled report check failed")
-                    try:
-                        await asyncio.to_thread(vehicle_dates)
-                    except Exception:  # noqa: BLE001 - keep the loop alive
-                        logger.exception("Vehicle date check failed")
+                    await asyncio.to_thread(periodic)
 
             task = asyncio.create_task(sla_loop())
         yield
@@ -450,6 +452,14 @@ def create_app(
     @app.get("/healthz", tags=["ops"])
     def healthz() -> dict:
         return {"status": "ok"}
+
+    @app.post("/internal/tick", tags=["ops"], status_code=204)
+    def tick(x_cron_secret: str | None = Header(default=None)) -> None:
+        """Cloud Scheduler calls this every minute; on Cloud Run an in-process loop sleeps with the CPU."""
+        secret = settings.cron_secret
+        if not secret or not x_cron_secret or not hmac.compare_digest(x_cron_secret, secret):
+            raise HTTPException(status_code=404)
+        periodic()
 
     app.include_router(identity_router)
     app.include_router(organizations_router)

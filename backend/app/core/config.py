@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     redis_url: str = ""
     # Periodic SLA alert check; 0 disables (tests). Production may use Cloud Scheduler instead.
     sla_check_seconds: int = 60
+    # Shared secret Cloud Scheduler sends as X-Cron-Secret to POST /internal/tick (SLA, reports, vehicle
+    # dates). Empty: the endpoint answers 404. Use it with sla_check_seconds=0 on Cloud Run.
+    cron_secret: str = ""
     # AI assistant (OpenAI). Empty key: the assistant page says it is not configured.
     openai_api_key: str = ""
     openai_model: str = "gpt-4.1-mini"
