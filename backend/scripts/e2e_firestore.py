@@ -468,6 +468,130 @@ def main() -> int:
             str([n["type"] for n in notes[cust]]),
         )
 
+        # 9b. Company roles, permissions and the change log (stored in Firestore)
+        print("9b. Roller, yetkiler, değişiklik kaydı")
+        listed = c.get("/v1/roles", headers=h(admin)).json()
+        check(
+            "Roller listelendi (sahip + kullanılan hazır roller)",
+            listed[0]["id"] == "company_admin"
+            and {"operations_manager", "field_technician"} <= {x["id"] for x in listed},
+            str([x["id"] for x in listed]),
+        )
+        ex = c.post("/v1/roles/examples", headers=h(admin))
+        check("Örnek roller eklendi (eksik olanlar)", ex.status_code == 200, ex.text[:200])
+        hr_body = {
+            "name": "İnsan Kaynakları",
+            "description": "Hesaplar ve roller",
+            "color": "9333EA",
+            "app": "admin",
+            "grants": {
+                "employees.view": "all",
+                "employees.invite": None,
+                "employees.freeze": None,
+                "employees.assign_role": None,
+                "audit.view": None,
+            },
+        }
+        with ThreadPoolExecutor(3) as pool:
+            made = list(
+                pool.map(
+                    lambda n: c.post("/v1/roles", headers=h(admin), json={**hr_body, "name": n}),
+                    ["İnsan Kaynakları", "Muhasebe", "Depo Sorumlusu"],
+                )
+            )
+        check(
+            "3 rol aynı anda oluşturuldu",
+            all(m.status_code == 201 for m in made),
+            str([m.status_code for m in made]),
+        )
+        hr_role = made[0].json()["id"]
+        hr = person("hr")
+        clients[hr] = TestClient(app)
+        inv = c.post(
+            f"/v1/organizations/{org_id}/invites",
+            headers=h(admin),
+            json={"email": TOKENS[hr]["email"], "role": hr_role},
+        ).json()
+        acc = clients[hr].post(
+            f"/v1/invites/{inv['code']}/accept", headers=h(hr), json={"display_name": "İK Uzmanı"}
+        )
+        me = clients[hr].get("/v1/me", headers=h(hr)).json()
+        check(
+            "Özel role davetle katıldı, yetkileri doğru",
+            acc.status_code == 204
+            and me["role"] == hr_role
+            and me["role_name"] == "İnsan Kaynakları"
+            and me["permissions"].get("employees.view") == "all"
+            and "workorders.view" not in me["permissions"],
+            str(me)[:200],
+        )
+        check(
+            "İK iş emirlerini göremiyor (403)",
+            clients[hr].get("/v1/work-orders", headers=h(hr)).status_code == 403,
+        )
+        check(
+            "İK kullanıcı listesini görüyor",
+            clients[hr].get("/v1/admin/users", headers=h(hr)).status_code == 200,
+        )
+        check(
+            "İK birini şirket sahibi yapamıyor (403)",
+            clients[hr]
+            .put(f"/v1/admin/users/{tech2}/role", headers=h(hr), json={"role": "company_admin"})
+            .status_code
+            == 403,
+        )
+        check(
+            "İK kendinden güçlü rol oluşturamıyor (403)",
+            clients[hr].post("/v1/roles", headers=h(hr), json={**hr_body, "name": "Süper"}).status_code
+            == 403,
+        )
+        check(
+            "İK şirket sahibini donduramıyor (403)",
+            clients[hr]
+            .put(f"/v1/admin/users/{admin}/disabled", headers=h(hr), json={"disabled": True})
+            .status_code
+            == 403,
+        )
+        dep = made[2].json()["id"]
+        upd = c.put(
+            f"/v1/roles/{dep}",
+            headers=h(admin),
+            json={
+                **hr_body,
+                "name": "Depo Sorumlusu",
+                "grants": {"assets.view": None, "assets.manage": None},
+            },
+        )
+        check("Rol yetkileri güncellendi", upd.status_code == 200, upd.text[:200])
+        check(
+            "Çalışanı olan rol silinemedi (409)",
+            c.delete(f"/v1/roles/{hr_role}", headers=h(admin)).status_code == 409,
+        )
+        check(
+            "Boş rol silindi",
+            c.delete(f"/v1/roles/{made[1].json()['id']}", headers=h(admin)).status_code == 204,
+        )
+        log = clients[hr].get("/v1/audit?kind=role", headers=h(hr)).json()
+        actions = {e["action"] for e in log}
+        check(
+            "Değişiklik kaydı Firestore'da (oluşturma, güncelleme, silme)",
+            {"role.created", "role.updated", "role.deleted"} <= actions,
+            str(sorted(actions)),
+        )
+        upd_entry = next((e for e in log if e["action"] == "role.updated"), {})
+        check(
+            "Güncelleme kaydında eklenen ve çıkan yetkiler var",
+            "assets.manage" in upd_entry.get("details", {}).get("added", [])
+            and "audit.view" in upd_entry.get("details", {}).get("removed", []),
+            str(upd_entry.get("details")),
+        )
+        csv = clients[hr].get("/v1/audit.csv", headers=h(hr))
+        check("Değişiklik kaydı CSV indirildi", csv.status_code == 200 and "role.created" in csv.text)
+        check(
+            "Teknisyen değişiklik kaydını göremiyor (403)",
+            clients[tech1].get("/v1/audit", headers=h(tech1)).status_code == 403,
+        )
+
         # 10. Reports by e-mail, team deletion, platform owner
         print("10. E-posta raporu, ekip silme, süper admin")
         s = c.put(
