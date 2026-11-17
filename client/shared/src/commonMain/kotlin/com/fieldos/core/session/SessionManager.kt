@@ -14,13 +14,29 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-enum class Role {
-    @SerialName("super_admin") SuperAdmin,
-    @SerialName("company_admin") CompanyAdmin,
-    @SerialName("operations_manager") OperationsManager,
-    @SerialName("team_leader") TeamLeader,
-    @SerialName("field_technician") FieldTechnician,
-    @SerialName("customer") Customer,
+/**
+ * A company role id. Every company defines its own roles; the constants are the built-in ids
+ * (the historic roles, still the defaults). What a person may do comes from [Me.permissions].
+ */
+@Serializable
+@kotlin.jvm.JvmInline
+value class Role(val id: String) {
+    companion object {
+        val SuperAdmin = Role("super_admin")
+        /** The owner role ("Şirket sahibi"): every permission, cannot be edited. */
+        val CompanyAdmin = Role("company_admin")
+        val OperationsManager = Role("operations_manager")
+        val TeamLeader = Role("team_leader")
+        val FieldTechnician = Role("field_technician")
+        val Customer = Role("customer")
+    }
+}
+
+/** Which app a role's members use: the management panel, the field app or the customer portal. */
+object AppKind {
+    const val Admin = "admin"
+    const val Field = "field"
+    const val Customer = "customer"
 }
 
 @Serializable
@@ -29,7 +45,19 @@ data class Me(
     val email: String? = null,
     @SerialName("organization_id") val organizationId: String? = null,
     val role: Role? = null,
-)
+    @SerialName("role_name") val roleName: String? = null,
+    val app: String? = null,
+    /** Permission key -> scope ("all" | "team" | "own") for scoped permissions, null otherwise. */
+    val permissions: Map<String, String?> = emptyMap(),
+    @SerialName("super_admin") val superAdmin: Boolean = false,
+) {
+    fun can(permission: String): Boolean = permission in permissions
+    fun scope(permission: String): String? = if (permission in permissions) permissions[permission] ?: "all" else null
+    val isOwner: Boolean get() = role == Role.CompanyAdmin
+    val isCustomer: Boolean get() = app == AppKind.Customer
+    /** Field app on the web too (phone-width column). */
+    val usesFieldApp: Boolean get() = app == AppKind.Field
+}
 
 sealed interface SessionState {
     data object Loading : SessionState

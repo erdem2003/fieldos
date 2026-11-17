@@ -43,6 +43,7 @@ import com.fieldos.feature.workorders.slaColor
 import com.fieldos.feature.workorders.slaText
 import fieldos.shared.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
+import com.fieldos.core.roles.rememberFieldRole
 import kotlin.time.ExperimentalTime
 import kotlinx.datetime.toLocalDateTime
 
@@ -57,7 +58,7 @@ fun TeamsScreen(viewModel: TeamsViewModel, onOpen: (String) -> Unit) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s4)) {
                 Text(stringResource(Res.string.wf_teams_title), style = FosTheme.typography.h1, color = FosTheme.colors.textPrimary)
                 if (!state.loading) Text(
-                    stringResource(Res.string.wf_teams_summary, state.teams.size, state.fieldCount, state.activeCount),
+                    stringResource(Res.string.wf_teams_summary, state.teams.size, state.fieldCount(rememberFieldRole()), state.activeCount),
                     style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary,
                 )
             }
@@ -303,7 +304,8 @@ fun TeamEditorDialog(
     var leader by remember { mutableStateOf(existing?.leaderUid) }
     var nameError by remember { mutableStateOf(false) }
     val teamOf = teams.orEmpty().flatMap { t -> t.memberUids.map { it to t } }.toMap()
-    val field = members.filter { it.role == com.fieldos.core.session.Role.FieldTechnician || it.role == com.fieldos.core.session.Role.TeamLeader }
+    val isField = rememberFieldRole()
+    val field = members.filter { isField(it.role) }
     WorkforceDialog(
         stringResource(if (existing == null) Res.string.wf_new_team else Res.string.wf_edit_team), onDismiss,
         footer = {

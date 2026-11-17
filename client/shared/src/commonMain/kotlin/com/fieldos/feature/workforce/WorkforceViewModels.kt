@@ -59,7 +59,8 @@ fun Team.loadFraction(): Float = (perPerson() / 2.5).toFloat().coerceIn(0.04f, 1
 
 private fun SessionManager.me() = (session.value as? SessionState.Ready)?.me
 
-private val ManagerRoles = setOf(Role.CompanyAdmin, Role.OperationsManager)
+/** Counted as field staff: roles that share their location (built-in field technician / team leader). */
+fun isFieldRole(role: Role): Boolean = role == Role.FieldTechnician || role == Role.TeamLeader
 
 // ---- Teams --------------------------------------------------------------------------------------
 
@@ -89,7 +90,7 @@ data class TeamsState(
                 t.skills.any { it.lowercase().contains(q) }) &&
                 (region == null || t.region == region) && (skill == null || skill in t.skills)
         }
-    val fieldCount: Int get() = members.values.count { it.role == Role.FieldTechnician || it.role == Role.TeamLeader }
+    fun fieldCount(isField: (Role) -> Boolean): Int = members.values.count { isField(it.role) }
     val activeCount: Int get() = teams.sumOf { it.activeWorkOrders }
 }
 
@@ -120,7 +121,7 @@ class TeamsViewModel(
     session: SessionManager,
     changes: WorkOrderChanges,
 ) : TeamEditing(workforce, changes) {
-    private val state = MutableStateFlow(TeamsState(canManage = session.me()?.role in ManagerRoles))
+    private val state = MutableStateFlow(TeamsState(canManage = session.me()?.can("teams.manage") == true))
     val uiState: StateFlow<TeamsState> = state.asStateFlow()
 
     init {
@@ -193,7 +194,7 @@ class TeamDetailViewModel(
     session: SessionManager,
     changes: WorkOrderChanges,
 ) : TeamEditing(workforce, changes) {
-    private val state = MutableStateFlow(TeamDetailState(canManage = session.me()?.role in ManagerRoles))
+    private val state = MutableStateFlow(TeamDetailState(canManage = session.me()?.can("teams.manage") == true))
     val uiState: StateFlow<TeamDetailState> = state.asStateFlow()
 
     init {
@@ -292,7 +293,7 @@ class EmployeesViewModel(
     private val session: SessionManager,
     private val changes: WorkOrderChanges,
 ) : ViewModel() {
-    private val state = MutableStateFlow(EmployeesState(canManage = session.me()?.role in ManagerRoles))
+    private val state = MutableStateFlow(EmployeesState(canManage = session.me()?.can("employees.invite") == true))
     val uiState: StateFlow<EmployeesState> = state.asStateFlow()
 
     init {
@@ -366,7 +367,7 @@ class EmployeeDetailViewModel(
     session: SessionManager,
     private val changes: WorkOrderChanges,
 ) : ViewModel() {
-    private val state = MutableStateFlow(EmployeeDetailState(canManage = session.me()?.role in ManagerRoles))
+    private val state = MutableStateFlow(EmployeeDetailState(canManage = session.me()?.can("employees.position") == true))
     val uiState: StateFlow<EmployeeDetailState> = state.asStateFlow()
 
     init { refresh() }

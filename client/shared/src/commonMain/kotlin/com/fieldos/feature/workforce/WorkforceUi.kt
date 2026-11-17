@@ -32,7 +32,6 @@ import com.fieldos.core.workorders.Team
 import com.fieldos.designsystem.component.*
 import com.fieldos.designsystem.icon.FosIcons
 import com.fieldos.designsystem.theme.FosTheme
-import com.fieldos.feature.auth.label
 import fieldos.shared.generated.resources.*
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -196,7 +195,7 @@ fun SelectableChip(text: String, selected: Boolean, onToggle: () -> Unit) {
 }
 
 @Composable
-fun roleLabel(role: Role): String = stringResource(role.label)
+fun roleLabel(role: Role): String = com.fieldos.core.roles.roleName(role)
 
 @Composable
 fun HeaderActions(content: @Composable () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) { content() }

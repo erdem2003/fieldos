@@ -2,7 +2,6 @@ package com.fieldos.di
 
 import com.fieldos.core.config.ClientConfig
 import com.fieldos.core.network.ApiClient
-import com.fieldos.core.session.Role
 import com.fieldos.core.session.SessionManager
 import com.fieldos.feature.auth.AuthFlowViewModel
 import com.fieldos.feature.auth.AuthScreen
@@ -119,6 +118,10 @@ val coreModule = module {
     single<com.fieldos.core.vehicles.VehiclesApi> { com.fieldos.core.vehicles.HttpVehiclesApi(get()) }
     single<ReportsApi> { HttpReportsApi(get()) }
     single<com.fieldos.core.settings.SettingsApi> { com.fieldos.core.settings.HttpSettingsApi(get()) }
+    single<com.fieldos.core.roles.RolesApi> { com.fieldos.core.roles.HttpRolesApi(get()) }
+    single { com.fieldos.core.roles.RolesStore(get(), get()) }
+    viewModel { com.fieldos.feature.settings.RolesViewModel(get(), get()) }
+    viewModel { com.fieldos.feature.settings.AuditViewModel(get()) }
     single { com.fieldos.core.settings.AppPreferences(get()) }
     single { com.fieldos.core.settings.ImageCache(get()) }
     viewModel { com.fieldos.feature.settings.SettingsViewModel(get(), get(), get(), get()) }
@@ -127,8 +130,8 @@ val coreModule = module {
     viewModel { com.fieldos.feature.assistant.AssistantViewModel(get()) }
     viewModel { com.fieldos.feature.vehicles.VehiclesViewModel(get(), get()) }
     viewModel { (idOrCode: String, byCode: Boolean) ->
-        val role = (get<SessionManager>().session.value as? SessionState.Ready)?.me?.role
-        AssetDetailViewModel(idOrCode, byCode, get(), get(), canManage = role == Role.CompanyAdmin || role == Role.OperationsManager)
+        val me = (get<SessionManager>().session.value as? SessionState.Ready)?.me
+        AssetDetailViewModel(idOrCode, byCode, get(), get(), canManage = me?.can("assets.manage") == true)
     }
     viewModel { MessagesViewModel(get(), get<LiveUpdates>().messageHints, get(), me = { (get<SessionManager>().session.value as? SessionState.Ready)?.me?.uid }) }
     viewModel { TeamsViewModel(get(), get(), get(), get()) }

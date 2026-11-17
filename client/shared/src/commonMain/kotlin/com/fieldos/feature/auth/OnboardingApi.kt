@@ -27,6 +27,8 @@ data class InvitePreview(
     @SerialName("team_name") val teamName: String? = null,
     @SerialName("invited_by") val invitedBy: String,
     val role: Role,
+    @SerialName("role_name") val roleName: String? = null,
+    val app: String? = null,
     val email: String,
 )
 

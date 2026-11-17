@@ -188,7 +188,7 @@ private fun ColumnScope.JoinInvite(state: AuthUiState, vm: AuthFlowViewModel) {
                     Text(invite.teamName?.let { stringResource(Res.string.auth_invited_by, it, invite.invitedBy) } ?: stringResource(Res.string.auth_invited_by_only, invite.invitedBy), style = FosTheme.typography.caption, color = FosTheme.colors.textSecondary)
                 }
             }
-            FosBadge(stringResource(Res.string.auth_role, stringResource(invite.role.label)), FosBadgeTone.Brand)
+            FosBadge(stringResource(Res.string.auth_role, invite.roleName ?: invite.role.id), FosBadgeTone.Brand)
         }
     }
     FosTextField(state.fullName, { v -> vm.update { it.copy(fullName = v) } }, stringResource(Res.string.auth_full_name), Modifier.fillMaxWidth(),
@@ -309,13 +309,5 @@ private fun BrandPanel(modifier: Modifier) {
     }
 }
 
-val com.fieldos.core.session.Role.label: StringResource get() = when (this) {
-    com.fieldos.core.session.Role.SuperAdmin -> Res.string.role_super_admin
-    com.fieldos.core.session.Role.CompanyAdmin -> Res.string.role_company_admin
-    com.fieldos.core.session.Role.OperationsManager -> Res.string.role_operations_manager
-    com.fieldos.core.session.Role.TeamLeader -> Res.string.role_team_leader
-    com.fieldos.core.session.Role.FieldTechnician -> Res.string.role_field_technician
-    com.fieldos.core.session.Role.Customer -> Res.string.role_customer
-}
 
 private fun String.initials(): String = split(' ').filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }

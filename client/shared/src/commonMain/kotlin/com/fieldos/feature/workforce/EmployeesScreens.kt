@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.fieldos.core.session.Role as UserRole
+import com.fieldos.core.roles.mayGrant
 import com.fieldos.core.workforce.AvailabilityMode
 import com.fieldos.core.workforce.CreatedInvite
 import com.fieldos.core.workforce.InviteRequest
@@ -66,7 +67,6 @@ private val TabLabels = mapOf(
 )
 
 /** Roles a manager can invite from this page (admins are invited by company admins only; server enforces). */
-private val InvitableRoles = listOf(UserRole.FieldTechnician, UserRole.TeamLeader, UserRole.OperationsManager, UserRole.CompanyAdmin)
 
 /** Figma: Workforce / Web · Çalışanlar. */
 @OptIn(ExperimentalTime::class)
@@ -103,7 +103,7 @@ fun EmployeesScreen(viewModel: EmployeesViewModel, onOpen: (String) -> Unit) {
         }
         Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
             FosSearchField(state.query, viewModel::search, stringResource(Res.string.wf_employees_search), Modifier.width(320.dp), shortcut = null)
-            FilterMenu(Res.string.wf_filter_role, state.role, UserRole.entries.filter { it != UserRole.SuperAdmin && it != UserRole.Customer }, { roleLabel(it) }, onSelect = viewModel::filterRole)
+            FilterMenu(Res.string.wf_filter_role, state.role, com.fieldos.core.roles.companyRoles().filter { !it.isCustomerRole }.map { UserRole(it.id) }, { roleLabel(it) }, onSelect = viewModel::filterRole)
             FilterMenu(Res.string.wf_filter_team, state.teams.firstOrNull { it.id == state.teamId }, state.teams, { it.name }) { viewModel.filterTeam(it?.id) }
         }
         FosCard(Modifier.fillMaxWidth().weight(1f)) {
@@ -182,27 +182,38 @@ private fun InviteDialog(state: EmployeesState, vm: EmployeesViewModel) {
     val created = state.created
     if (created != null) return InviteCreatedDialog(created, state.createdFor, state.teamNames, { vm.openInvite(false) }, { vm.openInvite(true) })
     var email by remember { mutableStateOf("") }
-    var role by remember { mutableStateOf(UserRole.FieldTechnician) }
+    var customer by remember { mutableStateOf(false) }
     var team by remember { mutableStateOf<Team?>(null) }
     var emailError by remember { mutableStateOf(false) }
+    // Roles this person may hand out (the server checks the same: nothing above one's own permissions).
+    val me = (org.koin.compose.koinInject<com.fieldos.core.session.SessionManager>().session.value as? com.fieldos.core.session.SessionState.Ready)?.me
+    val grantable = com.fieldos.core.roles.companyRoles().filter { me?.mayGrant(it) == true }
+    val choices = grantable.filter { it.isCustomerRole == customer }
+    var picked by remember { mutableStateOf<String?>(null) }
+    val role = choices.firstOrNull { it.id == picked } ?: choices.firstOrNull { !it.system } ?: choices.firstOrNull()
     WorkforceDialog(
         stringResource(Res.string.wf_invite), { vm.openInvite(false) },
         footer = {
             FosButton(stringResource(Res.string.wf_cancel), { vm.openInvite(false) }, style = FosButtonStyle.Secondary)
             FosButton(stringResource(Res.string.wf_create_invite), {
                 if (!Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(email.trim())) emailError = true
-                else vm.invite(InviteRequest(email.trim(), role, team?.id.takeIf { role != UserRole.Customer }))
-            }, icon = FosIcons.Send, enabled = !state.busy)
+                else if (role != null) vm.invite(InviteRequest(email.trim(), UserRole(role.id), team?.id.takeIf { !customer }))
+            }, icon = FosIcons.Send, enabled = !state.busy && role != null)
         },
     ) {
         FosTextField(email, { email = it; emailError = false }, stringResource(Res.string.wf_email), Modifier.fillMaxWidth(), error = if (emailError) stringResource(Res.string.error_invalid_email) else null)
         // Customers report faults from their own small app; they have no employee role and no team.
         Text(stringResource(Res.string.wf_invite_kind), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
-        FosSegmentedControl(listOf(false, true), role == UserRole.Customer, { customer -> role = if (customer) UserRole.Customer else UserRole.FieldTechnician },
-            { customer -> stringResource(if (customer) Res.string.role_customer else Res.string.wf_kind_employee) })
-        if (role != UserRole.Customer) {
+        FosSegmentedControl(listOf(false, true), customer, { c -> customer = c; picked = null },
+            { c -> stringResource(if (c) Res.string.role_customer else Res.string.wf_kind_employee) })
+        if (choices.isEmpty()) {
+            // A new company has only the owner role until roles are created (Settings > Roles).
+            FosBanner(stringResource(if (customer) Res.string.rl_no_customer_role else Res.string.rl_no_roles_yet), FosBannerTone.Info)
+        } else if (choices.size > 1) {
             Text(stringResource(Res.string.wf_role), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
-            FosSegmentedControl(InvitableRoles, role, { role = it }, { roleLabel(it) })
+            FilterMenu(Res.string.set_role_value, role, choices, { it.name }, noneLabel = Res.string.role_other) { r -> if (r != null) picked = r.id }
+        }
+        if (!customer) {
             Text(stringResource(Res.string.wf_team_optional), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
             FilterMenu(Res.string.wf_filter_team, team, state.teams, { it.name }, noneLabel = Res.string.wf_no_team) { team = it }
         } else {

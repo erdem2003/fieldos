@@ -3,6 +3,7 @@ package com.fieldos.feature.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.fieldos.core.auth.AuthService
+import com.fieldos.core.session.Me
 import com.fieldos.core.session.Role
 import com.fieldos.core.session.SessionManager
 import com.fieldos.core.session.SessionState
@@ -26,14 +27,25 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
 
-enum class SettingsSection { Profile, Organization, Checklists, Users, Appearance, EmailReports, Billing }
+/** [permissions]: shown when the role has any of them (empty = everyone). */
+enum class SettingsSection(val permissions: List<String> = emptyList()) {
+    Profile,
+    Organization(listOf("settings.org")),
+    Checklists(listOf("checklists.manage")),
+    Users(listOf("employees.assign_role", "employees.freeze", "employees.invite")),
+    Roles(listOf("roles.manage")),
+    Audit(listOf("audit.view")),
+    Appearance,
+    EmailReports(listOf("reports.schedule")),
+    Billing(listOf("billing.manage")),
+}
 
 data class SettingsState(
     val section: SettingsSection = SettingsSection.Profile,
     val profile: Profile? = null,
     val org: OrgSettings? = null,
     val users: Users? = null,
-    val role: Role? = null,
+    val me: Me? = null,
     val theme: ThemeMode = ThemeMode.Light,
     val language: String? = null,
     val busy: Boolean = false,
@@ -41,8 +53,9 @@ data class SettingsState(
     /** Short confirmation (saved, reset e-mail sent). */
     val notice: StringResource? = null,
 ) {
-    /** Organization and Users are for company admins (the server enforces the same). */
-    val isAdmin: Boolean get() = role == Role.CompanyAdmin
+    /** Sections this person's role opens (the server enforces the same permissions). */
+    fun canSee(section: SettingsSection): Boolean = section.permissions.isEmpty() || section.permissions.any { me?.can(it) == true }
+    val sections: List<SettingsSection> get() = SettingsSection.entries.filter(::canSee)
 }
 
 class SettingsViewModel(
@@ -54,7 +67,7 @@ class SettingsViewModel(
     private val state = MutableStateFlow(
         SettingsState(
             section = if (prefs.takeReopenAppearance()) SettingsSection.Appearance else SettingsSection.Profile,
-            role = (session.session.value as? SessionState.Ready)?.me?.role,
+            me = (session.session.value as? SessionState.Ready)?.me,
             theme = prefs.themeMode.value,
             language = prefs.languageCode.value,
         ),
@@ -68,13 +81,9 @@ class SettingsViewModel(
     fun load() {
         viewModelScope.launch {
             run { api.profile() }?.let { p -> state.update { it.copy(profile = p) } }
-            if (state.value.isAdmin) {
-                run { api.org() }?.let { o -> state.update { it.copy(org = o) } }
-                run { api.users() }?.let { u -> state.update { it.copy(users = u) } }
-            } else {
-                // Everyone sees the company name and logo; only admins can change them.
-                runCatching { api.org() }.onSuccess { o -> state.update { it.copy(org = o) } }
-            }
+            // Everyone sees the company name and logo; settings.org may change them.
+            runCatching { api.org() }.onSuccess { o -> state.update { it.copy(org = o) } }
+            if (state.value.canSee(SettingsSection.Users)) run { api.users() }?.let { u -> state.update { it.copy(users = u) } }
         }
     }
 
@@ -106,7 +115,8 @@ class SettingsViewModel(
 
     fun setRole(uid: String, role: Role) = act { replaceUser(api.setRole(uid, role)) }
 
-    fun setDisabled(uid: String, disabled: Boolean) = act(notice = null) { replaceUser(api.setDisabled(uid, disabled)) }
+    fun setDisabled(uid: String, disabled: Boolean, reason: String? = null) =
+        act(notice = null) { replaceUser(api.setDisabled(uid, disabled, reason?.trim()?.ifBlank { null })) }
 
     fun cancelInvite(code: String) = act(notice = null) {
         api.cancelInvite(code)

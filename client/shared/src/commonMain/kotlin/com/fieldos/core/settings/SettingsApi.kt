@@ -59,7 +59,7 @@ interface SettingsApi {
     suspend fun removeLogo(): OrgSettings
     suspend fun users(): Users
     suspend fun setRole(uid: String, role: Role): Profile
-    suspend fun setDisabled(uid: String, disabled: Boolean): Profile
+    suspend fun setDisabled(uid: String, disabled: Boolean, reason: String? = null): Profile
     suspend fun cancelInvite(code: String)
     /** Bytes of `/v1/members/{uid}/photo` or `/v1/organization/logo` (versioned by the caller). */
     suspend fun image(path: String): ByteArray
@@ -83,8 +83,8 @@ class HttpSettingsApi(private val api: ApiClient) : SettingsApi {
     override suspend fun users(): Users = api.send { url("v1/admin/users") }.body()
     override suspend fun setRole(uid: String, role: Role): Profile =
         api.send { method = HttpMethod.Put; url("v1/admin/users/$uid/role"); setBody(RoleBody(role)) }.body()
-    override suspend fun setDisabled(uid: String, disabled: Boolean): Profile =
-        api.send { method = HttpMethod.Put; url("v1/admin/users/$uid/disabled"); setBody(DisabledBody(disabled)) }.body()
+    override suspend fun setDisabled(uid: String, disabled: Boolean, reason: String?): Profile =
+        api.send { method = HttpMethod.Put; url("v1/admin/users/$uid/disabled"); setBody(DisabledBody(disabled, reason)) }.body()
     override suspend fun cancelInvite(code: String) {
         api.send { method = HttpMethod.Delete; url("v1/admin/invites/$code") }
     }
@@ -98,4 +98,4 @@ private data class ProfileBody(@SerialName("display_name") val displayName: Stri
 private data class RoleBody(val role: Role)
 
 @Serializable
-private data class DisabledBody(val disabled: Boolean)
+private data class DisabledBody(val disabled: Boolean, val reason: String? = null)

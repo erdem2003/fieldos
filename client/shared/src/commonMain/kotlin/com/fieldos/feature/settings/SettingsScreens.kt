@@ -41,6 +41,7 @@ import com.fieldos.core.settings.OrgSettings
 import com.fieldos.core.settings.Profile
 import com.fieldos.core.settings.ThemeMode
 import com.fieldos.core.settings.rememberImagePicker
+import com.fieldos.core.roles.mayGrant
 import com.fieldos.designsystem.component.*
 import com.fieldos.designsystem.icon.FosIcons
 import com.fieldos.designsystem.theme.FosTheme
@@ -61,7 +62,7 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
         Text(stringResource(Res.string.nav_settings), style = FosTheme.typography.h1, color = c.textPrimary)
         Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s24)) {
             Column(Modifier.width(220.dp), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s2)) {
-                SettingsSection.entries.filter { state.isAdmin || it == SettingsSection.Profile || it == SettingsSection.Appearance }.forEach { s ->
+                state.sections.forEach { s ->
                     val selected = state.section == s
                     Column(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(FosTheme.radius.md)).background(if (selected) c.bgBrandSubtle else c.bgCanvas)
@@ -81,6 +82,8 @@ fun SettingsScreen(viewModel: SettingsViewModel) {
                     SettingsSection.Organization -> state.org?.let { OrganizationSection(it, state, viewModel) } ?: FosSkeletonList(rows = 3)
                     SettingsSection.Checklists -> com.fieldos.feature.inspections.ChecklistTemplatesSection(org.koin.compose.viewmodel.koinViewModel())
                     SettingsSection.Users -> UsersSection(state, viewModel)
+                    SettingsSection.Roles -> RolesSection(org.koin.compose.viewmodel.koinViewModel())
+                    SettingsSection.Audit -> AuditSection(org.koin.compose.viewmodel.koinViewModel())
                     SettingsSection.Appearance -> AppearanceSection(state, viewModel)
                     SettingsSection.EmailReports -> com.fieldos.feature.reports.EmailReportsSection(org.koin.compose.viewmodel.koinViewModel())
                     SettingsSection.Billing -> com.fieldos.feature.billing.BillingSection(org.koin.compose.viewmodel.koinViewModel())
@@ -95,6 +98,8 @@ private fun SettingsSection.title(): StringResource = when (this) {
     SettingsSection.Organization -> Res.string.set_org
     SettingsSection.Checklists -> Res.string.tpl_title_short
     SettingsSection.Users -> Res.string.set_users
+    SettingsSection.Roles -> Res.string.rl_title
+    SettingsSection.Audit -> Res.string.al_title
     SettingsSection.Appearance -> Res.string.set_appearance
     SettingsSection.EmailReports -> Res.string.ers_title
     SettingsSection.Billing -> Res.string.bill_title
@@ -106,6 +111,8 @@ private fun sectionHint(s: SettingsSection, state: SettingsState): String = when
     SettingsSection.Organization -> stringResource(Res.string.set_org_hint)
     SettingsSection.Checklists -> stringResource(Res.string.tpl_section_hint)
     SettingsSection.Users -> stringResource(Res.string.set_users_hint, state.users?.users?.size ?: 0, state.users?.invites?.size ?: 0)
+    SettingsSection.Roles -> stringResource(Res.string.rl_hint, com.fieldos.core.roles.companyRoles().size)
+    SettingsSection.Audit -> stringResource(Res.string.al_hint)
     SettingsSection.Appearance -> "${languageLabel(state.language)} · ${stringResource(state.theme.label())}"
     SettingsSection.EmailReports -> stringResource(Res.string.ers_hint)
     SettingsSection.Billing -> stringResource(Res.string.bill_hint)
@@ -125,15 +132,7 @@ private fun ThemeMode.label(): StringResource = when (this) {
 }
 
 @Composable
-fun Role?.label(): String = stringResource(
-    when (this) {
-        Role.CompanyAdmin -> Res.string.role_company_admin
-        Role.OperationsManager -> Res.string.role_operations_manager
-        Role.TeamLeader -> Res.string.role_team_leader
-        Role.FieldTechnician -> Res.string.role_field_technician
-        else -> Res.string.role_other
-    },
-)
+fun Role?.label(): String = com.fieldos.core.roles.roleName(this)
 
 @Composable
 private fun Card(title: StringResource, sub: StringResource? = null, content: @Composable ColumnScope.() -> Unit) {
@@ -255,13 +254,17 @@ private fun priorityName(p: String) = stringResource(
     when (p) { "CRITICAL" -> Res.string.priority_critical; "HIGH" -> Res.string.priority_high; "MEDIUM" -> Res.string.priority_medium; else -> Res.string.priority_low },
 )
 
-private val AssignableRoles = listOf(Role.CompanyAdmin, Role.OperationsManager, Role.TeamLeader, Role.FieldTechnician)
 
 @Composable
 private fun UsersSection(state: SettingsState, vm: SettingsViewModel) {
     val users = state.users ?: return FosSkeletonList(rows = 4)
     val me = state.profile?.uid
     val c = FosTheme.colors
+    val roles = com.fieldos.core.roles.companyRoles()
+    val canAssign = state.me?.can("employees.assign_role") == true
+    val canFreeze = state.me?.can("employees.freeze") == true
+    var freezing by remember { mutableStateOf<Profile?>(null) }
+    freezing?.let { who -> FreezeDialog(who.displayName, { freezing = null }) { reason -> vm.setDisabled(who.uid, true, reason); freezing = null } }
     Card(Res.string.set_users_title, Res.string.set_users_sub) {
         Text(stringResource(Res.string.set_users_count, users.users.size), style = FosTheme.typography.overline, color = c.textTertiary)
         users.users.forEach { u ->
@@ -272,11 +275,15 @@ private fun UsersSection(state: SettingsState, vm: SettingsViewModel) {
                     Text(u.displayName + if (u.uid == me) " · " + stringResource(Res.string.set_you) else "", style = FosTheme.typography.bodyStrong, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(u.email.orEmpty(), style = FosTheme.typography.caption, color = c.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                if (u.uid == me) Text(u.role.label(), style = FosTheme.typography.bodySmall, color = c.textSecondary)
-                else FilterMenu(Res.string.set_role_value, u.role, AssignableRoles, { it.label() }, noneLabel = Res.string.role_other) { r -> if (r != null && r != u.role) vm.setRole(u.uid, r) }
+                val current = roles.firstOrNull { it.id == u.role?.id }
+                // Same kind only (customers stay customers); only roles this person may hand out.
+                val choices = roles.filter { it.isCustomerRole == (current?.isCustomerRole ?: false) && state.me?.mayGrant(it) == true }
+                if (u.uid == me || !canAssign || (current != null && state.me?.mayGrant(current) != true)) RoleChip(current, u.role.label())
+                else FilterMenu(Res.string.set_role_value, current, choices, { it.name }, noneLabel = Res.string.role_other) { r -> if (r != null && r.id != u.role?.id) vm.setRole(u.uid, Role(r.id)) }
                 FosBadge(stringResource(if (u.disabled) Res.string.set_disabled else Res.string.set_active), if (u.disabled) FosBadgeTone.Neutral else FosBadgeTone.Success)
-                if (u.uid != me) FosButton(
-                    stringResource(if (u.disabled) Res.string.set_enable else Res.string.set_disable), { vm.setDisabled(u.uid, !u.disabled) },
+                if (u.uid != me && canFreeze) FosButton(
+                    stringResource(if (u.disabled) Res.string.set_enable else Res.string.set_disable),
+                    { if (u.disabled) vm.setDisabled(u.uid, false) else freezing = u },
                     style = FosButtonStyle.Secondary, size = FosButtonSize.Small, enabled = !state.busy,
                 )
             }
@@ -438,5 +445,30 @@ private fun <T> ChoiceDialog(title: String, options: List<Pair<T, String>>, sele
                 options.forEach { (value, label) -> Choice(label, value == selected, Modifier.fillMaxWidth()) { onPick(value) } }
             }
         }
+    }
+}
+
+/** A role with its color dot (Figma: Kullanıcılar · Rol ata). */
+@Composable
+fun RoleChip(role: com.fieldos.core.roles.CompanyRole?, fallback: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.dp).clip(androidx.compose.foundation.shape.CircleShape).background(role?.swatch ?: FosTheme.colors.borderStrong))
+        Text(role?.name ?: fallback, style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
+    }
+}
+
+/** Freezing asks for an optional reason; it is kept in the change log (Figma: Değişiklik kaydı). */
+@Composable
+private fun FreezeDialog(name: String, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    var reason by remember { mutableStateOf("") }
+    WorkforceDialog(
+        stringResource(Res.string.set_freeze_title, name), onDismiss,
+        footer = {
+            FosButton(stringResource(Res.string.wf_cancel), onDismiss, style = FosButtonStyle.Secondary)
+            FosButton(stringResource(Res.string.set_disable), { onConfirm(reason) }, style = FosButtonStyle.Danger)
+        },
+    ) {
+        Text(stringResource(Res.string.set_freeze_body), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
+        FosTextField(reason, { if (it.length <= 200) reason = it }, stringResource(Res.string.set_freeze_reason), Modifier.fillMaxWidth())
     }
 }

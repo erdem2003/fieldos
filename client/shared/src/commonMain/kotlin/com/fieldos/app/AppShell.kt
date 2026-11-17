@@ -130,13 +130,14 @@ fun shellLayoutFor(width: Dp): ShellLayout = when {
 fun AppShell() {
     // Customers get their own small app (Figma: Müşteri portalı), on phone and web alike.
     val session = koinInject<com.fieldos.core.session.SessionManager>().session.collectAsStateWithLifecycle().value
-    if ((session as? com.fieldos.core.session.SessionState.Ready)?.me?.role == com.fieldos.core.session.Role.Customer) {
+    val me = (session as? com.fieldos.core.session.SessionState.Ready)?.me
+    if (me?.isCustomer == true) {
         com.fieldos.feature.customers.CustomerShell()
         return
     }
     // Technicians work from the field app (Bugün, Görevler, Tara, Harita, Profil); on a wide browser it
     // stays a phone-width column instead of the supervisors' web shell, whose pages they may not use.
-    if ((session as? com.fieldos.core.session.SessionState.Ready)?.me?.role == com.fieldos.core.session.Role.FieldTechnician) {
+    if (me?.usesFieldApp == true) {
         Box(Modifier.fillMaxSize().background(FosTheme.colors.bgCanvas), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 480.dp).fillMaxHeight()) { MobileShell() }
         }
@@ -159,7 +160,9 @@ private const val AssetDetailRoute = "assets/{id}"
 private fun WebShell(compactSidebar: Boolean) {
     val nav = rememberNavController()
     val prefs = koinInject<AppPreferences>()
-    val start = remember { if (prefs.takeReopenSettings()) WebDestination.Settings else WebDestination.Dashboard }
+    val me = (koinInject<com.fieldos.core.session.SessionManager>().session.collectAsStateWithLifecycle().value as? com.fieldos.core.session.SessionState.Ready)?.me
+    val visible = visibleDestinations(me)
+    val start = remember { if (prefs.takeReopenSettings()) WebDestination.Settings else visible.first() }
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     // Detail pages keep their parent section highlighted in the sidebar.
     val current = when (route) {
@@ -174,7 +177,7 @@ private fun WebShell(compactSidebar: Boolean) {
         // Unread chat messages next to "Mesajlar" (Figma: Dashboard sidebar).
         val chats = koinViewModel<MessagesViewModel>()
         val unread = chats.uiState.collectAsStateWithLifecycle().value.unreadTotal
-        Sidebar(current, compactSidebar, mapOf(WebDestination.Messages to unread)) { dest -> nav.navigateSingleTop(dest.name) }
+        Sidebar(current, compactSidebar, visible, mapOf(WebDestination.Messages to unread)) { dest -> nav.navigateSingleTop(dest.name) }
         Box(Modifier.width(1.dp).fillMaxHeight().background(FosTheme.colors.borderDefault))
         Column(Modifier.weight(1f).fillMaxHeight()) {
             val notifications = koinViewModel<NotificationsViewModel>()
@@ -258,7 +261,7 @@ private fun WebShell(compactSidebar: Boolean) {
 }
 
 @Composable
-private fun Sidebar(currentRoute: String?, compact: Boolean, counts: Map<WebDestination, Int>, onNavigate: (WebDestination) -> Unit) {
+private fun Sidebar(currentRoute: String?, compact: Boolean, visible: List<WebDestination>, counts: Map<WebDestination, Int>, onNavigate: (WebDestination) -> Unit) {
     val c = FosTheme.colors
     Column(
         Modifier.fillMaxHeight().width(if (compact) 64.dp else 248.dp).background(c.bgSurface)
@@ -278,7 +281,7 @@ private fun Sidebar(currentRoute: String?, compact: Boolean, counts: Map<WebDest
             if (!compact) Text(stringResource(Res.string.app_name), style = FosTheme.typography.h3, color = c.textPrimary)
         }
         if (!compact) SidebarCompany()
-        NavGroup.entries.forEach { group ->
+        NavGroup.entries.filter { g -> visible.any { it.group == g } }.forEach { group ->
             if (!compact) {
                 Text(
                     stringResource(group.title).uppercase(),
@@ -289,7 +292,7 @@ private fun Sidebar(currentRoute: String?, compact: Boolean, counts: Map<WebDest
             } else {
                 Spacer(Modifier.height(FosTheme.space.s12))
             }
-            WebDestination.entries.filter { it.group == group }.forEach { dest ->
+            visible.filter { it.group == group }.forEach { dest ->
                 val count = counts[dest] ?: 0
                 FosNavItem(
                     dest.icon, stringResource(dest.label), currentRoute == dest.name, { onNavigate(dest) }, compact = compact,
@@ -375,9 +378,8 @@ private fun MobileShell() {
     var chatOpen by remember { mutableStateOf(false) }
     var scannedCode by remember { mutableStateOf<String?>(null) }
     var showAssistant by remember { mutableStateOf(false) }
-    // The assistant is for supervisors (the server refuses technicians).
-    val role = (koinInject<com.fieldos.core.session.SessionManager>().session.collectAsStateWithLifecycle().value as? com.fieldos.core.session.SessionState.Ready)?.me?.role
-    val supervisor = role in setOf(com.fieldos.core.session.Role.CompanyAdmin, com.fieldos.core.session.Role.OperationsManager, com.fieldos.core.session.Role.TeamLeader)
+    // Supervisor tools (assistant, team board) follow the role's permissions; the server checks them too.
+    val me = (koinInject<com.fieldos.core.session.SessionManager>().session.collectAsStateWithLifecycle().value as? com.fieldos.core.session.SessionState.Ready)?.me
     val messages = koinViewModel<MessagesViewModel>()
     val msg by messages.uiState.collectAsStateWithLifecycle()
     val notifications = koinViewModel<NotificationsViewModel>()
@@ -464,7 +466,7 @@ private fun MobileShell() {
                     onOpenWorkOrder = { id -> showAssistant = false; selected = MobileDestination.Tasks; openTask = id },
                     onBack = { showAssistant = false },
                 )
-                selected == MobileDestination.Profile -> if (supervisor) {
+                selected == MobileDestination.Profile -> if (me?.can("assistant.use") == true) {
                     val ai by koinViewModel<com.fieldos.feature.assistant.AssistantViewModel>().uiState.collectAsStateWithLifecycle()
                     MobileProfileScreen(
                         koinViewModel<SettingsViewModel>(), notifications, teamName = null,
