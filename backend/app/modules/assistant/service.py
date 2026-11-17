@@ -18,10 +18,10 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
 
-from app.core.security import Principal
+from app.core.security import Principal, role_name
 from app.modules.assistant.model import ChatModel, ModelError
 from app.modules.assistant.tools import SPECS, AssistantTools
-from app.modules.workorders.domain import SUPERVISOR_ROLES, WorkOrder
+from app.modules.workorders.domain import WorkOrder
 
 MAX_MESSAGES = 12
 MAX_CHARS = 2000
@@ -130,7 +130,7 @@ class AssistantService:
             today=now.date().isoformat(),
             time_zone=self.time_zone(org_id),
             name=name or "-",
-            role=principal.role,
+            role=role_name(principal) or principal.role_id,
         )
         convo: list[dict] = [{"role": "system", "content": prompt}, *history]
         seen: dict[str, WorkOrder] = {}
@@ -253,7 +253,7 @@ class AssistantService:
 
     def _org(self, principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role not in SUPERVISOR_ROLES:
+        if not principal.can("assistant.use"):
             raise AssistantError("forbidden", "Role cannot use the assistant")
         return org_id
 

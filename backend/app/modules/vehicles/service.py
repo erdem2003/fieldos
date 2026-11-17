@@ -19,10 +19,8 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
-from app.core.security import Principal, Role
+from app.core.security import Principal
 
-MANAGERS = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER})
-VIEWERS = MANAGERS | {Role.TEAM_LEADER, Role.FIELD_TECHNICIAN}
 TYPES = ("van", "light_commercial", "pickup", "crane_truck", "car", "other")
 STATUSES = ("active", "in_service", "faulty", "inactive")
 DUE_SOON = timedelta(days=30)
@@ -171,14 +169,14 @@ class VehicleService:
     @staticmethod
     def _viewer(principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role not in VIEWERS:
+        if not principal.can("vehicles.view"):
             raise VehicleError("forbidden", "Role cannot view vehicles")
         return org_id
 
     @staticmethod
     def _manager(principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role not in MANAGERS:
+        if not principal.can("vehicles.manage"):
             raise VehicleError("forbidden", "Role cannot manage vehicles")
         return org_id
 

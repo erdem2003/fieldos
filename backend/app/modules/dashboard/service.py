@@ -12,12 +12,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from app.core.security import Principal, Role
+from app.core.security import Principal
 from app.modules.workforce.service import Team, WorkforceRepository
 from app.modules.workorders.domain import Priority, WorkOrder, WorkOrderEvent, WorkOrderStatus
 
 S = WorkOrderStatus
-VIEWER_ROLES = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER, Role.TEAM_LEADER})
 OPEN_STATUSES = (
     S.CREATED,
     S.ASSIGNED,
@@ -189,7 +188,7 @@ class DashboardService:
 
     def dashboard(self, principal: Principal, period: str = "today") -> Dashboard:
         org_id = principal.require_organization()
-        if principal.role not in VIEWER_ROLES:
+        if not principal.can("dashboard.view"):
             raise DashboardError("forbidden", "Role cannot view the dashboard")
         if period not in PERIOD_DAYS:
             raise DashboardError("invalid", "Unknown period")
@@ -236,7 +235,7 @@ class DashboardService:
 
     def approvals(self, principal: Principal) -> Approvals:
         org_id = principal.require_organization()
-        if principal.role not in VIEWER_ROLES:
+        if not principal.can("workorders.approve"):
             raise DashboardError("forbidden", "Role cannot review decisions")
         open_work = self._visible(principal, self.repo.open_work(org_id, MAX_OPEN))
         teams = self._own_teams(principal, self._teams(org_id, open_work))

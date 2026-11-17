@@ -5,7 +5,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 
-from app.core.security import CurrentPrincipal, Role
+from app.core.security import CurrentPrincipal
 from app.modules.settings.service import (
     MAX_UPLOAD,
     OrgSettings,
@@ -104,11 +104,12 @@ class UsersOut(BaseModel):
 
 
 class RoleIn(BaseModel):
-    role: Role
+    role: str = Field(min_length=1, max_length=64)  # company role id
 
 
 class DisabledIn(BaseModel):
     disabled: bool
+    reason: str | None = Field(default=None, max_length=200)
 
 
 # ---- profile ------------------------------------------------------------------------------------
@@ -231,7 +232,7 @@ def put_role(uid: str, body: RoleIn, principal: CurrentPrincipal, service: Servi
 @router.put("/admin/users/{uid}/disabled", response_model=ProfileOut)
 def put_disabled(uid: str, body: DisabledIn, principal: CurrentPrincipal, service: Service):
     try:
-        return ProfileOut.of(service.set_disabled(principal, uid, body.disabled))
+        return ProfileOut.of(service.set_disabled(principal, uid, body.disabled, body.reason))
     except SettingsError as e:
         raise _fail(e) from e
 

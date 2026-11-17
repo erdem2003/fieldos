@@ -24,15 +24,13 @@ from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Protocol
 
-from app.core.security import Principal, Role
+from app.core.security import Principal
 from app.modules.notifications.events import WorkOrderChange
 from app.modules.workorders.domain import Location, Priority, WorkOrder, WorkOrderStatus
 from app.modules.workorders.service import WorkOrderService
 
 logger = logging.getLogger(__name__)
 S = WorkOrderStatus
-MANAGERS = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER})
-VIEWERS = MANAGERS | {Role.TEAM_LEADER, Role.FIELD_TECHNICIAN}
 STATUSES = ("active", "faulty", "maintenance", "inactive")
 DUE_SOON = timedelta(days=14)
 OPEN = frozenset(set(S) - {S.COMPLETED, S.CANCELLED})
@@ -277,7 +275,7 @@ class AssetService:
             except InspectionError as e:
                 raise AssetError("invalid", str(e)) from e
         elif content_type == F.PDF_TYPE:
-            if principal.role not in MANAGERS:
+            if not principal.can("assets.manage"):
                 raise AssetError("forbidden", "Only managers add documents")
             if len(data) > F.MAX_PDF or not data.startswith(b"%PDF"):
                 raise AssetError("invalid", "Send a PDF of at most 10 MB")
@@ -320,14 +318,14 @@ class AssetService:
     @staticmethod
     def _viewer(principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role not in VIEWERS:
+        if not principal.can("assets.view"):
             raise AssetError("forbidden", "Role cannot view assets")
         return org_id
 
     @staticmethod
     def _manager(principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role not in MANAGERS:
+        if not principal.can("assets.manage"):
             raise AssetError("forbidden", "Role cannot manage assets")
         return org_id
 

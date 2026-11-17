@@ -17,13 +17,9 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from app.core.security import Principal, Role
+from app.core.security import Principal
 
-ADMIN_ROLES = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER})
 # Everyone working for the organization may see colleagues and teams (names shown on tasks).
-VIEWER_ROLES = frozenset(
-    {Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER, Role.TEAM_LEADER, Role.FIELD_TECHNICIAN}
-)
 # Work orders in these statuses count towards current load.
 ACTIVE_STATUSES = ("ASSIGNED", "ACCEPTED", "ON_THE_WAY", "IN_PROGRESS", "BLOCKED")
 # A member working on one of these is shown as "in the field".
@@ -326,14 +322,14 @@ class WorkforceService:
     @staticmethod
     def _viewer(principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role not in VIEWER_ROLES:
+        if not (principal.can("employees.view") or principal.can("teams.view")):
             raise WorkforceError("forbidden", "Role cannot view the workforce")
         return org_id
 
     @staticmethod
-    def _admin(principal: Principal) -> str:
+    def _admin(principal: Principal, permission: str = "teams.manage") -> str:
         org_id = principal.require_organization()
-        if principal.role not in ADMIN_ROLES:
+        if not principal.can(permission):
             raise WorkforceError("forbidden", "Role cannot manage the workforce")
         return org_id
 
@@ -385,7 +381,7 @@ class WorkforceService:
         availability: str | None = None,
         availability_until: datetime | None = None,
     ) -> MemberView:
-        org_id = self._admin(principal)
+        org_id = self._admin(principal, "employees.position")
         member = next((m for m in self.repo.members(org_id) if m.uid == uid), None)
         if member is None:
             raise WorkforceError("not_found", "Member not found")

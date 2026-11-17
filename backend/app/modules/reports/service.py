@@ -14,12 +14,11 @@ from datetime import UTC, date, datetime, time, timedelta
 from typing import Protocol
 from zoneinfo import ZoneInfo
 
-from app.core.security import Principal, Role
+from app.core.security import Principal
 from app.modules.workforce.service import Team, WorkforceRepository
 from app.modules.workorders.domain import WorkOrder, WorkOrderStatus
 
 S = WorkOrderStatus
-VIEWERS = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER, Role.TEAM_LEADER})
 MAX_DAYS = 366
 MAX_ROWS = 5000
 MAINTENANCE_CATEGORY = "Bakım"
@@ -109,7 +108,7 @@ class ReportService:
         region: str | None = None,
     ) -> Report:
         org_id = principal.require_organization()
-        if principal.role not in VIEWERS:
+        if not principal.can("reports.view"):
             raise ReportError("forbidden", "Role cannot view reports")
         if end < start:
             raise ReportError("invalid", "End date is before start date")

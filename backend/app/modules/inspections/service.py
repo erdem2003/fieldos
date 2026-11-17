@@ -22,13 +22,12 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
 
-from app.core.security import Principal, Role
+from app.core.security import Principal
 from app.modules.workorders.domain import WorkOrder, WorkOrderStatus
 from app.modules.workorders.service import WorkOrderError, WorkOrderService
 
 S = WorkOrderStatus
 FALLBACK = "Genel"
-EDITORS = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER})
 MAX_PHOTOS = 6
 MAX_UPLOAD = 8 * 1024 * 1024
 PHOTO_EDGE = 1280
@@ -122,7 +121,7 @@ class InspectionService:
 
     def set_templates(self, principal: Principal, templates: list[Template]) -> list[Template]:
         org_id = principal.require_organization()
-        if principal.role not in EDITORS:
+        if not principal.can("checklists.manage"):
             raise InspectionError("forbidden", "Role cannot edit checklists")
         clean: list[Template] = []
         seen: set[str] = set()

@@ -57,7 +57,7 @@ class FakeClaims:
         self.claims: dict[str, dict] = {}
 
     def set_claims(self, uid: str, organization_id: str, role: Role) -> None:
-        self.claims[uid] = {"org": organization_id, "role": role.value}
+        self.claims[uid] = {"org": organization_id, "role": getattr(role, "value", role)}
 
 
 class InMemoryWorkOrderRepository:
@@ -713,7 +713,7 @@ class FakeAuthAdmin:
         self.disabled = {}
 
     def set_role(self, uid, org_id, role):
-        self.roles[uid] = role.value
+        self.roles[uid] = getattr(role, "value", role)
 
     def set_disabled(self, uid, disabled):
         self.disabled[uid] = disabled

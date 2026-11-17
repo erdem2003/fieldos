@@ -70,7 +70,9 @@ def test_org_settings_drive_new_work_order_sla_and_location(client):
 
 
 def test_roles_disable_and_invites(client, auth_admin, settings_repo):
-    assert client.get("/v1/admin/users", headers=auth("ops-a")).status_code == 403
+    # Operations managers may invite, so they see the list; technicians do not.
+    assert client.get("/v1/admin/users", headers=auth("ops-a")).status_code == 200
+    assert client.get("/v1/admin/users", headers=auth("tech-a")).status_code == 403
     assert len(client.get("/v1/admin/users", headers=auth("admin-a")).json()["users"]) == 4
     r = client.put("/v1/admin/users/u-tech-a/role", json={"role": "team_leader"}, headers=auth("admin-a"))
     assert r.status_code == 200 and r.json()["role"] == "team_leader"

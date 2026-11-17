@@ -19,13 +19,11 @@ from typing import Protocol
 from zoneinfo import ZoneInfo
 
 from app.core.realtime import Broker, NullBroker
-from app.core.security import Principal, Role
+from app.core.security import Principal
 from app.modules.workforce.service import AvailabilityMode, WorkforceRepository, on_shift
 from app.modules.workorders.domain import WorkOrder, WorkOrderStatus
 
 S = WorkOrderStatus
-SHARER_ROLES = frozenset({Role.FIELD_TECHNICIAN, Role.TEAM_LEADER})
-VIEWER_ROLES = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER, Role.TEAM_LEADER})
 SHARE_STATUSES = frozenset({"ON_THE_WAY", "IN_PROGRESS"})
 logger = logging.getLogger(__name__)
 INTERVAL_SECONDS = 30
@@ -157,7 +155,7 @@ class LocationService:
         return Policy(reason == Reason.SHARING, reason, self._settings(org_id)[0], paused_at)
 
     def _reason(self, org_id: str, principal: Principal, paused_at: datetime | None) -> str:
-        if principal.role not in SHARER_ROLES:
+        if not principal.can("location.share"):
             return Reason.NOT_FIELD_ROLE
         member = next((m for m in self.workforce.members(org_id) if m.uid == principal.uid), None)
         if member is None:
@@ -202,7 +200,7 @@ class LocationService:
 
     def pause(self, principal: Principal, paused: bool) -> Policy:
         org_id = principal.require_organization()
-        if principal.role not in SHARER_ROLES:
+        if not principal.can("location.share"):
             raise LocationError("forbidden", "Only field staff share their location")
         self.repo.set_paused(org_id, principal.uid, self.now() if paused else None)
         self.broker.publish(org_id, {"type": "location", "uid": principal.uid})
@@ -213,7 +211,7 @@ class LocationService:
     def live(self, principal: Principal) -> tuple[list[LiveMember], list[WorkOrder]]:
         """Field staff with a known position (fresh or stale) and open work orders for the map."""
         org_id = principal.require_organization()
-        if principal.role not in VIEWER_ROLES:
+        if not principal.can("location.view"):
             raise LocationError("forbidden", "Role cannot view the operations map")
         now = self.now()
         open_work = self.work.open_work(org_id, 500)

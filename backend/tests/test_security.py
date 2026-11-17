@@ -33,17 +33,22 @@ def test_me_rejects_invalid_token(client):
 def test_me_returns_tenant_and_role(client):
     r = client.get("/v1/me", headers=auth("tech-a"))
     assert r.status_code == 200
-    assert r.json() == {
+    body = r.json()
+    assert {k: body[k] for k in ("uid", "email", "organization_id", "role", "role_name", "app")} == {
         "uid": "u-tech-a",
         "email": "elif@bogazici-elektrik.com.tr",
         "organization_id": "org-a",
         "role": "field_technician",
+        "role_name": "Saha Teknisyeni",
+        "app": "field",
     }
+    assert body["permissions"]["workorders.view"] == "own" and "workorders.approve" not in body["permissions"]
+    assert body["super_admin"] is False
 
 
 def test_unknown_role_claim_is_ignored(client):
     r = client.get("/v1/me", headers=auth("forged-role"))
-    assert r.json()["role"] is None
+    assert r.json()["role"] is None and r.json()["permissions"] == {}
 
 
 def test_require_roles(app, client):

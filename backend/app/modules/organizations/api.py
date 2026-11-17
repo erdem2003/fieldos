@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, EmailStr, Field
 
-from app.core.security import CurrentPrincipal, Principal, Role, ensure_same_tenant, require_roles
+from app.core.security import CurrentPrincipal, Principal, ensure_same_tenant, require_permission
 from app.modules.organizations.service import OrganizationError, OrganizationService
 
 router = APIRouter(prefix="/v1", tags=["organizations"])
@@ -55,7 +55,7 @@ def create_organization(body: CreateOrganizationRequest, principal: CurrentPrinc
 
 class CreateInviteRequest(BaseModel):
     email: EmailStr
-    role: Role
+    role: str = Field(min_length=1, max_length=64)  # company role id
     team_name: str | None = Field(default=None, max_length=80)
     team_id: str | None = Field(default=None, max_length=64)
 
@@ -65,7 +65,7 @@ class CreateInviteResponse(BaseModel):
     expires_at: str
 
 
-InviterPrincipal = Annotated[Principal, Depends(require_roles(Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER))]
+InviterPrincipal = Annotated[Principal, Depends(require_permission("employees.invite"))]
 
 
 @router.post(
@@ -94,7 +94,8 @@ def create_invite(
 class PendingInviteResponse(BaseModel):
     code: str
     email: str
-    role: Role
+    role: str
+    role_name: str
     team_name: str | None
     expires_at: str
 
@@ -110,7 +111,8 @@ def list_invites(organization_id: str, principal: InviterPrincipal, service: Ser
         PendingInviteResponse(
             code=i.code,
             email=i.email,
-            role=Role(i.role),
+            role=i.role,
+            role_name=service.role_name(organization_id, i.role),
             team_name=i.team_name,
             expires_at=i.expires_at.isoformat(),
         )
@@ -122,7 +124,9 @@ class InvitePreviewResponse(BaseModel):
     organization_name: str
     team_name: str | None
     invited_by: str
-    role: Role
+    role: str
+    role_name: str
+    app: str
     email: str
 
 
@@ -137,7 +141,9 @@ def preview_invite(code: str, service: Service):
         organization_name=invite.organization_name,
         team_name=invite.team_name,
         invited_by=invite.invited_by_name,
-        role=Role(invite.role),
+        role=invite.role,
+        role_name=service.role_name(invite.organization_id, invite.role),
+        app=service.role_app(invite.organization_id, invite.role),
         email=invite.email,
     )
 

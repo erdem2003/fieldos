@@ -16,6 +16,7 @@ from app.core.security import (
     FirebaseTokenVerifier,
     TokenVerifier,
     set_read_only_check,
+    set_role_resolver,
     set_suspension_check,
     set_token_verifier,
 )
@@ -25,6 +26,7 @@ from app.modules.assets.service import AssetService
 from app.modules.assistant.api import router as assistant_router
 from app.modules.assistant.api import set_assistant_service
 from app.modules.assistant.service import AssistantService
+from app.modules.audit.service import AuditRepository, AuditService
 from app.modules.billing.api import router as billing_router
 from app.modules.billing.api import set_billing_service
 from app.modules.billing.service import BillingService
@@ -57,6 +59,9 @@ from app.modules.reports.api import router as reports_router
 from app.modules.reports.api import set_report_service, set_schedule_service
 from app.modules.reports.schedule import ReportScheduleService
 from app.modules.reports.service import ReportService
+from app.modules.roles.api import router as roles_router
+from app.modules.roles.api import set_role_service
+from app.modules.roles.service import RoleRepository, RoleService
 from app.modules.settings.api import router as settings_router
 from app.modules.settings.api import set_settings_service
 from app.modules.settings.service import FirebaseAuthAdmin, OrgSettingsCache, SettingsService
@@ -95,6 +100,8 @@ def create_app(
     schedule_service: ReportScheduleService | None = None,
     billing_service: BillingService | None = None,
     broker: Broker | None = None,
+    role_repo: RoleRepository | None = None,
+    audit_repo: AuditRepository | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     broker = broker or create_broker(settings.redis_url or None)
@@ -267,6 +274,32 @@ def create_app(
         work_order_service.sla_hours = settings_service.cache.sla_hours
         location_service.org_policy = settings_service.cache.location
     set_settings_service(settings_service)
+    # Company roles and the change log (Settings > Roles, Değişiklik kaydı).
+    if role_repo is None or audit_repo is None:
+        from app.core.firebase import firestore_client
+        from app.modules.audit.service import FirestoreAuditRepository
+        from app.modules.roles.service import FirestoreRoleRepository
+
+        roles_db = firestore_client(settings.firebase_project_id)
+        role_repo = role_repo or FirestoreRoleRepository(roles_db)
+        audit_repo = audit_repo or FirestoreAuditRepository(roles_db)
+    people_repo = workforce_service.repo
+    role_service = RoleService(
+        role_repo, members=lambda org: {m.uid: m.role for m in people_repo.members(org)}
+    )
+    audit_service = AuditService(
+        audit_repo, names=lambda org: {m.uid: m.display_name for m in people_repo.members(org)}
+    )
+    role_service.audit = audit_service.record
+    set_role_resolver(role_service.resolve)
+    set_role_service(role_service, audit_service)
+    organization_service.roles = role_service.resolve
+    organization_service.audit = audit_service.record
+    settings_service.roles = role_service.resolve
+    settings_service.audit = audit_service.record
+    notification_service.grants_of = lambda org, rid: (
+        r.grants if (r := role_service.resolve(org, rid)) else {}
+    )
     if assistant_service is None:
         from app.core.firebase import firestore_client
         from app.modules.assistant.model import OpenAIChatModel
@@ -479,5 +512,6 @@ def create_app(
     app.include_router(platform_router)
     app.include_router(billing_router)
     app.include_router(reports_router)
+    app.include_router(roles_router)
     app.include_router(settings_router)
     return app

@@ -76,6 +76,8 @@ def test_admin_invites_and_invitee_joins(client, repo, claims):
         "team_name": "Kadıköy-2",
         "invited_by": "Admin A",
         "role": "field_technician",
+        "role_name": "Saha Teknisyeni",
+        "app": "field",
         "email": "elif.demir@bogazici-elektrik.com.tr",
     }
 
@@ -113,7 +115,8 @@ def test_super_admin_role_cannot_be_invited(client, repo):
         json={"email": "x@bogazici-elektrik.com.tr", "role": "super_admin"},
         headers=auth("admin-a"),
     )
-    assert r.status_code == 403
+    # Not a company role at all.
+    assert r.status_code == 422
 
 
 def test_invite_for_other_email_is_rejected(client, repo):

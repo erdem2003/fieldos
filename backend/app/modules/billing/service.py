@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
-from app.core.security import Principal, Role
+from app.core.security import Principal
 
 TRIAL_DAYS = 14
 
@@ -249,7 +249,7 @@ class BillingService:
 
     @staticmethod
     def _admin(principal: Principal) -> str:
-        if principal.role != Role.COMPANY_ADMIN or not principal.organization_id:
+        if not principal.can("billing.manage") or not principal.organization_id:
             raise BillingError("forbidden", "Only the company admin manages the subscription")
         return principal.organization_id
 

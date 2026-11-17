@@ -7,11 +7,11 @@ All endpoints except `/healthz` require `Authorization: Bearer <Firebase ID toke
 | Method | Path | Auth | Description |
 |---|---|---|---|
 | GET | `/healthz` | public | Liveness probe |
-| GET | `/v1/me` | any signed-in user | Identity as seen by the backend: `uid`, `email`, `organization_id`, `role` |
+| GET | `/v1/me` | any signed-in user | Identity as seen by the backend: `uid`, `email`, `organization_id`, `role` (company role id), `role_name`, `app` (`admin` management panel / `field` field app / `customer` portal), `permissions` {key: scope or null}, `super_admin`. An unknown or deleted role gives `role: null` and no permissions |
 | POST | `/v1/organizations` | signed-in user without organization | Self-service sign-up: creates the organization, makes the caller `company_admin`, sets custom claims. Body: `name`, `sector`, `team_size` (`1-20`, `21-100`, `101-500`, `500+`), `time_zone`, `admin_name`. 409 if already a member |
-| POST | `/v1/organizations/{id}/invites` | `company_admin`, `operations_manager` of that org | Creates a single-use invite code (`XXX-XXX-XXX`, 7 days). Body: `email`, `role`, `team_id?` (the member joins that team on accept) or `team_name?`. Operations managers cannot invite admins; nobody can invite `super_admin` |
-| GET | `/v1/invites/{code}` | public | Invite preview before sign-up: `organization_name`, `team_name`, `invited_by`, `role`, `email`. 404 if unknown, used or expired |
-| GET | `/v1/organizations/{id}/invites` | `company_admin`, `operations_manager` of that org | Pending, unexpired invites: `code`, `email`, `role`, `team_name`, `expires_at` |
+| POST | `/v1/organizations/{id}/invites` | `employees.invite` in that org | Creates a single-use invite code (`XXX-XXX-XXX`, 7 days). Body: `email`, `role` (company role id), `team_id?` (the member joins that team on accept) or `team_name?`. The owner role only by an owner; any other role only if the inviter's permissions cover it (403). Unknown role 422 |
+| GET | `/v1/invites/{code}` | public | Invite preview before sign-up: `organization_name`, `team_name`, `invited_by`, `role`, `role_name`, `app`, `email`. 404 if unknown, used or expired |
+| GET | `/v1/organizations/{id}/invites` | `employees.invite` in that org | Pending, unexpired invites: `code`, `email`, `role`, `role_name`, `team_name`, `expires_at` |
 | POST | `/v1/invites/{code}/accept` | signed-in user whose email matches the invite | Body `{display_name}`. Joins the organization with the invited role (and team) and sets custom claims. 404 for a wrong email (does not confirm the code exists) |
 
 ### Work orders
@@ -153,12 +153,26 @@ New work orders without coordinates are geocoded from the address (OpenStreetMap
 | GET / PUT | `/v1/me/profile` | any organization member | `{uid, display_name, email, role, phone, photo_version, disabled}`; PUT takes `display_name` (2–80) and `phone` (≤30, optional) |
 | PUT / DELETE | `/v1/me/photo` | any organization member | Raw `image/*` body (JPG or PNG, ≤5 MB). Cropped square and stored as a 256 px JPEG in Firestore (`organizations/{org}/images/{uid}`); `photo_version` changes on every upload |
 | GET | `/v1/members/{uid}/photo?v={photo_version}` | any organization member | The photo; `Cache-Control: immutable`, so clients put the version in the URL |
-| GET / PUT | `/v1/organization/settings` | read: any member; write: `company_admin` | `name`, `time_zone` (IANA), `sla_hours` {CRITICAL, HIGH, MEDIUM, LOW} each 1–720, `location_interval_seconds` 15–600, `location_retention_days` 1–90, `logo_version`, read-only `utc_offset_minutes` (the zone's current offset). New work orders and location sharing use these values (cached ~1 minute per instance) |
-| GET / PUT / DELETE | `/v1/organization/logo` | read: any member; write: `company_admin` | Same image rules as the profile photo |
-| GET | `/v1/admin/users` | `company_admin` | `{users: [profile], invites: [{code, email, role, expires_at}]}` |
-| PUT | `/v1/admin/users/{uid}/role` | `company_admin` | `{role}`; updates the Firebase custom claims and the member record. The server reads current claims (5-minute cache, cleared on change), so it applies before the user's ID token refreshes |
-| PUT | `/v1/admin/users/{uid}/disabled` | `company_admin` | `{disabled}`; disables the Firebase account; the API rejects its tokens at once. Admins cannot change their own role or access, and the last company admin is kept (422) |
-| DELETE | `/v1/admin/invites/{code}` | `company_admin` | Cancels a pending invite |
+| GET / PUT | `/v1/organization/settings` | read: any member; write: `settings.org` | `name`, `time_zone` (IANA), `sla_hours` {CRITICAL, HIGH, MEDIUM, LOW} each 1–720, `location_interval_seconds` 15–600, `location_retention_days` 1–90, `logo_version`, read-only `utc_offset_minutes` (the zone's current offset). New work orders and location sharing use these values (cached ~1 minute per instance) |
+| GET / PUT / DELETE | `/v1/organization/logo` | read: any member; write: `settings.org` | Same image rules as the profile photo |
+| GET | `/v1/admin/users` | `employees.assign_role`, `employees.freeze` or `employees.invite` | `{users: [profile], invites: [{code, email, role, expires_at}]}` |
+| PUT | `/v1/admin/users/{uid}/role` | `employees.assign_role` | `{role}` (company role id); updates the Firebase custom claims and the member record. Same rules as invites: the owner role only by an owner, nothing above the caller's own permissions (403); customers and employees do not switch (422). Logged |
+| PUT | `/v1/admin/users/{uid}/disabled` | `employees.freeze` | `{disabled, reason?}`; disables the Firebase account and revokes its sessions. Only an owner freezes an owner; nobody changes their own role or access, and the last active owner is kept (422). Logged with the reason |
+| DELETE | `/v1/admin/invites/{code}` | `employees.invite` | Cancels a pending invite (logged) |
+
+### Roles and the change log
+Every company defines its own roles; the backend checks permissions, never role names. A role is `{id, name, description, color, app, grants}` where `grants` maps a permission key to a scope (`all`, `team`, `own`) for scoped permissions or null. `company_admin` is the built-in owner role ("Şirket sahibi"): every permission, not stored, not editable. The historic role ids (`operations_manager`, `team_leader`, `field_technician`, `customer`) resolve to built-in presets until the company saves its own copy, so existing users keep working without new claims. Customer-portal access comes with `app: customer`, not with a permission. Role changes apply to everyone in the role within ~30 s (per-instance cache, cleared on change).
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/permissions` | any member | The catalog: `[{key, group, scoped}]` (labels live in the clients) |
+| GET | `/v1/roles` | any member except customers | Owner first, then by name, with `members` (people in the role) and `system` |
+| POST | `/v1/roles` | `roles.manage` | Create. Name 1–40, unique per company (409); color 6-digit hex; `app` admin/field/customer; customer roles get no grants. A non-owner cannot create a role with permissions they lack (403). At most 50 roles |
+| PUT | `/v1/roles/{id}` | `roles.manage` | Same rules; the owner role 403. Logged with added / removed permissions |
+| DELETE | `/v1/roles/{id}` | `roles.manage` | 409 while someone holds the role; the owner role 403 |
+| POST | `/v1/roles/examples` | `roles.manage` | "Örnek rollerle başla": adds Operations manager, Team leader, Field technician, Customer if missing |
+| GET | `/v1/audit?kind=&actor=&days=30&before=&limit=50` | `audit.view` | Change log, newest first. `kind`: `role`, `assignment`, `account`, `invite`. Entries `{id, at, action, kind, actor_uid, actor_name, target, details}`; actions `role.created/updated/deleted/examples`, `user.role`, `user.frozen/unfrozen`, `invite.created/cancelled`. Append-only |
+| GET | `/v1/audit.csv` | `audit.view` | Same filters, CSV with BOM |
 
 ### Workforce
 | Method | Path | Auth | Description |

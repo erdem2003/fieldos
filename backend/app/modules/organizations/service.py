@@ -4,7 +4,8 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
-from app.core.security import Principal, Role
+from app.core.permissions import CUSTOMER_APP, OWNER_ROLE_ID, covers
+from app.core.security import Principal, ResolvedRole
 from app.modules.organizations.repository import (
     AuditEntry,
     Invite,
@@ -17,18 +18,6 @@ INVITE_TTL = timedelta(days=7)
 # Unambiguous alphabet (no 0/O, 1/I/L): 9 symbols ≈ 45 bits, formatted XXX-XXX-XXX.
 _ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
-# Who may invite whom. Nobody can invite a super admin; only company admins create other admins.
-INVITABLE_ROLES: dict[Role, set[Role]] = {
-    Role.COMPANY_ADMIN: {
-        Role.COMPANY_ADMIN,
-        Role.OPERATIONS_MANAGER,
-        Role.TEAM_LEADER,
-        Role.FIELD_TECHNICIAN,
-        Role.CUSTOMER,
-    },
-    Role.OPERATIONS_MANAGER: {Role.TEAM_LEADER, Role.FIELD_TECHNICIAN, Role.CUSTOMER},
-}
-
 
 class OrganizationError(Exception):
     """Business rule violation; `code` maps to an HTTP status in the API layer."""
@@ -39,14 +28,24 @@ class OrganizationError(Exception):
 
 
 class ClaimsWriter(Protocol):
-    def set_claims(self, uid: str, organization_id: str, role: Role) -> None: ...
+    def set_claims(self, uid: str, organization_id: str, role_id: str) -> None: ...
 
 
 class FirebaseClaimsWriter:
-    def set_claims(self, uid: str, organization_id: str, role: Role) -> None:
+    def set_claims(self, uid: str, organization_id: str, role_id: str) -> None:
         from firebase_admin import auth
 
-        auth.set_custom_user_claims(uid, {"org": organization_id, "role": role.value})
+        auth.set_custom_user_claims(uid, {"org": organization_id, "role": role_id})
+
+
+def may_grant(principal: Principal, role_id: str, role: ResolvedRole) -> bool:
+    """Who may invite into / assign [role]: the owner role only by an owner, any other role only by
+    someone whose own permissions cover it (nobody hands out more than they have)."""
+    if principal.is_owner:
+        return True
+    if role_id == OWNER_ROLE_ID:
+        return False
+    return covers(principal.grants or {}, role.grants)
 
 
 def generate_invite_code() -> str:
@@ -66,6 +65,26 @@ class OrganizationService:
         self.now = now
         # org id -> room for one more user on the plan? Set by the app (billing); None = unlimited.
         self.seats: Callable[[str], bool] | None = None
+        # (org id, role id) -> role; set by the app (roles module). None: built-in presets only.
+        self.roles: Callable[[str, str], ResolvedRole | None] | None = None
+        # Change log writer (principal, action, kind, target=, details=); set by the app.
+        self.audit: Callable[..., object] | None = None
+
+    def _role(self, organization_id: str, role_id: str) -> ResolvedRole | None:
+        if self.roles is not None:
+            return self.roles(organization_id, role_id)
+        from app.core.permissions import PRESETS
+
+        p = PRESETS.get(role_id)
+        return ResolvedRole(p.id, p.name, p.app, p.grants, role_id == OWNER_ROLE_ID) if p else None
+
+    def role_name(self, organization_id: str, role_id: str) -> str:
+        role = self._role(organization_id, role_id)
+        return role.name if role else role_id
+
+    def role_app(self, organization_id: str, role_id: str) -> str:
+        role = self._role(organization_id, role_id)
+        return role.app if role else "admin"
 
     def create_organization(
         self, principal: Principal, *, name: str, sector: str, team_size: str, time_zone: str, admin_name: str
@@ -82,11 +101,11 @@ class OrganizationService:
             created_by=principal.uid,
             created_at=now,
         )
-        admin = Member(principal.uid, org.id, principal.email, admin_name, Role.COMPANY_ADMIN.value, now)
+        admin = Member(principal.uid, org.id, principal.email, admin_name, OWNER_ROLE_ID, now)
         self.repo.create_organization(
             org, admin, AuditEntry(org.id, "organization.created", principal.uid, now, {"name": name})
         )
-        self.claims.set_claims(principal.uid, org.id, Role.COMPANY_ADMIN)
+        self.claims.set_claims(principal.uid, org.id, OWNER_ROLE_ID)
         return org
 
     def create_invite(
@@ -95,17 +114,22 @@ class OrganizationService:
         organization_id: str,
         *,
         email: str,
-        role: Role,
+        role: str,
         team_name: str | None = None,
         team_id: str | None = None,
     ) -> Invite:
-        if role not in INVITABLE_ROLES.get(principal.role, set()):
+        if not principal.can("employees.invite"):
+            raise OrganizationError("forbidden", "Role cannot invite")
+        resolved = self._role(organization_id, role)
+        if resolved is None:
+            raise OrganizationError("invalid", "Role not found")
+        if not may_grant(principal, role, resolved):
             raise OrganizationError("forbidden", "Role cannot be invited by this user")
         org = self.repo.get_organization(organization_id)
         inviter = self.repo.get_member(organization_id, principal.uid)
         if org is None or inviter is None:
             raise OrganizationError("not_found", "Organization not found")
-        if role != Role.CUSTOMER and self.seats and not self.seats(organization_id):
+        if resolved.app != CUSTOMER_APP and self.seats and not self.seats(organization_id):
             raise OrganizationError("plan_limit", "The plan's user limit is reached")
         if team_id:
             team_name = self.repo.team_name(organization_id, team_id)
@@ -117,7 +141,7 @@ class OrganizationService:
             organization_id=organization_id,
             organization_name=org.name,
             email=email.strip().lower(),
-            role=role.value,
+            role=role,
             invited_by_uid=principal.uid,
             invited_by_name=inviter.display_name,
             created_at=now,
@@ -132,14 +156,22 @@ class OrganizationService:
                 "invite.created",
                 principal.uid,
                 now,
-                {"email": invite.email, "role": role.value},
+                {"email": invite.email, "role": role},
             ),
         )
+        if self.audit:
+            self.audit(
+                principal,
+                "invite.created",
+                "invite",
+                target=invite.email,
+                details={"role": resolved.name, "team": team_name or ""},
+            )
         return invite
 
     def pending_invites(self, principal: Principal, organization_id: str) -> list[Invite]:
         """Unexpired, unused invites (newest first) so admins can resend a code."""
-        if principal.role not in INVITABLE_ROLES:
+        if not principal.can("employees.invite"):
             raise OrganizationError("forbidden", "Role cannot view invites")
         now = self.now()
         invites = [i for i in self.repo.pending_invites(organization_id) if i.expires_at > now]
@@ -158,7 +190,11 @@ class OrganizationService:
             raise OrganizationError("not_found", "Invite not found")
         if principal.organization_id or self.repo.find_membership(principal.uid):
             raise OrganizationError("conflict", "User already belongs to an organization")
-        if invite.role != Role.CUSTOMER and self.seats and not self.seats(invite.organization_id):
+        role = self._role(invite.organization_id, invite.role)
+        if role is None:
+            # The role was deleted after the invite was sent.
+            raise OrganizationError("not_found", "Invite not found")
+        if role.app != CUSTOMER_APP and self.seats and not self.seats(invite.organization_id):
             raise OrganizationError("plan_limit", "The plan's user limit is reached")
         now = self.now()
         member = Member(
@@ -174,5 +210,5 @@ class OrganizationService:
             member,
             AuditEntry(invite.organization_id, "invite.accepted", principal.uid, now, {"code": invite.code}),
         )
-        self.claims.set_claims(principal.uid, invite.organization_id, Role(invite.role))
+        self.claims.set_claims(principal.uid, invite.organization_id, invite.role)
         return member

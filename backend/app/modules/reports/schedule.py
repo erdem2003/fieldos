@@ -23,7 +23,6 @@ from zoneinfo import ZoneInfo
 from app.core.mail import Attachment, Mail, Mailer, MailError
 from app.core.security import Principal, Role
 
-MANAGERS = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER})
 SECTIONS = ("summary", "teams", "overdue", "assets", "csv")
 MAX_RECIPIENTS = 10
 SEND_HOUR = 8
@@ -330,6 +329,6 @@ class ReportScheduleService:
     @staticmethod
     def _manager(principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role not in MANAGERS:
+        if not principal.can("reports.schedule"):
             raise ScheduleError("forbidden", "Only admins and operations managers manage e-mail reports")
         return org_id

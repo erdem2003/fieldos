@@ -21,11 +21,11 @@ from datetime import UTC, datetime
 from typing import Protocol
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from app.core.security import Principal, Role
+from app.core.permissions import CUSTOMER_APP, OWNER_ROLE_ID
+from app.core.security import Principal, ResolvedRole
 
-ADMINS = frozenset({Role.COMPANY_ADMIN})
-MEMBERS = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER, Role.TEAM_LEADER, Role.FIELD_TECHNICIAN})
-ASSIGNABLE = (Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER, Role.TEAM_LEADER, Role.FIELD_TECHNICIAN)
+# Who sees Settings > Users (the list behind role assignment, freezing and invites).
+_USER_ADMIN = ("employees.assign_role", "employees.freeze", "employees.invite")
 MAX_UPLOAD = 5 * 1024 * 1024
 IMAGE_SIZE = 256
 DEFAULT_SLA_HOURS = {"CRITICAL": 4, "HIGH": 8, "MEDIUM": 24, "LOW": 72}
@@ -84,7 +84,7 @@ class SettingsRepository(Protocol):
 class AuthAdmin(Protocol):
     """Firebase Auth operations (custom claims, disabled flag)."""
 
-    def set_role(self, uid: str, org_id: str, role: Role) -> None: ...
+    def set_role(self, uid: str, org_id: str, role_id: str) -> None: ...
     def set_disabled(self, uid: str, disabled: bool) -> None: ...
 
 
@@ -119,6 +119,10 @@ class SettingsService:
         self.auth = auth
         self.forget_session = forget_session
         self.now = now
+        # (org id, role id) -> role; set by the app (roles module).
+        self.roles: Callable[[str, str], ResolvedRole | None] | None = None
+        # Change log writer (principal, action, kind, target=, details=); set by the app.
+        self.audit: Callable[..., object] | None = None
 
     # ---- profile ------------------------------------------------------------------------------
 
@@ -216,37 +220,66 @@ class SettingsService:
     # ---- users and roles ----------------------------------------------------------------------
 
     def users(self, principal: Principal) -> tuple[list[Profile], list[PendingInvite]]:
-        org_id = self._admin(principal)
+        org_id = principal.require_organization()
+        if not any(principal.can(p) for p in _USER_ADMIN):
+            raise SettingsError("forbidden", "Role cannot manage users")
         people = sorted(self.repo.profiles(org_id), key=lambda p: (p.disabled, p.display_name.lower()))
         invites = sorted(self.repo.pending_invites(org_id), key=lambda i: i.expires_at)
         return people, invites
 
-    def set_role(self, principal: Principal, uid: str, role: Role) -> Profile:
-        org_id = self._admin(principal)
-        if role not in ASSIGNABLE:
-            raise SettingsError("invalid", "Role cannot be assigned")
+    def set_role(self, principal: Principal, uid: str, role_id: str) -> Profile:
+        from app.modules.organizations.service import may_grant
+
+        org_id = principal.require_organization()
+        if not principal.can("employees.assign_role"):
+            raise SettingsError("forbidden", "Role cannot assign roles")
+        new = self._role(org_id, role_id)
+        if new is None:
+            raise SettingsError("invalid", "Role not found")
         target = self._target(org_id, principal, uid)
-        if target.role == Role.COMPANY_ADMIN and role != Role.COMPANY_ADMIN:
+        current = self._role(org_id, target.role)
+        if not may_grant(principal, role_id, new) or (
+            current is not None and not may_grant(principal, target.role, current)
+        ):
+            # Nobody moves a person into, or out of, a role stronger than their own.
+            raise SettingsError("forbidden", "This role cannot be assigned by you")
+        if current is not None and (current.app == CUSTOMER_APP) != (new.app == CUSTOMER_APP):
+            raise SettingsError("invalid", "Customers and employees cannot switch roles")
+        if target.role == OWNER_ROLE_ID and role_id != OWNER_ROLE_ID:
             self._keep_an_admin(org_id, uid)
-        self.auth.set_role(uid, org_id, role)
-        self.repo.update_profile(org_id, uid, {"role": role.value, "updatedAt": self.now()})
+        self.auth.set_role(uid, org_id, role_id)
+        self.repo.update_profile(org_id, uid, {"role": role_id, "updatedAt": self.now()})
         self.forget_session(uid)
+        before = current.name if current else target.role
+        self._log(principal, "user.role", "assignment", target.display_name, {"from": before, "to": new.name})
         return self.repo.profile(org_id, uid)
 
-    def set_disabled(self, principal: Principal, uid: str, disabled: bool) -> Profile:
-        org_id = self._admin(principal)
+    def set_disabled(
+        self, principal: Principal, uid: str, disabled: bool, reason: str | None = None
+    ) -> Profile:
+        org_id = principal.require_organization()
+        if not principal.can("employees.freeze"):
+            raise SettingsError("forbidden", "Role cannot freeze accounts")
         target = self._target(org_id, principal, uid)
-        if disabled and target.role == Role.COMPANY_ADMIN:
+        if target.role == OWNER_ROLE_ID and not principal.is_owner:
+            raise SettingsError("forbidden", "Only an owner can freeze an owner")
+        if disabled and target.role == OWNER_ROLE_ID:
             self._keep_an_admin(org_id, uid)
         self.auth.set_disabled(uid, disabled)
         self.repo.update_profile(org_id, uid, {"disabled": disabled, "updatedAt": self.now()})
         self.forget_session(uid)
+        details = {"reason": " ".join(reason.split())[:200]} if reason and reason.strip() else {}
+        action = "user.frozen" if disabled else "user.unfrozen"
+        self._log(principal, action, "account", target.display_name, details)
         return self.repo.profile(org_id, uid)
 
     def cancel_invite(self, principal: Principal, code: str) -> None:
-        org_id = self._admin(principal)
+        org_id = principal.require_organization()
+        if not principal.can("employees.invite"):
+            raise SettingsError("forbidden", "Role cannot cancel invites")
         if not self.repo.cancel_invite(org_id, code):
             raise SettingsError("not_found", "Invite not found")
+        self._log(principal, "invite.cancelled", "invite", code, {})
 
     # ---- helpers ------------------------------------------------------------------------------
 
@@ -256,16 +289,28 @@ class SettingsService:
     @staticmethod
     def _member(principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role not in MEMBERS:
+        if principal.app == CUSTOMER_APP or not principal.app:
             raise SettingsError("forbidden", "Role cannot use settings")
         return org_id
 
     @staticmethod
     def _admin(principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role not in ADMINS:
-            raise SettingsError("forbidden", "Only company admins can change this")
+        if not principal.can("settings.org"):
+            raise SettingsError("forbidden", "Role cannot change company settings")
         return org_id
+
+    def _role(self, org_id: str, role_id: str) -> ResolvedRole | None:
+        if self.roles is not None:
+            return self.roles(org_id, role_id)
+        from app.core.permissions import PRESETS
+
+        p = PRESETS.get(role_id)
+        return ResolvedRole(p.id, p.name, p.app, p.grants, role_id == OWNER_ROLE_ID) if p else None
+
+    def _log(self, principal: Principal, action: str, kind: str, target: str, details: dict) -> None:
+        if self.audit:
+            self.audit(principal, action, kind, target=target, details=details)
 
     def _target(self, org_id: str, principal: Principal, uid: str) -> Profile:
         if uid == principal.uid:
@@ -279,7 +324,7 @@ class SettingsService:
         others = [
             p
             for p in self.repo.profiles(org_id)
-            if p.uid != uid and p.role == Role.COMPANY_ADMIN and not p.disabled
+            if p.uid != uid and p.role == OWNER_ROLE_ID and not p.disabled
         ]
         if not others:
             raise SettingsError("conflict", "The organization needs at least one active company admin")
@@ -323,12 +368,15 @@ class OrgSettingsCache:
 
 
 class FirebaseAuthAdmin:
-    def set_role(self, uid: str, org_id: str, role: Role) -> None:
+    def set_role(self, uid: str, org_id: str, role_id: str) -> None:
         from firebase_admin import auth
 
-        auth.set_custom_user_claims(uid, {"org": org_id, "role": role.value})
+        auth.set_custom_user_claims(uid, {"org": org_id, "role": role_id})
 
     def set_disabled(self, uid: str, disabled: bool) -> None:
         from firebase_admin import auth
 
         auth.update_user(uid, disabled=disabled)
+        if disabled:
+            # Signs the person out everywhere: existing ID tokens stop at the next revocation check.
+            auth.revoke_refresh_tokens(uid)

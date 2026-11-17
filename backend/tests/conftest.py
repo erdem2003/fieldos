@@ -215,6 +215,8 @@ def app(
     auth_admin,
     ai_model,
     ai_usage,
+    role_repo,
+    audit_repo,
 ):
     notifications = NotificationService(notif_repo, push, broker)
     work_orders = WorkOrderService(wo_repo, geocoder=geocoder)
@@ -265,7 +267,23 @@ def app(
             org_name=lambda o: "Boğaziçi",
         ),
         broker=broker,
+        role_repo=role_repo,
+        audit_repo=audit_repo,
     )
+
+
+@pytest.fixture
+def role_repo():
+    from app.modules.roles.service import InMemoryRoleRepository
+
+    return InMemoryRoleRepository()
+
+
+@pytest.fixture
+def audit_repo():
+    from app.modules.audit.service import InMemoryAuditRepository
+
+    return InMemoryAuditRepository()
 
 
 @pytest.fixture

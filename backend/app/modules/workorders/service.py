@@ -5,12 +5,12 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 
 from app.core.geocoding import Geocoder, NoGeocoder
-from app.core.security import Principal, Role
+from app.core.permissions import ALL, CUSTOMER_APP, OWN, TEAM
+from app.core.security import Principal
 from app.modules.notifications.events import WorkOrderChange
 from app.modules.workorders.domain import (
     DEFAULT_SLA,
     REASON_REQUIRED,
-    SUPERVISOR_ROLES,
     TECHNICIAN_TARGETS,
     InvalidTransitionError,
     Location,
@@ -29,8 +29,6 @@ from app.modules.workorders.repository import (
 S = WorkOrderStatus
 OPEN_STATUSES = frozenset(set(S) - {S.COMPLETED, S.CANCELLED})
 SLA_RISK_WINDOW = timedelta(hours=2)
-CREATOR_ROLES = SUPERVISOR_ROLES
-REPORTER_ROLES = SUPERVISOR_ROLES | {Role.FIELD_TECHNICIAN}
 
 
 class WorkOrderError(Exception):
@@ -61,21 +59,22 @@ class WorkOrderService:
         self.team_scope: Callable[[str, str], set[str]] | None = None
 
     def led_teams(self, principal: Principal) -> set[str] | None:
-        """Teams a team leader is limited to; None for every other role."""
-        if principal.role != Role.TEAM_LEADER or self.team_scope is None:
+        """Teams a team-scoped viewer (workorders.view = team) is limited to; None otherwise."""
+        if principal.scope("workorders.view") != TEAM or self.team_scope is None:
             return None
         return self.team_scope(principal.require_organization(), principal.uid)
 
     def visible_to(self, principal: Principal, wo: WorkOrder) -> bool:
         """Read access; the other modules filter work orders with this too."""
-        if principal.role in (Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER):
+        scope = principal.scope("workorders.view")
+        if scope == ALL:
             return True
-        if principal.role == Role.TEAM_LEADER:
+        if scope == TEAM:
             teams = self.led_teams(principal)
             return (
                 teams is None or wo.team_id is None or wo.team_id in teams or principal.uid in wo.assignee_ids
             )
-        return principal.role == Role.FIELD_TECHNICIAN and principal.uid in wo.assignee_ids
+        return scope == OWN and principal.uid in wo.assignee_ids
 
     def _manageable(self, principal: Principal, wo: WorkOrder) -> None:
         """Team leaders change only their own teams' work (assigning unassigned work is checked in assign)."""
@@ -98,10 +97,11 @@ class WorkOrderService:
 
     def list(self, principal: Principal, query: WorkOrderQuery) -> tuple[list[WorkOrder], str | None]:
         org_id = principal.require_organization()
-        if principal.role == Role.FIELD_TECHNICIAN:
-            # Technicians only ever see work assigned to them.
+        scope = principal.scope("workorders.view")
+        if scope == OWN:
+            # Own scope (field staff): only ever the work assigned to them.
             query.assignee_id = principal.uid
-        elif principal.role not in SUPERVISOR_ROLES:
+        elif scope is None:
             raise WorkOrderError("forbidden", "Role cannot list work orders")
         items, cursor = self.repo.list(org_id, query)
         if self.led_teams(principal) is not None:
@@ -111,8 +111,9 @@ class WorkOrderService:
     def summary(self, principal: Principal) -> dict[str, int]:
         """Counts for the list tabs. SLA risk = open work due within the next 2 hours (or overdue)."""
         org_id = principal.require_organization()
-        mine = principal.uid if principal.role == Role.FIELD_TECHNICIAN else None
-        if mine is None and principal.role not in SUPERVISOR_ROLES:
+        scope = principal.scope("workorders.view")
+        mine = principal.uid if scope == OWN else None
+        if scope is None:
             raise WorkOrderError("forbidden", "Role cannot list work orders")
         if self.led_teams(principal) is not None:
             open_work, _ = self.repo.list(org_id, WorkOrderQuery(statuses=sorted(OPEN_STATUSES), limit=1000))
@@ -159,13 +160,13 @@ class WorkOrderService:
         any field role may create it, unassigned, so supervisors pick it up in Approvals."""
         org_id = principal.require_organization()
         field_report = (
-            reported and asset_id and not team_id and not assignee_ids and principal.role in REPORTER_ROLES
+            reported and asset_id and not team_id and not assignee_ids and principal.can("workorders.report")
         )
         # Customer requests (Figma: Müşteri portalı) arrive unassigned, like field reports.
         customer_request = (
-            source == "customer" and principal.role == Role.CUSTOMER and not team_id and not assignee_ids
+            source == "customer" and principal.app == CUSTOMER_APP and not team_id and not assignee_ids
         )
-        if principal.role not in CREATOR_ROLES and not field_report and not customer_request:
+        if not principal.can("workorders.create") and not field_report and not customer_request:
             raise WorkOrderError("forbidden", "Role cannot create work orders")
         teams = self.led_teams(principal)
         if teams is not None and team_id and team_id not in teams:
@@ -216,7 +217,7 @@ class WorkOrderService:
         assignee_ids: list[str],
         expected_version: int,
     ) -> WorkOrder:
-        if principal.role not in SUPERVISOR_ROLES:
+        if not principal.can("workorders.assign"):
             raise WorkOrderError("forbidden", "Role cannot assign work orders")
         wo = self.get(principal, wo_id)
         if not team_id and not assignee_ids:
@@ -251,13 +252,16 @@ class WorkOrderService:
             raise WorkOrderError("conflict", f"Work order is {wo.status}, expected {expected_status}")
         if to == S.ASSIGNED:
             raise WorkOrderError("invalid", "Use the assign endpoint")
-        if principal.role == Role.FIELD_TECHNICIAN:
-            if principal.uid not in wo.assignee_ids or to not in TECHNICIAN_TARGETS:
+        assignee = principal.uid in wo.assignee_ids
+        field_step = assignee and to in TECHNICIAN_TARGETS and principal.can("workorders.work")
+        if not field_step:
+            # Everything else is a supervisor decision: cancelling, or approving / sending back /
+            # unblocking. Assignees without that permission only make field steps.
+            needed = "workorders.cancel" if to == S.CANCELLED else "workorders.approve"
+            if not principal.can(needed):
                 raise WorkOrderError("forbidden", "Not allowed to make this change")
-        elif principal.role not in SUPERVISOR_ROLES:
-            raise WorkOrderError("forbidden", "Not allowed to make this change")
-        elif principal.uid not in wo.assignee_ids:
-            self._manageable(principal, wo)
+            if not assignee:
+                self._manageable(principal, wo)
         # Sent back from review: the team needs to know why.
         returning = wo.status == S.PENDING_REVIEW and to == S.IN_PROGRESS
         if (to in REASON_REQUIRED or returning) and not (reason and reason.strip()):

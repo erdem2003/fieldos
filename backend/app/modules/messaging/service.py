@@ -26,7 +26,7 @@ from datetime import UTC, datetime
 from typing import Protocol
 
 from app.core.realtime import Broker, NullBroker
-from app.core.security import Principal, Role
+from app.core.security import Principal
 from app.modules.notifications.events import WorkOrderChange
 from app.modules.workforce.service import Team, WorkforceRepository
 from app.modules.workorders.domain import WorkOrder, WorkOrderStatus
@@ -34,8 +34,6 @@ from app.modules.workorders.repository import WorkOrderQuery, WorkOrderRepositor
 
 logger = logging.getLogger(__name__)
 S = WorkOrderStatus
-SEE_ALL = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER})
-CHAT_ROLES = SEE_ALL | {Role.TEAM_LEADER, Role.FIELD_TECHNICIAN}
 OPEN = [S.ASSIGNED, S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS, S.BLOCKED, S.PENDING_REVIEW, S.REJECTED]
 MAX_TEXT = 2000
 RECENT_LIMIT = 50
@@ -185,7 +183,7 @@ class MessagingService:
         """The caller's chats, most recent activity first; team chats are listed even when empty."""
         org_id = self._org(principal)
         teams = {t.id: t for t in self.workforce.teams(org_id)}
-        if principal.role in SEE_ALL:
+        if principal.can("messages.all"):
             my_teams = list(teams.values())
             recent = self.repo.recent(org_id, RECENT_LIMIT)
             wo_ids = [c.ref_id for c in recent if c.kind == "work_order"]
@@ -344,7 +342,7 @@ class MessagingService:
     @staticmethod
     def _org(principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role not in CHAT_ROLES:
+        if not principal.can("messages.use"):
             raise MessagingError("forbidden", "Role cannot use messages")
         return org_id
 
@@ -356,7 +354,7 @@ class MessagingService:
         """Conversation the caller may access; 404 when it does not exist or is not theirs."""
         kind, _, ref = conv_id.partition("-")
         teams = {t.id: t for t in self.workforce.teams(org_id)}
-        see_all = principal.role in SEE_ALL
+        see_all = principal.can("messages.all")
         team = wo = None
         if kind == "team" and ref in teams:
             team = teams[ref]

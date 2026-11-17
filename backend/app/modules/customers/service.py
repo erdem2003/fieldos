@@ -19,7 +19,8 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Protocol
 
-from app.core.security import Principal, Role
+from app.core.permissions import CUSTOMER_APP
+from app.core.security import Principal
 from app.modules.inspections.service import InspectionError, fit_jpeg
 from app.modules.workorders.domain import Location, Priority, WorkOrder, WorkOrderEvent, WorkOrderStatus
 from app.modules.workorders.service import WorkOrderError, WorkOrderService
@@ -180,7 +181,7 @@ class CustomerService:
 
     def photo(self, principal: Principal, wo_id: str, photo_id: str) -> bytes:
         org_id = principal.require_organization()
-        if principal.role == Role.CUSTOMER:
+        if principal.app == CUSTOMER_APP:
             _, extras = self._own(org_id, principal, wo_id)
         else:
             extras = self.extras_for(principal, wo_id)
@@ -198,7 +199,7 @@ class CustomerService:
     @staticmethod
     def _customer(principal: Principal) -> str:
         org_id = principal.require_organization()
-        if principal.role != Role.CUSTOMER:
+        if principal.app != CUSTOMER_APP:
             raise CustomerError("forbidden", "Only customers use the customer portal")
         return org_id
 

@@ -13,13 +13,13 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from app.core.realtime import Broker, NullBroker
-from app.core.security import Principal, Role
+from app.core.security import Principal
 from app.modules.notifications.events import WorkOrderChange
 from app.modules.notifications.texts import LANGUAGES, text
 from app.modules.workorders.domain import Priority, WorkOrder, WorkOrderStatus
@@ -28,7 +28,6 @@ logger = logging.getLogger(__name__)
 S = WorkOrderStatus
 RETENTION = timedelta(days=30)
 SLA_WARNING = timedelta(minutes=30)
-SUPERVISORS = frozenset({Role.COMPANY_ADMIN.value, Role.OPERATIONS_MANAGER.value})
 OPEN = frozenset({S.CREATED, S.ASSIGNED, S.ACCEPTED, S.ON_THE_WAY, S.IN_PROGRESS, S.BLOCKED})
 
 
@@ -174,6 +173,13 @@ class FcmPush:
         return dead
 
 
+def _preset_grants(org_id: str, role_id: str) -> Mapping[str, str | None]:
+    from app.core.permissions import PRESETS
+
+    p = PRESETS.get(role_id)
+    return p.grants if p else {}
+
+
 class NotificationService:
     def __init__(
         self,
@@ -186,6 +192,8 @@ class NotificationService:
         self.push = push or NoPush()
         self.broker = broker or NullBroker()
         self.now = now
+        # (org id, role id) -> permissions of that company role; set by the app (roles module).
+        self.grants_of: Callable[[str, str], Mapping[str, str | None]] = _preset_grants
 
     # ---- API ----------------------------------------------------------------------------------
 
@@ -341,12 +349,7 @@ class NotificationService:
         """Vehicle date alert (Figma: Mobile · Bugün · Ekip aracı): admins, operations managers and the
         leader of the vehicle's team."""
         people = self.repo.recipients(org_id)
-        uids = [
-            p.uid
-            for p in people.values()
-            if p.role in SUPERVISORS
-            or (p.role == Role.TEAM_LEADER.value and team_id and team_id in p.team_ids)
-        ]
+        uids = [p.uid for p in people.values() if self._supervises(org_id, p, team_id, "vehicles.manage")]
         key = "vehicle_overdue" if stage == "overdue" else "vehicle_due"
         days = (due - self.now().date()).days
 
@@ -366,14 +369,25 @@ class NotificationService:
 
     # ---- helpers ------------------------------------------------------------------------------
 
-    @staticmethod
-    def _supervisors(people: dict[str, Recipient], wo: WorkOrder) -> list[str]:
-        """Company admins, operations managers and the leader(s) of the work order's team."""
+    def _supervisors(self, people: dict[str, Recipient], wo: WorkOrder) -> list[str]:
+        """Everyone who approves work company-wide, and the team-scoped approvers of the work order's team."""
         return [
             p.uid
             for p in people.values()
-            if p.role in SUPERVISORS or (p.role == Role.TEAM_LEADER.value and wo.team_id in p.team_ids)
+            if self._supervises(wo.organization_id, p, wo.team_id, "workorders.approve")
         ]
+
+    def _supervises(self, org_id: str, p: Recipient, team_id: str | None, permission: str) -> bool:
+        """[p] holds [permission] and sees the whole company, or sees its own teams and is in [team_id]."""
+        grants = self.grants_of(org_id, p.role)
+        if permission not in grants:
+            return False
+        scope = grants.get("workorders.view")
+        if "workorders.view" not in grants:
+            return False
+        if (scope or "all") == "all":
+            return True
+        return scope == "team" and bool(team_id) and team_id in p.team_ids
 
     def _sla(self, wo: WorkOrder, lang: str | None) -> str:
         left = wo.sla_due_at - self.now()

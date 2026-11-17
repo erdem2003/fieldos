@@ -4,8 +4,6 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import StrEnum
 
-from app.core.security import Role
-
 
 class WorkOrderStatus(StrEnum):
     CREATED = "CREATED"
@@ -47,8 +45,6 @@ ALLOWED_TRANSITIONS: dict[WorkOrderStatus, frozenset[WorkOrderStatus]] = {
 TECHNICIAN_TARGETS = frozenset(
     {S.ACCEPTED, S.REJECTED, S.ON_THE_WAY, S.IN_PROGRESS, S.PENDING_REVIEW, S.BLOCKED}
 )
-# Transitions reserved for supervisors (review, cancellation). Assignment goes through `assign`.
-SUPERVISOR_ROLES = frozenset({Role.COMPANY_ADMIN, Role.OPERATIONS_MANAGER, Role.TEAM_LEADER})
 REASON_REQUIRED = frozenset({S.REJECTED, S.BLOCKED, S.CANCELLED})
 
 # Default SLA when none is given, by priority.

@@ -8,7 +8,7 @@ enforced here and again in each module — never only at the gateway.
 import logging
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 from typing import Annotated, Protocol
@@ -29,11 +29,58 @@ class Role(StrEnum):
 
 
 @dataclass(frozen=True)
+class ResolvedRole:
+    """A company role as the backend enforces it (see app.core.permissions)."""
+
+    id: str
+    name: str
+    app: str
+    grants: Mapping[str, str | None]
+    system: bool = False
+
+
+@dataclass(frozen=True)
 class Principal:
+    """The caller. `role_id` is the company role (the `role` claim); `grants` its permissions.
+
+    `role` is set only for the historic built-in ids and for the platform super admin; custom
+    roles leave it None. Authorization checks use `can()` / `scope()`, never role names.
+    """
+
     uid: str
     email: str | None
     organization_id: str | None
     role: Role | None
+    role_id: str | None = None
+    grants: Mapping[str, str | None] | None = None
+    app: str | None = None
+
+    def __post_init__(self) -> None:
+        from app.core.permissions import PRESETS
+
+        if self.role_id is None and self.role is not None:
+            object.__setattr__(self, "role_id", self.role.value)
+        preset = PRESETS.get(self.role_id or "")
+        if self.grants is None:
+            object.__setattr__(self, "grants", dict(preset.grants) if preset else {})
+        if self.app is None and preset:
+            object.__setattr__(self, "app", preset.app)
+
+    def can(self, permission: str) -> bool:
+        return permission in (self.grants or {})
+
+    def scope(self, permission: str) -> str | None:
+        """Scope of a scoped permission (all / team / own); None when the permission is missing."""
+        grants = self.grants or {}
+        if permission not in grants:
+            return None
+        return grants[permission] or "all"
+
+    @property
+    def is_owner(self) -> bool:
+        from app.core.permissions import OWNER_ROLE_ID
+
+        return self.role_id == OWNER_ROLE_ID
 
     def require_organization(self) -> str:
         if not self.organization_id:
@@ -127,6 +174,53 @@ def set_read_only_check(check: "Callable[[str], bool] | None") -> None:
     _read_only = check
 
 
+# (org id, role id) -> the role with its permissions; None = unknown role. Set by the app (roles
+# module); without it the built-in presets apply (tests, scripts).
+_role_resolver: "Callable[[str, str], ResolvedRole | None] | None" = None
+
+
+def set_role_resolver(resolver: "Callable[[str, str], ResolvedRole | None] | None") -> None:
+    global _role_resolver
+    _role_resolver = resolver
+
+
+def _presets():
+    from app.core.permissions import PRESETS
+
+    return PRESETS
+
+
+def role_name(principal: Principal) -> str | None:
+    """Display name of the caller's company role (None outside a company)."""
+    from app.core.permissions import PRESETS
+
+    if not principal.organization_id or not principal.role_id:
+        return None
+    resolved = _role_resolver(principal.organization_id, principal.role_id) if _role_resolver else None
+    if resolved is not None:
+        return resolved.name
+    preset = PRESETS.get(principal.role_id)
+    return preset.name if preset else None
+
+
+def principal_for(uid: str, email: str | None, organization_id: str | None, role_id: str | None) -> Principal:
+    """Principal with the permissions of [role_id] in [organization_id] (also for system jobs)."""
+    legacy = Role(role_id) if role_id in Role._value2member_map_ else None
+    if legacy == Role.SUPER_ADMIN or not organization_id or not role_id:
+        return Principal(uid, email, organization_id, legacy, role_id=role_id)
+    resolved = _role_resolver(organization_id, role_id) if _role_resolver else None
+    if resolved is None:
+        # No resolver: the built-in preset of a historic id. Unknown or deleted role: no role at all.
+        if legacy is not None and _role_resolver is None:
+            return Principal(uid, email, organization_id, legacy, role_id=role_id)
+        if legacy is not None and role_id in _presets():
+            return Principal(uid, email, organization_id, legacy, role_id=role_id)
+        return Principal(uid, email, organization_id, None, role_id=None)
+    return Principal(
+        uid, email, organization_id, legacy, role_id=role_id, grants=dict(resolved.grants), app=resolved.app
+    )
+
+
 def set_token_verifier(verifier: TokenVerifier) -> None:
     global _verifier
     _verifier = verifier
@@ -153,13 +247,7 @@ def get_principal(
         raise HTTPException(
             status.HTTP_401_UNAUTHORIZED, "Invalid token", {"WWW-Authenticate": "Bearer"}
         ) from exc
-    role = claims.get("role")
-    principal = Principal(
-        uid=claims["uid"],
-        email=claims.get("email"),
-        organization_id=claims.get("org"),
-        role=Role(role) if role in Role._value2member_map_ else None,
-    )
+    principal = principal_for(claims["uid"], claims.get("email"), claims.get("org"), claims.get("role"))
     if (
         principal.organization_id
         and principal.role != Role.SUPER_ADMIN
@@ -193,6 +281,17 @@ def require_roles(*roles: Role):
     def _check(principal: CurrentPrincipal) -> Principal:
         if principal.role not in roles:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Insufficient role")
+        return principal
+
+    return _check
+
+
+def require_permission(*permissions: str):
+    """Dependency factory: 403 unless the caller has at least one of [permissions]."""
+
+    def _check(principal: CurrentPrincipal) -> Principal:
+        if not any(principal.can(p) for p in permissions):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Insufficient permission")
         return principal
 
     return _check
