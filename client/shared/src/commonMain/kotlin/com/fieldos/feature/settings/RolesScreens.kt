@@ -233,7 +233,21 @@ private fun RoleEditor(d: RoleDraftState, state: RolesState, vm: RolesViewModel)
             Text(stringResource(Res.string.rl_back), Modifier.clickable(onClick = vm::close), style = FosTheme.typography.bodySmall, color = c.textBrand)
             Text(d.name.ifBlank { stringResource(Res.string.rl_new) }, style = FosTheme.typography.h2, color = c.textPrimary)
         }
-        if (d.id != null && !readOnly && d.members == 0) FosButton(stringResource(Res.string.rl_delete), vm::delete, style = FosButtonStyle.Danger, size = FosButtonSize.Small, enabled = !state.busy)
+        var confirmDelete by remember { mutableStateOf(false) }
+        if (d.id != null && !readOnly && d.members == 0) FosButton(stringResource(Res.string.rl_delete), { confirmDelete = true }, style = FosButtonStyle.Danger, size = FosButtonSize.Small, enabled = !state.busy)
+        if (confirmDelete) {
+            com.fieldos.feature.workforce.WorkforceDialog(
+                stringResource(Res.string.rl_delete_title, d.name),
+                { confirmDelete = false },
+                width = 460.dp,
+                footer = {
+                    FosButton(stringResource(Res.string.wf_cancel), { confirmDelete = false }, style = FosButtonStyle.Secondary)
+                    FosButton(stringResource(Res.string.rl_delete), { confirmDelete = false; vm.delete() }, style = FosButtonStyle.Danger, enabled = !state.busy)
+                },
+            ) {
+                Text(stringResource(Res.string.rl_delete_body), style = FosTheme.typography.body, color = c.textSecondary)
+            }
+        }
         FosButton(stringResource(if (readOnly) Res.string.rl_close else Res.string.wf_cancel), vm::close, style = FosButtonStyle.Secondary, size = FosButtonSize.Small)
         if (!readOnly) FosButton(stringResource(Res.string.wf_save), vm::save, size = FosButtonSize.Small, enabled = !state.busy && d.name.isNotBlank())
     }

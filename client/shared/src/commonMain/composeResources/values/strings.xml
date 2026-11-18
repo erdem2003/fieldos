@@ -1150,6 +1150,8 @@
     <string name="rl_members_warning">Bu rolde %1$d kişi var. Kaydettiğinizde yetkileri hemen değişir ve değişiklik kayda geçer.</string>
     <string name="rl_saved">Rol kaydedildi.</string>
     <string name="rl_deleted">Rol silindi.</string>
+    <string name="rl_delete_title">“%1$s” rolü silinsin mi?</string>
+    <string name="rl_delete_body">Bu rol kalıcı olarak silinir; geri alınamaz. Silme işlemi değişiklik kaydına yazılır.</string>
     <string name="rl_conflict">Bu adla bir rol var ya da rolde hâlâ çalışan var.</string>
     <string name="rl_forbidden">Bu işlem için yetkiniz yok. Kendi yetkilerinizi aşan bir rol oluşturamaz veya atayamazsınız.</string>
     <string name="rl_invalid">Bilgiler geçersiz (ad 1–40 karakter, renk ve uygulama seçilmeli).</string>

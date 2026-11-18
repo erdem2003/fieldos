@@ -156,12 +156,15 @@ fun roleName(role: Role?): String {
 
 private val ScopeRank = mapOf("own" to 0, "team" to 1, "all" to 2)
 
+/** Duties that give no power over others; the server does not require them to hand a role out. */
+private val Duties = setOf("location.share")
+
 /** May [this] person invite into / assign [role]? Mirrors the server rule (owner role only by owners). */
 fun com.fieldos.core.session.Me.mayGrant(role: CompanyRole): Boolean {
     if (isOwner) return true
     if (role.system) return false
     return role.grants.all { (key, scope) ->
-        key in permissions && (scope == null || (ScopeRank[permissions[key] ?: "all"] ?: 2) >= (ScopeRank[scope] ?: 2))
+        key in Duties || key in permissions && (scope == null || (ScopeRank[permissions[key] ?: "all"] ?: 2) >= (ScopeRank[scope] ?: 2))
     }
 }
 

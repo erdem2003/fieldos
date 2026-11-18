@@ -1143,6 +1143,8 @@
     <string name="rl_members_warning">%1$d people have this role. Saving changes their permissions at once and is logged.</string>
     <string name="rl_saved">Role saved.</string>
     <string name="rl_deleted">Role deleted.</string>
+    <string name="rl_delete_title">Delete the “%1$s” role?</string>
+    <string name="rl_delete_body">The role is deleted permanently and cannot be restored. The deletion is written to the change log.</string>
     <string name="rl_conflict">A role with this name exists, or people still have this role.</string>
     <string name="rl_forbidden">You may not do this. Nobody can create or assign a role above their own permissions.</string>
     <string name="rl_invalid">Invalid details (name 1–40 characters, pick a color and an app).</string>

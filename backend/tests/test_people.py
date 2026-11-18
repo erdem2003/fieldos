@@ -373,3 +373,14 @@ def test_change_log_hides_the_short_duplicate_of_an_invite():
     rows = svc.list(owner)
     assert [r.id for r in rows if r.id in ("legacy", "old")] == ["old"]
     assert len(rows) == 2 and rows[1].actor_name == "Selin Kaya"  # old entry gets the current name
+
+
+def test_operations_manager_can_add_field_technicians(client, org):
+    """Sharing one's own location is a duty, not a power: it does not block handing out the role."""
+    r = create_account(client, who="ops-a", email="teknisyen@bogazici.com.tr", role="field_technician")
+    assert r.status_code == 201, r.text
+    from app.core.permissions import PRESETS, covers
+
+    assert covers(
+        PRESETS["operations_manager"].grants, PRESETS["team_leader"].grants
+    )  # invites use the same rule

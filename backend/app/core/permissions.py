@@ -100,13 +100,18 @@ def everything() -> dict[str, str | None]:
 
 
 _SCOPE_RANK = {OWN: 0, TEAM: 1, ALL: 2}
+# Duties that give no power over anyone else; handing them out needs no matching permission.
+DUTIES = frozenset({"location.share"})
 
 
 def covers(holder: Grants, wanted: Grants) -> bool:
     """True when [holder] has every permission of [wanted] with at least as wide a scope.
 
-    Used so nobody hands out more than they have (inviting or assigning a role)."""
+    Used so nobody hands out more than they have (inviting or assigning a role). Duties are skipped:
+    an operations manager who does not share a location may still add field technicians who do."""
     for key, scope in wanted.items():
+        if key in DUTIES:
+            continue
         if key not in holder:
             return False
         if scope is not None and _SCOPE_RANK.get(holder[key] or ALL, 2) < _SCOPE_RANK.get(scope, 2):
