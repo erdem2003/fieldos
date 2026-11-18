@@ -49,6 +49,31 @@ class TestVerifier:
         return dict(TOKENS[id_token])
 
 
+class TestAccounts:
+    """Directly created accounts become test users (no Firebase Auth account, no real password)."""
+
+    def __init__(self) -> None:
+        self.passwords: dict[str, str] = {}
+        self.made = 0
+
+    def create_user(self, email: str, display_name: str) -> str:
+        self.made += 1
+        uid = person(f"acc{self.made}")
+        TOKENS[uid]["email"] = email
+        return uid
+
+    def set_password(self, uid: str, password: str) -> None:
+        self.passwords[uid] = password
+
+    def delete_user(self, uid: str) -> None:
+        TOKENS.pop(uid, None)
+
+
+ACCOUNTS = TestAccounts()
+# Throwaway key: identity numbers written by this run are deleted with the company.
+PII_KEY = "q0f8pT6m9wT4mJ0eQqgH1m3s0W1w5o6Zk2xY8nB7c4E="
+
+
 class TestClaims:
     def set_claims(self, uid, organization_id, role) -> None:
         TOKENS[uid].update(org=organization_id, role=getattr(role, "value", role))
@@ -84,7 +109,9 @@ def jpeg() -> bytes:
 
 def build_app():
     settings = get_settings()
-    settings = Settings(**{**settings.model_dump(), "sla_check_seconds": 0})
+    settings = Settings(
+        **{**settings.model_dump(), "sla_check_seconds": 0, "pii_key": PII_KEY, "app_url": "https://e2e.test"}
+    )
     db = firestore_client(settings.firebase_project_id)
     wf = FirestoreWorkforceRepository(db)
     reports = ReportService(FirestoreReportRepository(db), wf)
@@ -98,6 +125,8 @@ def build_app():
         schedule_service=ReportScheduleService(
             FirestoreScheduleRepository(db), reports, mailer, time_zone=wf.time_zone, org_name=lambda o: "E2E"
         ),
+        accounts=ACCOUNTS,
+        mailer=mailer,
     )
     return app, db, mailer
 
@@ -592,6 +621,103 @@ def main() -> int:
             clients[tech1].get("/v1/audit", headers=h(tech1)).status_code == 403,
         )
 
+        # 9c. Employee card, documents, direct accounts (stored in Firestore)
+        print("9c. Çalışan kartı, belgeler, doğrudan hesap")
+        nid = "10000000146"
+        card = c.put(
+            f"/v1/people/{tech1}",
+            headers=h(admin),
+            json={
+                "work": {"position": "Kıdemli teknisyen", "department": "Elektrik", "manager_uid": lead},
+                "contact": {"mobile": "0532 418 27 90", "address": "Kadıköy"},
+                "emergency": {"name": "Ayşe", "relation": "Annesi", "phone": "0533 702 11 48"},
+                "sensitive": {"national_id": nid, "license_class": "B"},
+            },
+        )
+        check("Çalışan kartı kaydedildi", card.status_code == 200, card.text[:200])
+        stored = db.collection("organizations").document(org_id).collection("profiles").document(tech1).get()
+        enc = ((stored.to_dict() or {}).get("sensitive") or {}).get("nationalIdEnc") or ""
+        check("TC kimlik no Firestore'da şifreli", bool(enc) and nid not in enc)
+        shown = c.post(f"/v1/people/{tech1}/national-id", headers=h(admin)).json()
+        check("TC kimlik no gösterildi (yetkili)", shown.get("national_id") == nid, str(shown))
+        lead_card = clients[lead].get(f"/v1/people/{tech1}", headers=h(lead)).json()
+        check(
+            "Ekip lideri iletişimi görüyor, kimliği görmüyor",
+            (lead_card.get("contact") or {}).get("mobile") == "0532 418 27 90"
+            and lead_card.get("sensitive") is None,
+            str(lead_card)[:200],
+        )
+        own = clients[tech1].put(
+            f"/v1/people/{tech1}", headers=h(tech1), json={"contact": {"mobile": "0544 111 22 33"}}
+        )
+        check("Çalışan kendi telefonunu değiştirdi", own.status_code == 200, own.text[:200])
+        bad = clients[tech1].put(f"/v1/people/{tech1}", headers=h(tech1), json={"work": {"position": "X"}})
+        check("Çalışan kendi pozisyonunu değiştiremiyor (403)", bad.status_code == 403)
+        expired = (date.today() - timedelta(days=1)).isoformat()
+        up = c.post(
+            f"/v1/people/{tech1}/documents",
+            params={"title": "İSG sertifikası", "expires_on": expired},
+            content=b"%PDF-1.4 e2e",
+            headers=h(admin, **{"Content-Type": "application/pdf"}),
+        )
+        check("Belge yüklendi (Firestore blob)", up.status_code == 201, up.text[:200])
+        doc_id = up.json().get("id", "")
+        got = clients[tech1].get(f"/v1/people/{tech1}/documents/{doc_id}", headers=h(tech1))
+        check("Çalışan kendi belgesini açtı", got.status_code == 200 and got.content == b"%PDF-1.4 e2e")
+        denied = clients[lead].get(f"/v1/people/{tech1}/documents/{doc_id}", headers=h(lead))
+        check("Ekip lideri belgeyi açamıyor (403)", denied.status_code == 403)
+        from app.modules.people.api import get_service as people_service
+
+        alerts = []
+        people_service().check_documents(lambda d, st: alerts.append((d.title, st)))
+        check(
+            "Süresi dolan belge uyarısı üretildi", ("İSG sertifikası", "overdue") in alerts, str(alerts)[:200]
+        )
+        acc = c.post(
+            f"/v1/organizations/{org_id}/accounts",
+            headers=h(admin),
+            json={
+                "display_name": "Onur Koç",
+                "email": f"onur.{RUN}@e2e-fieldos-test.com",
+                "role": "field_technician",
+                "team_id": team["id"],
+                "position": "Teknisyen",
+                "send_email": True,
+            },
+        )
+        check("Doğrudan hesap oluşturuldu", acc.status_code == 201, acc.text[:200])
+        link = acc.json().get("link", "")
+        token = link.rsplit("/", 1)[-1]
+        check(
+            "Şifre bağlantısı e-postayla gönderildi",
+            acc.json().get("emailed") is True and link in mailer.sent[-1].text,
+        )
+        info = c.get(f"/v1/password-setup/{token}")
+        check(
+            "Şifre bağlantısı açıldı",
+            info.status_code == 200 and info.json().get("organization_name") == f"E2E {RUN}",
+            info.text[:200],
+        )
+
+        def set_pw(pw: str) -> int:
+            return TestClient(app).post(f"/v1/password-setup/{token}", json={"password": pw}).status_code
+
+        with ThreadPoolExecutor(2) as pool:
+            tries = list(pool.map(set_pw, ["Saha2026!", "Saha2026!"]))
+        again = set_pw("Baska2026!")
+        check("Şifre belirlendi, bağlantı tek kullanımlık", 200 in tries and again == 410, str(tries))
+        new_uid = acc.json().get("uid", "")
+        clients[new_uid] = TestClient(app)
+        me = clients[new_uid].get("/v1/me", headers=h(new_uid)).json()
+        check("Yeni hesap şirkete bağlı", me.get("organization_id") == org_id, str(me)[:200])
+        acts = {e["action"] for e in c.get("/v1/audit", headers=h(admin)).json()}
+        check(
+            "Kart ve hesap değişiklikleri kayıtta",
+            {"profile.updated", "profile.national_id_viewed", "profile.document_added", "account.created"}
+            <= acts,
+            str(sorted(acts)),
+        )
+
         # 10. Reports by e-mail, team deletion, platform owner
         print("10. E-posta raporu, ekip silme, süper admin")
         s = c.put(
@@ -659,6 +785,9 @@ def cleanup(db, org_id: str) -> None:
     from google.cloud.firestore_v1.base_query import FieldFilter
 
     for snap in db.collection("invites").where(filter=FieldFilter("organizationId", "==", org_id)).stream():
+        snap.reference.delete()
+    setups = db.collection("passwordSetups").where(filter=FieldFilter("organizationId", "==", org_id))
+    for snap in setups.stream():
         snap.reference.delete()
     for uid in TOKENS:
         db.collection("users").document(uid).delete()
