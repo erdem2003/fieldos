@@ -119,6 +119,7 @@ val coreModule = module {
     single<ReportsApi> { HttpReportsApi(get()) }
     single<com.fieldos.core.settings.SettingsApi> { com.fieldos.core.settings.HttpSettingsApi(get()) }
     single<com.fieldos.core.roles.RolesApi> { com.fieldos.core.roles.HttpRolesApi(get()) }
+    single<com.fieldos.core.people.PeopleApi> { com.fieldos.core.people.HttpPeopleApi(get()) }
     single { com.fieldos.core.roles.RolesStore(get(), get()) }
     viewModel { com.fieldos.feature.settings.RolesViewModel(get(), get()) }
     viewModel { com.fieldos.feature.settings.AuditViewModel(get()) }
@@ -136,8 +137,9 @@ val coreModule = module {
     viewModel { MessagesViewModel(get(), get<LiveUpdates>().messageHints, get(), me = { (get<SessionManager>().session.value as? SessionState.Ready)?.me?.uid }) }
     viewModel { TeamsViewModel(get(), get(), get(), get()) }
     viewModel { (id: String) -> TeamDetailViewModel(id, get(), get(), get(), get()) }
-    viewModel { EmployeesViewModel(get(), get(), get()) }
+    viewModel { EmployeesViewModel(get(), get(), get(), get()) }
     viewModel { (uid: String) -> EmployeeDetailViewModel(uid, get(), get(), get()) }
+    viewModel { (uid: String) -> com.fieldos.feature.workforce.PersonCardViewModel(uid, get()) }
 }
 
 /** Starts DI once per process. Platform entry points pass their own extras (e.g. Android context). */

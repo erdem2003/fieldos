@@ -181,8 +181,17 @@ private fun PendingInvites(state: EmployeesState) {
 private fun InviteDialog(state: EmployeesState, vm: EmployeesViewModel) {
     val created = state.created
     if (created != null) return InviteCreatedDialog(created, state.createdFor, state.teamNames, { vm.openInvite(false) }, { vm.openInvite(true) })
+    state.account?.let { l -> return PasswordLinkDialog(state.accountName.orEmpty(), l, { vm.openInvite(false) }, { vm.openInvite(true) }, created = true) }
     var email by remember { mutableStateOf("") }
     var customer by remember { mutableStateOf(false) }
+    // Figma: Dialog · Çalışan ekle — create the account now (default) or send an invite code.
+    var direct by remember { mutableStateOf(true) }
+    var name by remember { mutableStateOf("") }
+    var phone by remember { mutableStateOf("") }
+    var position by remember { mutableStateOf("") }
+    var department by remember { mutableStateOf("") }
+    var sendEmail by remember { mutableStateOf(true) }
+    val account = direct && !customer
     var team by remember { mutableStateOf<Team?>(null) }
     var emailError by remember { mutableStateOf(false) }
     // Roles this person may hand out (the server checks the same: nothing above one's own permissions).
@@ -192,20 +201,34 @@ private fun InviteDialog(state: EmployeesState, vm: EmployeesViewModel) {
     var picked by remember { mutableStateOf<String?>(null) }
     val role = choices.firstOrNull { it.id == picked } ?: choices.firstOrNull { !it.system } ?: choices.firstOrNull()
     WorkforceDialog(
-        stringResource(Res.string.wf_invite), { vm.openInvite(false) },
+        stringResource(if (account) Res.string.pc_add_employee else Res.string.wf_invite), { vm.openInvite(false) },
         footer = {
             FosButton(stringResource(Res.string.wf_cancel), { vm.openInvite(false) }, style = FosButtonStyle.Secondary)
-            FosButton(stringResource(Res.string.wf_create_invite), {
+            FosButton(stringResource(if (account) Res.string.pc_create_account else Res.string.wf_create_invite), {
                 if (!Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$").matches(email.trim())) emailError = true
+                else if (role != null && account) vm.createAccount(
+                    com.fieldos.core.people.NewAccount(
+                        name.trim(), email.trim(), role.id, phone.trim().ifEmpty { null }, team?.id,
+                        position.trim().ifEmpty { null }, department.trim().ifEmpty { null }, sendEmail,
+                    ),
+                )
                 else if (role != null) vm.invite(InviteRequest(email.trim(), UserRole(role.id), team?.id.takeIf { !customer }))
-            }, icon = FosIcons.Send, enabled = !state.busy && role != null)
+            }, icon = if (account) FosIcons.Check else FosIcons.Send, enabled = !state.busy && role != null && (!account || name.isNotBlank()))
         },
     ) {
-        FosTextField(email, { email = it; emailError = false }, stringResource(Res.string.wf_email), Modifier.fillMaxWidth(), error = if (emailError) stringResource(Res.string.error_invalid_email) else null)
         // Customers report faults from their own small app; they have no employee role and no team.
         Text(stringResource(Res.string.wf_invite_kind), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
         FosSegmentedControl(listOf(false, true), customer, { c -> customer = c; picked = null },
             { c -> stringResource(if (c) Res.string.role_customer else Res.string.wf_kind_employee) })
+        if (!customer) FosSegmentedControl(listOf(true, false), direct, { direct = it },
+            { d -> stringResource(if (d) Res.string.pc_mode_account else Res.string.pc_mode_invite) })
+        if (account) Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s16)) {
+            FosTextField(name, { name = it.take(80) }, stringResource(Res.string.pc_full_name), Modifier.weight(1f))
+            FosTextField(phone, { phone = it.take(20) }, stringResource(Res.string.pc_phone_optional), Modifier.weight(1f))
+        }
+        FosTextField(email, { email = it; emailError = false }, stringResource(Res.string.wf_email), Modifier.fillMaxWidth(),
+            helper = if (account) stringResource(Res.string.pc_email_help) else null,
+            error = if (emailError) stringResource(Res.string.error_invalid_email) else null)
         if (choices.isEmpty()) {
             // A new company has only the owner role until roles are created (Settings > Roles).
             FosBanner(stringResource(if (customer) Res.string.rl_no_customer_role else Res.string.rl_no_roles_yet), FosBannerTone.Info)
@@ -219,8 +242,15 @@ private fun InviteDialog(state: EmployeesState, vm: EmployeesViewModel) {
         } else {
             Text(stringResource(Res.string.wf_customer_info), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
         }
+        if (account) {
+            Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s16)) {
+                FosTextField(position, { position = it.take(80) }, stringResource(Res.string.pc_position_optional), Modifier.weight(1f))
+                FosTextField(department, { department = it.take(80) }, stringResource(Res.string.pc_department_optional), Modifier.weight(1f))
+            }
+            FosCheckbox(sendEmail, { sendEmail = it }, stringResource(Res.string.pc_send_email))
+        }
         Box(Modifier.fillMaxWidth().background(FosTheme.colors.bgBrandSubtle, RoundedCornerShape(FosTheme.radius.md)).padding(FosTheme.space.s12)) {
-            Text(stringResource(Res.string.wf_invite_info), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textPrimary)
+            Text(stringResource(if (account) Res.string.pc_account_info else Res.string.wf_invite_info), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textPrimary)
         }
         state.error?.let { FosBanner(stringResource(it), FosBannerTone.Error) }
     }
@@ -313,9 +343,29 @@ fun EmployeeDetailScreen(viewModel: EmployeeDetailViewModel, onBack: () -> Unit,
             if (state.canManage) FosButton(stringResource(Res.string.wf_edit_skills), { viewModel.openSkills(true) }, style = FosButtonStyle.Secondary, size = FosButtonSize.Small, icon = FosIcons.Settings)
         }
         state.error?.let { FosBanner(stringResource(it), FosBannerTone.Error) }
+        // Figma: Web · Çalışan kartı — Genel bilgiler · Müsaitlik ve saatler · Görev geçmişi.
+        var tab by remember { mutableStateOf(0) }
+        Column {
+            Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s24)) {
+                listOf(Res.string.pc_tab_general, Res.string.pc_tab_availability, Res.string.pc_tab_history).forEachIndexed { i, label ->
+                    val selected = i == tab
+                    Column(Modifier.selectable(selected, role = Role.Tab) { tab = i }, verticalArrangement = Arrangement.spacedBy(FosTheme.space.s8)) {
+                        Text(
+                            stringResource(label),
+                            style = FosTheme.typography.body.copy(fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium),
+                            color = if (selected) c.textPrimary else c.textTertiary,
+                        )
+                        Box(Modifier.height(2.dp).width(if (selected) 40.dp else 0.dp).background(c.bgBrand))
+                    }
+                }
+            }
+            FosDivider()
+        }
+        val person = org.koin.compose.viewmodel.koinViewModel<PersonCardViewModel>(key = "person-${m.uid}") { org.koin.core.parameter.parametersOf(m.uid) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s24), verticalAlignment = Alignment.Top) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s16)) {
-                InfoCard(stringResource(Res.string.wf_availability), gap = FosTheme.space.s12) {
+                if (tab == 0) PersonInfoCards(person, state.members)
+                if (tab == 1) InfoCard(stringResource(Res.string.wf_availability), gap = FosTheme.space.s12) {
                     if (state.canManage) FosSegmentedControl(AvailabilityMode.entries, m.availability, viewModel::chooseAvailability, { it.label() })
                     else PresenceBadge(m.presence)
                     val until = m.availabilityUntil
@@ -328,7 +378,7 @@ fun EmployeeDetailScreen(viewModel: EmployeeDetailViewModel, onBack: () -> Unit,
                         style = FosTheme.typography.bodySmall, color = c.textSecondary,
                     )
                 }
-                InfoCard(stringResource(Res.string.wf_weekly_hours), gap = 0.dp) {
+                if (tab == 1) InfoCard(stringResource(Res.string.wf_weekly_hours), gap = 0.dp) {
                     state.schedule.forEachIndexed { day, shift ->
                         ShiftRow(stringResource(DayLabels[day]), shift, state.canManage) { viewModel.editShift(day, it) }
                     }
@@ -342,8 +392,19 @@ fun EmployeeDetailScreen(viewModel: EmployeeDetailViewModel, onBack: () -> Unit,
                         }
                     }
                 }
+                if (tab == 2) InfoCard(stringResource(Res.string.wf_history)) {
+                    if (detail.history.isEmpty()) Text(stringResource(Res.string.wf_none_yet), style = FosTheme.typography.bodySmall, color = c.textTertiary)
+                    detail.history.forEach { w ->
+                        Row(Modifier.fillMaxWidth().clickable { onOpenWorkOrder(w.id) }, horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
+                            Text(w.number, style = FosTheme.typography.monoSmall, color = c.textTertiary)
+                            Text(w.title, Modifier.weight(1f), style = FosTheme.typography.bodySmall, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(w.updatedAt.ddMMhhmm(), style = FosTheme.typography.caption, color = c.textSecondary)
+                        }
+                    }
+                }
             }
             Column(Modifier.width(360.dp), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s16)) {
+                AccountActionsCard(person)
                 InfoCard(stringResource(Res.string.wf_this_week)) {
                     KeyValueRow(stringResource(Res.string.wf_completed), detail.week.completed.toString())
                     KeyValueRow(stringResource(Res.string.wf_active), detail.week.active.toString())
@@ -353,16 +414,6 @@ fun EmployeeDetailScreen(viewModel: EmployeeDetailViewModel, onBack: () -> Unit,
                 InfoCard(stringResource(Res.string.wf_skills)) {
                     if (m.skills.isEmpty()) Text("—", style = FosTheme.typography.bodySmall, color = c.textTertiary) else SkillChips(m.skills)
                     Text(stringResource(Res.string.wf_skills_from_list), style = FosTheme.typography.caption, color = c.textTertiary)
-                }
-                InfoCard(stringResource(Res.string.wf_history)) {
-                    if (detail.history.isEmpty()) Text(stringResource(Res.string.wf_none_yet), style = FosTheme.typography.bodySmall, color = c.textTertiary)
-                    detail.history.forEach { w ->
-                        Row(Modifier.fillMaxWidth().clickable { onOpenWorkOrder(w.id) }, horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s8), verticalAlignment = Alignment.CenterVertically) {
-                            Text(w.number, style = FosTheme.typography.monoSmall, color = c.textTertiary)
-                            Text(w.title, Modifier.weight(1f), style = FosTheme.typography.bodySmall, color = c.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(w.updatedAt.ddMMhhmm(), style = FosTheme.typography.caption, color = c.textSecondary)
-                        }
-                    }
                 }
             }
         }

@@ -354,6 +354,13 @@ fun MobileProfileScreen(
     val pick = rememberImagePicker(viewModel::uploadPhoto)
     var editing by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf<String?>(null) }
+    // Figma: Mobile · Profil · Kişisel bilgiler → Bilgilerim (employees only, not customers).
+    var myInfo by remember { mutableStateOf(false) }
+    val employee = (org.koin.compose.koinInject<com.fieldos.core.session.SessionManager>().session.value as? com.fieldos.core.session.SessionState.Ready)?.me?.isCustomer == false
+    if (myInfo && p != null) {
+        com.fieldos.feature.workforce.MyInfoScreen(p.uid) { myInfo = false }
+        return
+    }
     Column(Modifier.fillMaxSize().background(c.bgCanvas).verticalScroll(rememberScrollState()).padding(FosTheme.space.s16), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s16)) {
         Text(stringResource(Res.string.set_profile), style = FosTheme.typography.h2, color = c.textPrimary)
         state.error?.let { FosBanner(stringResource(it), FosBannerTone.Error) }
@@ -377,6 +384,9 @@ fun MobileProfileScreen(
             Item(Res.string.set_name, p.displayName) { editing = true }
             Item(Res.string.set_phone, p.phone ?: "—") { editing = true }
             Item(Res.string.set_email, p.email.orEmpty(), last = true)
+        }
+        if (employee) Group(Res.string.pc_personal) {
+            Item(Res.string.pc_my_info, stringResource(Res.string.pc_my_info_value), last = true) { myInfo = true }
         }
         if (onAssistant != null) Group(Res.string.set_ai) {
             Item(Res.string.nav_ai_assistant, aiUsage, last = true, onClick = onAssistant)

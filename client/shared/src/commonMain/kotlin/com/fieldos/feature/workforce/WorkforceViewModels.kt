@@ -276,6 +276,9 @@ data class EmployeesState(
     val inviteOpen: Boolean = false,
     val created: CreatedInvite? = null,
     val createdFor: InviteRequest? = null,
+    /** Figma: Dialog · Hesap oluşturuldu — the set-password link of a directly created account. */
+    val account: com.fieldos.core.people.PasswordLink? = null,
+    val accountName: String? = null,
 ) {
     val teamNames: Map<String, String> get() = teams.associate { it.id to it.name }
     fun count(tab: EmployeeTab) = members.count { it.presence in tab.presences }
@@ -292,6 +295,7 @@ class EmployeesViewModel(
     private val workforce: WorkforceApi,
     private val session: SessionManager,
     private val changes: WorkOrderChanges,
+    private val people: com.fieldos.core.people.PeopleApi,
 ) : ViewModel() {
     private val state = MutableStateFlow(EmployeesState(canManage = session.me()?.can("employees.invite") == true))
     val uiState: StateFlow<EmployeesState> = state.asStateFlow()
@@ -322,7 +326,21 @@ class EmployeesViewModel(
     fun filterRole(role: Role?) = state.update { it.copy(role = role) }
     fun filterTeam(teamId: String?) = state.update { it.copy(teamId = teamId) }
     fun search(q: String) = state.update { it.copy(query = q) }
-    fun openInvite(open: Boolean) = state.update { it.copy(inviteOpen = open, created = null, createdFor = null, error = null) }
+    fun openInvite(open: Boolean) = state.update { it.copy(inviteOpen = open, created = null, createdFor = null, account = null, accountName = null, error = null) }
+
+    fun createAccount(account: com.fieldos.core.people.NewAccount) {
+        val org = session.me()?.organizationId ?: return
+        if (state.value.busy) return
+        state.update { it.copy(busy = true, error = null) }
+        viewModelScope.launch {
+            runCatching { people.createAccount(org, account) }
+                .onSuccess { l ->
+                    state.update { it.copy(busy = false, account = l, accountName = account.displayName) }
+                    refresh()
+                }
+                .onFailure { e -> state.update { it.copy(busy = false, error = e.peopleMessage()) } }
+        }
+    }
 
     fun invite(request: InviteRequest) {
         val org = session.me()?.organizationId ?: return
@@ -353,6 +371,8 @@ data class EmployeeDetailState(
     val scheduleDraft: List<Shift?>? = null,
     val leaveDialog: AvailabilityMode? = null,
     val skillsOpen: Boolean = false,
+    /** Everyone in the company: the manager picker of the employee card. */
+    val members: List<WorkforceMember> = emptyList(),
 ) {
     val member: WorkforceMember? get() = detail?.member
     val team: Team? get() = teams.firstOrNull { it.id == member?.teamId }
@@ -379,7 +399,8 @@ class EmployeeDetailViewModel(
                 val detail = async { workforce.member(uid) }
                 val teams = async { workforce.teams() }
                 val skills = async { workforce.skills() }
-                state.update { it.copy(detail = detail.await(), teams = teams.await(), skills = skills.await(), loading = false) }
+                val members = async { runCatching { workforce.members() }.getOrDefault(emptyList()) }
+                state.update { it.copy(detail = detail.await(), teams = teams.await(), skills = skills.await(), members = members.await(), loading = false) }
             }.onFailure { e -> state.update { it.copy(loading = false, error = e.messageRes()) } }
         }
     }

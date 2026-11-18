@@ -70,6 +70,32 @@ fun AuthFlowScreen(viewModel: AuthFlowViewModel) {
     }
 }
 
+/** The auth layout (brand panel on wide screens) for pages outside the sign-in flow, e.g. set password. */
+@Composable
+fun AuthFrame(content: @Composable ColumnScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize().background(FosTheme.colors.bgSurface)) {
+        val width = maxWidth
+        if (width >= 840.dp) {
+            Row(Modifier.fillMaxSize()) {
+                BrandPanel(Modifier.width(if (width >= 1280.dp) 560.dp else 400.dp).fillMaxHeight())
+                Box(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(FosTheme.space.s48), contentAlignment = Alignment.Center) {
+                    Column(Modifier.widthIn(max = 400.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s20), content = content)
+                }
+            }
+        } else {
+            Column(
+                Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState())
+                    .padding(horizontal = FosTheme.space.s24, vertical = FosTheme.space.s24),
+                verticalArrangement = Arrangement.spacedBy(FosTheme.space.s20),
+            ) {
+                Logo()
+                Spacer(Modifier.height(FosTheme.space.s24))
+                content()
+            }
+        }
+    }
+}
+
 @Composable
 private fun ColumnScope.AuthContent(state: AuthUiState, vm: AuthFlowViewModel, mobile: Boolean) {
     when (state.screen) {

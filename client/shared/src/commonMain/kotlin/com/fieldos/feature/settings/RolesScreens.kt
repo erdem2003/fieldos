@@ -466,7 +466,7 @@ class AuditViewModel(private val api: RolesApi) : ViewModel() {
     }
 }
 
-private val AuditKinds = listOf("role", "assignment", "account", "invite")
+private val AuditKinds = listOf("role", "assignment", "account", "invite", "profile")
 private val AuditDays = listOf(7, 30, 90, 365)
 
 @Composable
@@ -516,6 +516,7 @@ private fun kindLabel(kind: String): StringResource = when (kind) {
     "role" -> Res.string.al_kind_role
     "assignment" -> Res.string.al_kind_assignment
     "account" -> Res.string.al_kind_account
+    "profile" -> Res.string.al_kind_profile
     else -> Res.string.al_kind_invite
 }
 
@@ -535,6 +536,13 @@ private fun actionText(e: AuditEntry): String = when (e.action) {
     "invite.cancelled" -> stringResource(Res.string.al_invite_cancelled, e.target)
     "invite.accepted" -> stringResource(Res.string.al_invite_accepted)
     "organization.created" -> stringResource(Res.string.al_org_created)
+    "account.created" -> stringResource(Res.string.al_account_created, e.target)
+    "account.password_link" -> stringResource(Res.string.al_password_link, e.target)
+    "profile.updated" -> stringResource(Res.string.al_profile_updated, e.target)
+    "profile.national_id_viewed" -> stringResource(Res.string.al_national_id_viewed, e.target)
+    "profile.document_added" -> stringResource(Res.string.al_document_added, e.target, e.text("document").orEmpty())
+    "profile.document_opened" -> stringResource(Res.string.al_document_opened, e.target, e.text("document").orEmpty())
+    "profile.document_deleted" -> stringResource(Res.string.al_document_deleted, e.target, e.text("document").orEmpty())
     else -> e.action
 }
 
@@ -552,6 +560,14 @@ private fun AuditDetails(e: AuditEntry) {
         "role.examples" -> Text(e.list("roles").joinToString(", "), style = small, color = c.textSecondary)
         "user.role" -> Text("${e.text("from").orEmpty()} → ${e.text("to").orEmpty()}", style = small, color = c.textSecondary)
         "user.frozen", "user.unfrozen" -> e.text("reason")?.let { Text(stringResource(Res.string.al_reason, it), style = small, color = c.textSecondary) }
+        "profile.updated" -> {
+            val names = mapOf(
+                "work" to stringResource(Res.string.pc_work), "contact" to stringResource(Res.string.pc_contact),
+                "emergency" to stringResource(Res.string.pc_emergency), "sensitive" to stringResource(Res.string.pc_identity),
+            )
+            Text(e.text("sections").orEmpty().split(", ").mapNotNull { names[it] }.joinToString(" · "), style = small, color = c.textSecondary)
+        }
+        "account.created" -> Text(listOfNotNull(e.text("role"), e.text("email")).joinToString(" · "), style = small, color = c.textSecondary)
         "invite.created" -> Text(listOfNotNull(e.text("role")?.let { stringResource(Res.string.al_invite_role, it) }, e.text("team")?.takeIf { it.isNotBlank() }).joinToString(" · "), style = small, color = c.textSecondary)
         else -> Unit
     }

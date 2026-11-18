@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,8 +61,12 @@ private fun AppContent(dark: Boolean) {
     FosTheme(darkTheme = dark) {
         val sessionManager = koinInject<SessionManager>()
         val session by sessionManager.session.collectAsStateWithLifecycle()
+        // A set-password link (/sifre/{token}) comes before everything else, signed in or not.
+        var setupToken by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.fieldos.core.people.passwordSetupToken()) }
         Box(Modifier.fillMaxSize().background(FosTheme.colors.bgCanvas)) {
-            when (val s = session) {
+            val token = setupToken
+            if (token != null) com.fieldos.feature.auth.PasswordSetupScreen(token) { setupToken = null }
+            else when (val s = session) {
                 SessionState.Loading -> Unit
                 SessionState.SignedOut, is SessionState.NeedsOrganization -> {
                     val vm = koinViewModel<AuthFlowViewModel> { parametersOf(AuthScreen.Login) }
