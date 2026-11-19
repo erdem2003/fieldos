@@ -134,6 +134,8 @@ fun ReportsScreen(viewModel: ReportsViewModel, onOpenWorkOrder: (String) -> Unit
                 }
             }
         }
+        // Figma: Raporlar · Malzeme tüketimi (shown when the company keeps stock).
+        com.fieldos.feature.stock.ConsumptionCard()
     }
     if (state.pickingDates) DateRangeDialog(state, viewModel)
 }

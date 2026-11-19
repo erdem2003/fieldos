@@ -155,6 +155,7 @@ private const val WorkOrderDetailRoute = "workorders/{id}"
 private const val TeamDetailRoute = "teams/{id}"
 private const val EmployeeDetailRoute = "employees/{id}"
 private const val AssetDetailRoute = "assets/{id}"
+private const val StockItemRoute = "stock/{id}"
 
 @Composable
 private fun WebShell(compactSidebar: Boolean) {
@@ -216,6 +217,7 @@ private fun WebShell(compactSidebar: Boolean) {
                             WebDestination.Reports -> ReportsScreen(koinViewModel<ReportsViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Assistant -> AssistantScreen(koinViewModel<AssistantViewModel>(), onOpenWorkOrder = { nav.navigate("workorders/$it") })
                             WebDestination.Vehicles -> VehiclesScreen(koinViewModel<VehiclesViewModel>())
+                            WebDestination.Stock -> com.fieldos.feature.stock.StockScreen(koinViewModel<com.fieldos.feature.stock.StockViewModel>()) { nav.navigate("stock/$it") }
                             WebDestination.Assets -> AssetsScreen(koinViewModel<AssetsViewModel>()) { nav.navigate("assets/$it") }
                             WebDestination.Messages -> MessagesScreen(koinViewModel<MessagesViewModel>()) { nav.navigate("workorders/$it") }
                             WebDestination.Approvals -> ApprovalsScreen(koinViewModel<ApprovalsViewModel>()) { nav.navigate("workorders/$it") }
@@ -235,6 +237,10 @@ private fun WebShell(compactSidebar: Boolean) {
                         koinViewModel<TeamDetailViewModel> { parametersOf(id) }, onBack = { nav.popBackStack() },
                         onOpenWorkOrder = { nav.navigate("workorders/$it") }, onOpenMember = { nav.navigate("employees/$it") },
                     )
+                }
+                composable(StockItemRoute) { entry ->
+                    val id = entry.savedStateHandle.get<String>("id").orEmpty()
+                    com.fieldos.feature.stock.StockItemScreen(koinViewModel<com.fieldos.feature.stock.StockViewModel>(), id) { nav.popBackStack() }
                 }
                 composable(AssetDetailRoute) { entry ->
                     val id = entry.savedStateHandle.get<String>("id").orEmpty()

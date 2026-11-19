@@ -96,6 +96,8 @@ fun CompleteTaskScreen(viewModel: CompletionViewModel, number: String, onBack: (
                 }
             }
             if (state.minPhotos > 0) Text(stringResource(Res.string.complete_min_photos, state.minPhotos), style = FosTheme.typography.caption, color = c.textTertiary)
+            // Figma: Mobile · İşi tamamla · Malzemeler (out of the team's vehicle stock).
+            com.fieldos.feature.stock.UsedMaterialsCard(viewModel.workOrderId)
             FosTextField(
                 state.note, viewModel::editNote, stringResource(Res.string.complete_note), Modifier.fillMaxWidth(),
                 singleLine = false, helper = stringResource(Res.string.complete_note_hint), enabled = !state.busy,

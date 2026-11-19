@@ -130,6 +130,8 @@ val coreModule = module {
     viewModel { AssetsViewModel(get(), get()) }
     viewModel { com.fieldos.feature.assistant.AssistantViewModel(get()) }
     viewModel { com.fieldos.feature.vehicles.VehiclesViewModel(get(), get()) }
+    single<com.fieldos.core.stock.StockApi> { com.fieldos.core.stock.HttpStockApi(get()) }
+    viewModel { com.fieldos.feature.stock.StockViewModel(get(), get(), get()) }
     viewModel { (idOrCode: String, byCode: Boolean) ->
         val me = (get<SessionManager>().session.value as? SessionState.Ready)?.me
         AssetDetailViewModel(idOrCode, byCode, get(), get(), canManage = me?.can("assets.manage") == true)

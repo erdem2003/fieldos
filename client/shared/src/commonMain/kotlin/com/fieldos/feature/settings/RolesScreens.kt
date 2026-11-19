@@ -349,6 +349,7 @@ fun groupLabel(group: String): StringResource = when (group) {
     "workorders" -> Res.string.pg_workorders
     "assets" -> Res.string.pg_assets
     "vehicles" -> Res.string.pg_vehicles
+    "stock" -> Res.string.pg_stock
     "map" -> Res.string.pg_map
     "messages" -> Res.string.pg_messages
     "reports" -> Res.string.pg_reports
@@ -382,6 +383,12 @@ fun permLabel(key: String): StringResource = when (key) {
     "checklists.manage" -> Res.string.p_checklists_manage
     "vehicles.view" -> Res.string.p_vehicles_view
     "vehicles.manage" -> Res.string.p_vehicles_manage
+    "stock.view" -> Res.string.p_stock_view
+    "stock.manage" -> Res.string.p_stock_manage
+    "stock.request" -> Res.string.p_stock_request
+    "stock.approve" -> Res.string.p_stock_approve
+    "stock.use" -> Res.string.p_stock_use
+    "stock.count" -> Res.string.p_stock_count
     "location.view" -> Res.string.p_location_view
     "location.share" -> Res.string.p_location_share
     "messages.use" -> Res.string.p_messages_use
@@ -406,6 +413,9 @@ private fun permHelp(key: String): StringResource? = when (key) {
     "workorders.work" -> Res.string.ph_workorders_work
     "workorders.report" -> Res.string.ph_workorders_report
     "location.share" -> Res.string.ph_location_share
+    "stock.view" -> Res.string.ph_stock_view
+    "stock.approve" -> Res.string.ph_stock_approve
+    "stock.use" -> Res.string.ph_stock_use
     "messages.all" -> Res.string.ph_messages_all
     else -> null
 }

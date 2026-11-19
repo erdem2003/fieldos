@@ -108,6 +108,7 @@ fun WorkOrderDetailScreen(viewModel: WorkOrderDetailViewModel, onBack: () -> Uni
                         }
                         state.ai?.let { ai -> AiSummaryCard(ai) { viewModel.summarize(androidx.compose.ui.text.intl.Locale.current.language.takeIf { it == "en" } ?: "tr") } }
                         state.customer?.let { x -> com.fieldos.feature.customers.CustomerExtrasCard(wo.id, x, showPhotos = false) }
+                        com.fieldos.feature.stock.WorkOrderMaterialsCard(wo.id)
                         Section(Res.string.wo_recent) {
                             state.history.asReversed().take(RecentEvents).forEach { e -> HistoryRow(e, state.members[e.actorUid]) }
                         }

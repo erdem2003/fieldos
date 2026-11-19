@@ -361,6 +361,13 @@ fun MobileProfileScreen(
         com.fieldos.feature.workforce.MyInfoScreen(p.uid) { myInfo = false }
         return
     }
+    // Figma: Mobile · Aracımdaki stok (people who see their team's vehicle stock).
+    var vanStock by remember { mutableStateOf(false) }
+    val seesStock = (org.koin.compose.koinInject<com.fieldos.core.session.SessionManager>().session.value as? com.fieldos.core.session.SessionState.Ready)?.me?.can("stock.view") == true
+    if (vanStock) {
+        com.fieldos.feature.stock.VehicleStockScreen { vanStock = false }
+        return
+    }
     Column(Modifier.fillMaxSize().background(c.bgCanvas).verticalScroll(rememberScrollState()).padding(FosTheme.space.s16), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s16)) {
         Text(stringResource(Res.string.set_profile), style = FosTheme.typography.h2, color = c.textPrimary)
         state.error?.let { FosBanner(stringResource(it), FosBannerTone.Error) }
@@ -386,7 +393,8 @@ fun MobileProfileScreen(
             Item(Res.string.set_email, p.email.orEmpty(), last = true)
         }
         if (employee) Group(Res.string.pc_personal) {
-            Item(Res.string.pc_my_info, stringResource(Res.string.pc_my_info_value), last = true) { myInfo = true }
+            Item(Res.string.pc_my_info, stringResource(Res.string.pc_my_info_value), last = !seesStock) { myInfo = true }
+            if (seesStock) Item(Res.string.st_my_van, null, last = true) { vanStock = true }
         }
         if (onAssistant != null) Group(Res.string.set_ai) {
             Item(Res.string.nav_ai_assistant, aiUsage, last = true, onClick = onAssistant)
