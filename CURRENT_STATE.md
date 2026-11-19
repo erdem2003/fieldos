@@ -184,7 +184,19 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Clients: sidebar pages and Settings sections follow permissions; Settings > Roles and permissions, Change log; colored role picker; invite dialog uses company roles
 - Verified: 166 backend tests; live Firestore e2e 62/62 (incl. 16 role checks)
 
-## Deployed (2026-11-17)
+## Employee card and accounts (Phase 2)
+- Figma page **Çalışan kartı ve hesaplar** approved (2026-11-17)
+- Backend `modules/people`: HR card (work, contact, emergency, identity and documents) with per-section visibility; identity number encrypted (Secret Manager `fieldos-pii-key` -> `FIELDOS_PII_KEY`); documents in the Firestore blob store with expiry alerts; direct accounts with a one-time 72-hour set-password link (`passwordSetups`, hashed tokens)
+- Clients: employee detail tabs and card, Add employee (account or invite code), `/sifre/{token}` page (index.html has `<base href="/">`), mobile My details; change log kind `profile`
+- No SMTP yet: links are shown to copy (e-mail sending starts when `FIELDOS_SMTP_*` is set)
+
+## Warehouse and stock (Phase 3)
+- Figma page **Depo ve stok** approved (2026-11-19)
+- Backend `modules/stock`: warehouses (one per vehicle automatically), items, transactional stock levels, moves, requests with partial approval and delivery, materials on work orders with correction, low-stock alerts, monthly consumption (+ CSV); six `stock.*` permissions in the presets
+- Clients: Depo page (stock, requests, movements, warehouses, item detail and dialogs), materials on work order detail and on mobile job completion, mobile My vehicle stock and Request material, consumption in Reports
+- Verified: 195 backend tests; live Firestore e2e 89/89 (incl. 5 parallel takes)
+
+## Deployed (2026-11-19)
 - API: Cloud Run `fieldos-api` (europe-west3), https://fieldos-api-567520241418.europe-west3.run.app — see `docs/DEPLOY.md`
 - Web: Firebase Hosting https://fieldos-saha.web.app (noindex)
 - Cloud Scheduler `fieldos-tick` every minute -> `/internal/tick`
@@ -211,8 +223,8 @@ Do not bump AGP above 9.3 while on Android Studio 2026.1.3.
 - Dashboard: "Bakım ve belgeler" card shows overdue / due equipment maintenance and vehicle dates, linked to their pages
 
 ## Next
-1. Phase 2: account management and the employee card (direct account creation, HR fields, KVKK visibility)
-2. Phase 3: warehouse and stock (warehouses incl. vehicles, movements, request / approve / issue, work order materials, alerts)
+1. SMTP (dedicated Gmail + app password in Secret Manager `fieldos-smtp-password`)
+2. Live UI test of Phases 2 and 3 in Chrome
 3. Marketing site with SEO on a separate Hosting site; custom domain
 4. CI (GitHub Actions: backend tests + lint, client tests) and error tracking (Sentry free tier)
 3. Keys when available: Stripe test mode, SMTP, OpenAI

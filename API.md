@@ -190,6 +190,28 @@ The HR card of a member (Figma: Çalışan kartı ve hesaplar). Sections: `work`
 | GET | `/v1/password-setup/{token}` | none (the link is the credential) | `{email, display_name, organization_name, expires_at}`; 410 when used, replaced or expired |
 | POST | `/v1/password-setup/{token}` | none | `{password}`: at least 8 characters with a letter and a digit (422 `weak_password`). Returns `{email}` so the client can sign in; the link then answers 410 |
 
+### Warehouse and stock
+Figma: Depo ve stok. Warehouses are `main`, `site` or `vehicle`; every vehicle gets its own warehouse automatically (named by plate, following the vehicle's team). Stock levels change only through moves, applied in one Firestore transaction (parallel takes cannot go below zero: 409 `insufficient` with `item`, `warehouse_id`, `available`). Permissions: `stock.view` (scope `all`, or `team` / `own`: fixed warehouses plus the vehicles of the person's teams), `stock.manage`, `stock.request`, `stock.approve`, `stock.use`, `stock.count`. Falling below an item's critical level for a warehouse notifies the warehouse manager and holders of `stock.manage` once until the level recovers (type `stock_low`).
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| GET | `/v1/stock/summary` | `stock.view` | `{critical, empty, pending_requests, month_consumption, stock_value}` (consumption only for `all` scope or `reports.view`) |
+| GET | `/v1/stock/items` | `stock.view` | Items with `levels {warehouse_id: qty}` (visible warehouses), `total`, `min_total`, `status` (`ok`, `low` ≤25% above, `critical`, `empty`, `none`) |
+| POST / PUT | `/v1/stock/items`, `/v1/stock/items/{id}` | `stock.manage` | `{code (unique, A-Z 0-9 . _ -), name, category, unit (adet, m, kg, lt, rulo, paket, kutu, set), unit_price?, min_levels {warehouse_id: n}, active}` |
+| GET | `/v1/stock/items/{id}` | `stock.view` | `{item, moves[]}` (last 50 in visible warehouses) |
+| GET | `/v1/stock/warehouses` | `stock.view` | With `items` (kinds in stock), `value`, `critical` |
+| POST / PUT | `/v1/stock/warehouses`, `/v1/stock/warehouses/{id}` | `stock.manage` | `{name, kind main/site, manager_uid?, location, active}`; vehicle warehouses only take a manager |
+| POST | `/v1/stock/moves` | `stock.manage` (`count`: `stock.count`) | `{kind receipt/issue/transfer/count, warehouse_id, to_warehouse_id?, doc_no?, note, lines[{item_id, qty, unit_price?}]}`. Count lines are the counted amounts; the difference is stored. A receipt price becomes the item's price |
+| GET | `/v1/stock/moves?item_id=&limit=` | `stock.view` | Newest first |
+| GET | `/v1/stock/requests?status=` | `stock.view` | Approvers see all, others their own |
+| POST | `/v1/stock/requests` | `stock.request` | `{source_warehouse_id (not a vehicle), target_warehouse_id? (default: the requester's or the work order's team vehicle), work_order_id?, note, lines}`; numbered `T-0001` |
+| POST | `/v1/stock/requests/{id}/decision` | `stock.approve` | `{approve, deliver, note, lines[{item_id, qty}]}` — lower amounts approve partly; `deliver` transfers source → target at once |
+| POST | `/v1/stock/requests/{id}/deliver` / `cancel` | `stock.approve` / the requester | Deliver an approved request; cancel your own pending one |
+| GET | `/v1/work-orders/{id}/materials` | sees the work order | `[{item_id, name, unit, qty, unit_price, warehouse_id}]` |
+| POST | `/v1/work-orders/{id}/materials` | `stock.use` | `{warehouse_id?, lines}` — used amounts out of the team's vehicle |
+| PUT | `/v1/work-orders/{id}/materials` | `stock.approve` or `workorders.approve` | Sets the used amounts; differences go back to / come out of the same warehouse |
+| GET | `/v1/stock/consumption?month=YYYY-MM&group=item/team/work_order` (+ `.csv`) | `stock.view` all or `reports.view` | `[{key, label, qty, unit, work_orders, value, previous_value, top_team}]` |
+
 ### Workforce
 | Method | Path | Auth | Description |
 |---|---|---|---|
