@@ -71,6 +71,13 @@ CATALOG: tuple[Permission, ...] = (
     Permission("dashboard.view", "reports", scoped=True),
     Permission("reports.view", "reports", scoped=True),
     Permission("reports.schedule", "reports"),
+    # Warehouse and stock (Figma: Depo ve stok)
+    Permission("stock.view", "stock", scoped=True),
+    Permission("stock.manage", "stock"),
+    Permission("stock.request", "stock"),
+    Permission("stock.approve", "stock"),
+    Permission("stock.use", "stock"),
+    Permission("stock.count", "stock"),
     # Settings and subscription
     Permission("settings.org", "settings"),
     Permission("billing.manage", "settings"),
@@ -101,7 +108,7 @@ def everything() -> dict[str, str | None]:
 
 _SCOPE_RANK = {OWN: 0, TEAM: 1, ALL: 2}
 # Duties that give no power over anyone else; handing them out needs no matching permission.
-DUTIES = frozenset({"location.share"})
+DUTIES = frozenset({"location.share", "stock.use", "stock.request"})
 
 
 def covers(holder: Grants, wanted: Grants) -> bool:
@@ -162,6 +169,10 @@ PRESETS: dict[str, RolePreset] = {
             "employees.contact": ALL,
             "teams.manage": None,
             "teams.members": None,
+            "stock.view": ALL,
+            "stock.manage": None,
+            "stock.approve": None,
+            "stock.count": None,
             "workorders.view": ALL,
             "assets.manage": None,
             "checklists.manage": None,
@@ -183,6 +194,9 @@ PRESETS: dict[str, RolePreset] = {
         {
             **_SUPERVISE,
             "employees.contact": TEAM,
+            "stock.view": TEAM,
+            "stock.request": None,
+            "stock.use": None,
             "workorders.view": TEAM,
             "location.view": TEAM,
             "location.share": None,
@@ -200,6 +214,9 @@ PRESETS: dict[str, RolePreset] = {
             "employees.view": ALL,
             "teams.view": None,
             "workorders.view": OWN,
+            "stock.view": OWN,
+            "stock.request": None,
+            "stock.use": None,
             "workorders.work": None,
             "workorders.report": None,
             "assets.view": None,

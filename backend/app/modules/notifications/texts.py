@@ -12,6 +12,8 @@ _TEXTS: dict[str, tuple[str, str]] = {  # key: (Turkish, English)
     "vehicle_service": ("bakım", "service"),
     "vehicle_body": ("Son tarih {d}", "Due {d}"),
     "document_due": ("{p}: {what} {days} gün sonra bitiyor", "{p}: {what} expires in {days} days"),
+    "stock_low": ("Kritik stok: {i}", "Low stock: {i}"),
+    "stock_low_body": ("{w}: {q} kaldı (kritik seviye {m})", "{w}: {q} left (critical level {m})"),
     "document_expired": ("{p}: {what} süresi doldu", "{p}: {what} has expired"),
     "assigned_critical": ("Yeni kritik görev", "New critical job"),
     "critical_unassigned": ("Kritik iş atanmadı", "Critical job unassigned"),

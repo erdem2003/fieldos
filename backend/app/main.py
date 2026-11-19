@@ -70,6 +70,10 @@ from app.modules.roles.service import RoleRepository, RoleService
 from app.modules.settings.api import router as settings_router
 from app.modules.settings.api import set_settings_service
 from app.modules.settings.service import FirebaseAuthAdmin, OrgSettingsCache, SettingsService
+from app.modules.stock.api import router as stock_router
+from app.modules.stock.api import set_stock_service
+from app.modules.stock.repository import StockRepository
+from app.modules.stock.service import StockService
 from app.modules.vehicles.api import router as vehicles_router
 from app.modules.vehicles.api import set_vehicle_service
 from app.modules.vehicles.service import VehicleService
@@ -108,6 +112,7 @@ def create_app(
     role_repo: RoleRepository | None = None,
     audit_repo: AuditRepository | None = None,
     people_repo: PeopleRepository | None = None,
+    stock_repo: StockRepository | None = None,
     accounts: Accounts | None = None,
     mailer: Mailer | None = None,
 ) -> FastAPI:
@@ -335,6 +340,19 @@ def create_app(
     else:
         people_service.blobs = asset_service.blobs
     set_people_service(people_service)
+    # Warehouses and stock (Figma: Depo ve stok)
+    if stock_repo is None:
+        from app.core.firebase import firestore_client
+        from app.modules.stock.repository import FirestoreStockRepository
+
+        stock_repo = FirestoreStockRepository(firestore_client(settings.firebase_project_id))
+    stock_service = StockService(
+        stock_repo, vehicle_service.repo.list, workforce_service.repo.teams, workforce_service.repo.members
+    )
+    stock_service.work_orders = work_order_service
+    stock_service.notify_low = notification_service.notify_stock_low
+    stock_service.grants_of = lambda org, rid: r.grants if (r := role_service.resolve(org, rid)) else {}
+    set_stock_service(stock_service)
     notification_service.grants_of = lambda org, rid: (
         r.grants if (r := role_service.resolve(org, rid)) else {}
     )
@@ -561,6 +579,7 @@ def create_app(
     app.include_router(identity_router)
     app.include_router(organizations_router)
     app.include_router(people_router)
+    app.include_router(stock_router)
     app.include_router(work_orders_router)
     app.include_router(workforce_router)
     app.include_router(dashboard_router)

@@ -58,6 +58,7 @@ TYPES = {
     "request_update": Group.ASSIGNED,
     "vehicle_due": Group.UPKEEP,
     "document_due": Group.UPKEEP,
+    "stock_low": Group.UPKEEP,
 }
 
 
@@ -366,6 +367,24 @@ class NotificationService:
             lambda lang: text("vehicle_body", lang, d=due.strftime("%d.%m.%Y")),
             None,
             stage == "overdue",
+        )
+
+    def notify_stock_low(self, org_id: str, uids: list[str], item: str, warehouse: str, qty, minimum) -> None:
+        """Figma: Depo · Kritik stok: the warehouse manager and everyone with stock.manage."""
+        people = self.repo.recipients(org_id)
+
+        def num(x) -> str:
+            return f"{x:g}"
+
+        self._deliver(
+            org_id,
+            people,
+            uids,
+            "stock_low",
+            lambda lang: text("stock_low", lang, i=item),
+            lambda lang: text("stock_low_body", lang, w=warehouse, q=num(qty), m=num(minimum)),
+            None,
+            qty <= 0,
         )
 
     def notify_document_date(self, org_id: str, uid: str, person: str, title_: str, stage: str, due) -> None:
