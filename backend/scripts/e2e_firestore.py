@@ -718,6 +718,120 @@ def main() -> int:
             str(sorted(acts)),
         )
 
+        # 9d. Warehouses and stock (Firestore transactions)
+        print("9d. Depo, stok, talep ve iş emrinde malzeme")
+        ops_c = clients[ops]
+        main_wh = ops_c.post(
+            "/v1/stock/warehouses", headers=h(ops), json={"name": "E2E Merkez", "kind": "main"}
+        )
+        check("Depo oluşturuldu", main_wh.status_code == 201, main_wh.text[:200])
+        main_wh = main_wh.json()
+        whs = ops_c.get("/v1/stock/warehouses", headers=h(ops)).json()
+        van_wh = next((w for w in whs if w["kind"] == "vehicle" and w["team_id"] == team["id"]), None)
+        check("Araç deposu otomatik açıldı", van_wh is not None, str([w["name"] for w in whs]))
+        item = ops_c.post(
+            "/v1/stock/items",
+            headers=h(ops),
+            json={
+                "code": f"E2E-{RUN[:4].upper()}",
+                "name": "E2E Kesici",
+                "unit": "adet",
+                "unit_price": 185,
+                "min_levels": {van_wh["id"]: 2},
+            },
+        )
+        check("Malzeme oluşturuldu", item.status_code == 201, item.text[:200])
+        item = item.json()
+        rec = ops_c.post(
+            "/v1/stock/moves",
+            headers=h(ops),
+            json={
+                "kind": "receipt",
+                "warehouse_id": main_wh["id"],
+                "lines": [{"item_id": item["id"], "qty": 10}],
+            },
+        )
+        check("Stok girişi yapıldı", rec.status_code == 201, rec.text[:200])
+
+        def issue(_):
+            return (
+                TestClient(app)
+                .post(
+                    "/v1/stock/moves",
+                    headers=h(ops),
+                    json={
+                        "kind": "issue",
+                        "warehouse_id": main_wh["id"],
+                        "lines": [{"item_id": item["id"], "qty": 3}],
+                    },
+                )
+                .status_code
+            )
+
+        with ThreadPoolExecutor(5) as pool:
+            codes = list(pool.map(issue, range(5)))
+        left = ops_c.get("/v1/stock/items", headers=h(ops)).json()
+        qty = next(i for i in left if i["id"] == item["id"])["levels"].get(main_wh["id"])
+        check(
+            "Aynı anda 5 çıkış: stok eksiye düşmedi (transaction)",
+            codes.count(201) == 3 and qty == 1,
+            f"{codes} kalan={qty}",
+        )
+        ops_c.post(
+            "/v1/stock/moves",
+            headers=h(ops),
+            json={
+                "kind": "receipt",
+                "warehouse_id": main_wh["id"],
+                "lines": [{"item_id": item["id"], "qty": 9}],
+            },
+        )
+        wos = [x.json() for x in created if x.status_code == 201]
+        my_wo = next((w for w in wos if tech1 in w.get("assignee_ids", [])), wos[0])
+        req = clients[tech1].post(
+            "/v1/stock/requests",
+            headers=h(tech1),
+            json={
+                "source_warehouse_id": main_wh["id"],
+                "work_order_id": my_wo["id"],
+                "lines": [{"item_id": item["id"], "qty": 4}],
+            },
+        )
+        check("Teknisyen malzeme talep etti", req.status_code == 201, req.text[:200])
+        req = req.json()
+        dec = ops_c.post(
+            f"/v1/stock/requests/{req['id']}/decision",
+            headers=h(ops),
+            json={"approve": True, "deliver": True, "lines": [{"item_id": item["id"], "qty": 3}]},
+        )
+        check(
+            "Kısmen onaylanıp araca teslim edildi",
+            dec.status_code == 200 and dec.json()["status"] == "delivered",
+            dec.text[:200],
+        )
+        used = clients[tech1].post(
+            f"/v1/work-orders/{my_wo['id']}/materials",
+            headers=h(tech1),
+            json={"lines": [{"item_id": item["id"], "qty": 2}]},
+        )
+        check("İş emrinde malzeme kullanıldı", used.status_code == 201, used.text[:200])
+        lv = next(i for i in ops_c.get("/v1/stock/items", headers=h(ops)).json() if i["id"] == item["id"])[
+            "levels"
+        ]
+        check("Araç stoğu düştü (3 − 2 = 1)", lv.get(van_wh["id"]) == 1, str(lv))
+        over = clients[tech1].post(
+            f"/v1/work-orders/{my_wo['id']}/materials",
+            headers=h(tech1),
+            json={"lines": [{"item_id": item["id"], "qty": 5}]},
+        )
+        check("Araçta olmayan miktar reddedildi (409)", over.status_code == 409)
+        cons = ops_c.get("/v1/stock/consumption", headers=h(ops)).json()
+        check(
+            "Aylık tüketim raporu",
+            any(r["key"] == item["id"] and r["value"] == 370 for r in cons),
+            str(cons)[:200],
+        )
+
         # 10. Reports by e-mail, team deletion, platform owner
         print("10. E-posta raporu, ekip silme, süper admin")
         s = c.put(
