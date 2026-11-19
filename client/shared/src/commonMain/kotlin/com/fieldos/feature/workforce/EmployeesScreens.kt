@@ -83,7 +83,7 @@ fun EmployeesScreen(viewModel: EmployeesViewModel, onOpen: (String) -> Unit) {
                     style = FosTheme.typography.bodySmall, color = c.textSecondary,
                 )
             }
-            if (state.canManage) FosButton(stringResource(Res.string.wf_invite), { viewModel.openInvite(true) }, size = FosButtonSize.Small, icon = FosIcons.Plus)
+            if (state.canManage) FosButton(stringResource(Res.string.pc_add_employee), { viewModel.openInvite(true) }, size = FosButtonSize.Small, icon = FosIcons.Plus)
         }
         Column {
             Row(horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s24)) {

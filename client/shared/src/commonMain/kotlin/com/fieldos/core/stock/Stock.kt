@@ -229,9 +229,10 @@ fun Double.qty(): String {
     return if (r == kotlin.math.floor(r)) r.toLong().toString() else r.toString().replace('.', ',')
 }
 
-/** "₺1.850" (no decimals for whole liras). */
+/** "₺1.850" for whole liras, "₺312,50" with kuruş. */
 fun Double.lira(): String {
-    val whole = kotlin.math.round(this).toLong()
-    val digits = kotlin.math.abs(whole).toString().reversed().chunked(3).joinToString(".").reversed()
-    return (if (whole < 0) "−₺" else "₺") + digits
+    val cents = kotlin.math.round(kotlin.math.abs(this) * 100).toLong()
+    val digits = (cents / 100).toString().reversed().chunked(3).joinToString(".").reversed()
+    val kurus = cents % 100
+    return (if (this < 0 && cents > 0) "−₺" else "₺") + digits + if (kurus == 0L) "" else "," + kurus.toString().padStart(2, '0')
 }

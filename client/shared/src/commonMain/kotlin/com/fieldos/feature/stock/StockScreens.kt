@@ -313,6 +313,11 @@ private fun MoveRow(m: StockMove, itemName: String?, state: StockState, modifier
 @Composable
 private fun WarehousesTab(state: StockState, vm: StockViewModel) {
     val c = FosTheme.colors
+    if (state.warehouses.isEmpty()) FosCard(Modifier.fillMaxWidth()) {
+        Box(Modifier.fillMaxWidth().padding(FosTheme.space.s32), contentAlignment = Alignment.Center) {
+            FosStateBlock(FosStateType.Empty, stringResource(Res.string.st_no_warehouses), stringResource(Res.string.st_no_warehouses_body))
+        }
+    }
     FlowRow(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(FosTheme.space.s16), verticalArrangement = Arrangement.spacedBy(FosTheme.space.s16), maxItemsInEachRow = 2) {
         state.warehouses.forEach { w ->
             FosCard(Modifier.weight(1f)) {
@@ -545,13 +550,17 @@ private fun WarehouseDialog(state: StockState, vm: StockViewModel) {
     var name by remember { mutableStateOf("") }
     var site by remember { mutableStateOf(false) }
     var location by remember { mutableStateOf("") }
+    var manager by remember { mutableStateOf<Pair<String, String>?>(null) }
     WorkforceDialog(stringResource(Res.string.st_new_warehouse), { vm.open(null) }, width = 520.dp, footer = {
         FosButton(stringResource(Res.string.wf_cancel), { vm.open(null) }, style = FosButtonStyle.Secondary)
-        FosButton(stringResource(Res.string.wf_save), { vm.createWarehouse(WarehouseInput(name.trim(), if (site) "site" else "main", null, location.trim())) }, enabled = name.isNotBlank() && !state.busy)
+        FosButton(stringResource(Res.string.wf_save), { vm.createWarehouse(WarehouseInput(name.trim(), if (site) "site" else "main", manager?.first, location.trim())) }, enabled = name.isNotBlank() && !state.busy)
     }) {
         FosTextField(name, { name = it.take(60) }, stringResource(Res.string.st_name), Modifier.fillMaxWidth())
         FosSegmentedControl(listOf(false, true), site, { site = it }, { stringResource(if (it) Res.string.st_wh_site else Res.string.st_wh_main) })
         FosTextField(location, { location = it.take(120) }, stringResource(Res.string.st_location), Modifier.fillMaxWidth())
+        Text(stringResource(Res.string.st_manager), style = FosTheme.typography.bodySmall, color = FosTheme.colors.textSecondary)
+        FilterMenu(Res.string.st_value, manager, state.names.toList().sortedBy { it.second }, { it.second }, noneLabel = Res.string.st_choose) { manager = it }
+        Text(stringResource(Res.string.st_manager_hint), style = FosTheme.typography.caption, color = FosTheme.colors.textTertiary)
         Text(stringResource(Res.string.st_vehicle_hint), style = FosTheme.typography.caption, color = FosTheme.colors.textTertiary)
         state.error?.let { FosBanner(stringResource(it), FosBannerTone.Error) }
     }

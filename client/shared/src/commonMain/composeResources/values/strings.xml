@@ -351,7 +351,7 @@
     <string name="wf_region_hint">Ekip önerisinde ve haritada kullanılır.</string>
     <string name="wf_remove">Kaldır</string>
     <string name="wf_role">Rol</string>
-    <string name="wf_invite_kind">Kimi davet ediyorsunuz?</string>
+    <string name="wf_invite_kind">Kimi ekliyorsunuz?</string>
     <string name="wf_kind_employee">Çalışan</string>
     <string name="wf_customer_info">Müşteri kendi küçük uygulamasından arıza bildirir ve taleplerini takip eder; çalışan sayısına dahil değildir.</string>
     <string name="wf_save">Kaydet</string>
@@ -1514,4 +1514,7 @@
     <string name="st_csv">CSV indir</string>
     <string name="st_no_consumption">Bu ay iş emirlerinde malzeme kullanılmadı.</string>
     <string name="st_wo_count">%1$d iş emri</string>
+    <string name="st_no_warehouses">Henüz depo yok</string>
+    <string name="st_no_warehouses_body">“Yeni depo” ile merkez veya saha deposu ekleyin; araç depoları araç eklenince kendiliğinden açılır.</string>
+    <string name="st_manager_hint">Kritik stok bildirimleri bu kişiye de gider.</string>
 </resources>

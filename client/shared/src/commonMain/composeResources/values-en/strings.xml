@@ -344,7 +344,7 @@
     <string name="wf_region_hint">Used for team suggestions and on the map.</string>
     <string name="wf_remove">Remove</string>
     <string name="wf_role">Role</string>
-    <string name="wf_invite_kind">Who are you inviting?</string>
+    <string name="wf_invite_kind">Who are you adding?</string>
     <string name="wf_kind_employee">Employee</string>
     <string name="wf_customer_info">Customers report faults and follow their requests from their own small app; they do not count as users.</string>
     <string name="wf_save">Save</string>
@@ -1507,4 +1507,7 @@
     <string name="st_csv">Download CSV</string>
     <string name="st_no_consumption">No material used on work orders this month.</string>
     <string name="st_wo_count">%1$d jobs</string>
+    <string name="st_no_warehouses">No warehouses yet</string>
+    <string name="st_no_warehouses_body">Add a main or site depot with “New warehouse”; vehicle warehouses appear when vehicles are added.</string>
+    <string name="st_manager_hint">Low-stock notices also go to this person.</string>
 </resources>
