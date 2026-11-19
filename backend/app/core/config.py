@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     smtp_from: str = "FieldOS <rapor@fieldos.app>"
     # Fernet key (base64, 32 bytes) for identity numbers on employee cards; empty: they cannot be saved.
     pii_key: str = ""
+    # Where demo requests from the marketing site are e-mailed (needs SMTP); empty: stored only.
+    leads_email: str = ""
     # Where Stripe sends the browser back after Checkout / the billing portal.
     app_url: str = "http://127.0.0.1:8090"
 

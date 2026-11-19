@@ -242,6 +242,13 @@ def stock_repo():
 
 
 @pytest.fixture
+def lead_repo():
+    from app.modules.leads.service import InMemoryLeadRepository
+
+    return InMemoryLeadRepository()
+
+
+@pytest.fixture
 def billing():
     return BillingService(InMemoryBillingRepository(), FakeGateway(), ttl_seconds=0)
 
@@ -269,6 +276,7 @@ def app(
     accounts,
     people_repo,
     stock_repo,
+    lead_repo,
 ):
     notifications = NotificationService(notif_repo, push, broker)
     work_orders = WorkOrderService(wo_repo, geocoder=geocoder)
@@ -323,6 +331,7 @@ def app(
         audit_repo=audit_repo,
         people_repo=people_repo,
         stock_repo=stock_repo,
+        lead_repo=lead_repo,
         accounts=accounts,
         mailer=mailer,
     )

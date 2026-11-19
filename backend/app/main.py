@@ -41,6 +41,9 @@ from app.modules.identity.api import router as identity_router
 from app.modules.inspections.api import router as inspections_router
 from app.modules.inspections.api import set_inspection_service
 from app.modules.inspections.service import InspectionService
+from app.modules.leads.api import router as leads_router
+from app.modules.leads.api import set_lead_service
+from app.modules.leads.service import LeadRepository, LeadService
 from app.modules.location.api import router as location_router
 from app.modules.location.api import set_location_service
 from app.modules.location.service import LocationService
@@ -113,6 +116,7 @@ def create_app(
     audit_repo: AuditRepository | None = None,
     people_repo: PeopleRepository | None = None,
     stock_repo: StockRepository | None = None,
+    lead_repo: LeadRepository | None = None,
     accounts: Accounts | None = None,
     mailer: Mailer | None = None,
 ) -> FastAPI:
@@ -353,6 +357,29 @@ def create_app(
     stock_service.notify_low = notification_service.notify_stock_low
     stock_service.grants_of = lambda org, rid: r.grants if (r := role_service.resolve(org, rid)) else {}
     set_stock_service(stock_service)
+    # Demo requests from the marketing site
+    if lead_repo is None:
+        from app.core.firebase import firestore_client
+        from app.modules.leads.service import FirestoreLeadRepository
+
+        lead_repo = FirestoreLeadRepository(firestore_client(settings.firebase_project_id))
+    lead_service = LeadService(lead_repo)
+    if mailer is not None and settings.leads_email:
+        from app.core.mail import Mail
+
+        def mail_lead(r) -> None:
+            lines = [
+                f"{r.name} ({r.company})",
+                f"{r.email} {r.phone}",
+                f"Ekip: {r.team_size} · Sektör: {r.sector}",
+                "",
+                r.message,
+            ]
+            body = chr(10).join(lines)
+            mailer.send(Mail([settings.leads_email], f"Demo talebi: {r.company}", body, "<br>".join(lines)))
+
+        lead_service.on_new = mail_lead
+    set_lead_service(lead_service)
     notification_service.grants_of = lambda org, rid: (
         r.grants if (r := role_service.resolve(org, rid)) else {}
     )
@@ -579,6 +606,7 @@ def create_app(
     app.include_router(identity_router)
     app.include_router(organizations_router)
     app.include_router(people_router)
+    app.include_router(leads_router)
     app.include_router(stock_router)
     app.include_router(work_orders_router)
     app.include_router(workforce_router)
