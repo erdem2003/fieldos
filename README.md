@@ -5,7 +5,7 @@ Work orders with SLA tracking, teams and technicians in the field, live location
 vehicles, warehouse and stock, approvals, messaging, reports, an AI assistant and a customer
 portal: in one product, on the web, Android and iOS.
 
-**Live app:** https://fieldos-saha.web.app
+**Live app:** https://fieldos-saha.web.app · **Website:** https://fieldos-tr.web.app
 
 ![Dashboard](docs/images/web-dashboard.png)
 
@@ -198,6 +198,7 @@ More in [`SECURITY.md`](SECURITY.md).
 |---|---|
 | `backend/` | FastAPI API, tests, Dockerfile, maintenance and end-to-end scripts |
 | `client/` | Kotlin Multiplatform project: `shared/` (UI and logic), `androidApp/`, `iosApp/`, `webApp/` |
+| `site/` | Marketing site: content (`content.py`), generator (`build.py`), styles and images; output in `site/dist` |
 | `docs/` | Deployment guide, information architecture, user journeys, screenshots |
 | `API.md` | Every endpoint with its permission and payload |
 | `SECURITY.md` | Authentication, tenancy, permissions, personal data |
@@ -243,9 +244,12 @@ module (including parallel stock withdrawals and one-time links) and deletes wha
 | Part | Where | Address |
 |---|---|---|
 | Web app | Firebase Hosting | **https://fieldos-saha.web.app** |
+| Marketing site | Firebase Hosting (second site) | **https://fieldos-tr.web.app** |
 | API | Cloud Run, `europe-west3` | container image built with Cloud Build, stored in Artifact Registry |
 | Periodic jobs | Cloud Scheduler | calls the API every minute |
 | Secrets | Secret Manager | encryption key, scheduler secret |
+
+Marketing site: `backend/.venv/Scripts/python site/build.py` then `firebase deploy --only hosting:site`.
 
 Step-by-step commands are in [`docs/DEPLOY.md`](docs/DEPLOY.md).
 
