@@ -30,3 +30,6 @@ backend/.demo-credentials.json
 
 # Local Auth emulator test accounts
 backend/.e2e-emulator-accounts.json
+
+# Marketing site build output (site/build.py)
+site/dist/
