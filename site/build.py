@@ -23,6 +23,8 @@ from content import FAQ, FEATURES, LEGAL, POSTS, SECTORS, SECURITY, STEPS  # noq
 
 BASE = "https://fieldos-tr.web.app"
 APP = "https://fieldos-saha.web.app"
+# Google Search Console ownership (HTML tag method); shown on the home page only.
+GOOGLE_VERIFICATION = "1X5v6hgYlk99a8MWDqu6wYbOfL4M13HIHnfa_cAo4NQ"
 API = "https://fieldos-api-567520241418.europe-west3.run.app"
 ROOT = Path(__file__).parent
 SRC, OUT = ROOT / "src", ROOT / "dist"
@@ -169,6 +171,7 @@ def layout(path: str, title: str, description: str, body: str, *, extra_ld=(), i
     canonical = BASE + (path if path != "/" else "/")
     og = BASE + (image or assets["og"])
     full_title = title if "FieldOS" in title else f"{title} | FieldOS"
+    verify = f'<meta name="google-site-verification" content="{GOOGLE_VERIFICATION}">' if path == "/" else ""
     menu = "".join(
         f'<a href="{href}"{" aria-current=page" if active == href else ""}>{label}</a>' for label, href in NAV
     )
@@ -191,7 +194,7 @@ def layout(path: str, title: str, description: str, body: str, *, extra_ld=(), i
 <meta property="og:image" content="{og}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#1d3b5c">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+{verify}<link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/ibm-plex-sans-semibold.ttf" as="font" type="font/ttf" crossorigin>
 <link rel="stylesheet" href="{assets["css"]}">
 {ld(ORG)}{"".join(ld(x) for x in extra_ld)}
